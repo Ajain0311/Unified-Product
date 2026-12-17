@@ -16,8 +16,8 @@ import {
 } from 'react-native';
 import { Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { apiClient } from '../../services/apiClient';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { useAuthStore } from '../../store/authStore';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
@@ -25,6 +25,8 @@ import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 type AdminTab = 'OVERVIEW' | 'USERS' | 'RESTAURANTS' | 'ORDERS' | 'RIDES' | 'BAZAAR' | 'CONFIG';
 
 export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [activeTab, setActiveTab] = useState<AdminTab>('OVERVIEW');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -1117,7 +1119,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

@@ -231,14 +231,18 @@ public class RazorpayPaymentService : IPaymentService
                     using var orderDoc = JsonDocument.Parse(orderPaymentsJson);
                     if (orderDoc.RootElement.TryGetProperty("items", out var items) && items.GetArrayLength() > 0)
                     {
-                        var firstItem = items[0];
-                        if (firstItem.TryGetProperty("id", out var idProp))
-                        {
+                        var matches = items.EnumerateArray().Where(item =>
+                            item.TryGetProperty("status", out var status) && status.GetString() == "captured" &&
+                            item.TryGetProperty("amount", out var paid) && paid.TryGetInt64(out var paise) && paise == amountInPaise &&
+                            item.TryGetProperty("currency", out var currency) && currency.GetString() == "INR").ToList();
+                        if (matches.Count == 1 && matches[0].TryGetProperty("id", out var idProp))
                             targetPaymentId = idProp.GetString() ?? targetPaymentId;
-                        }
                     }
                 }
             }
+
+            if (!targetPaymentId.StartsWith("pay_", StringComparison.Ordinal) || amountInPaise <= 0)
+                return new PaymentRefundResult { Success = false, Amount = amount, ErrorMessage = "Captured payment requires reconciliation." };
 
             var payload = new
             {
@@ -252,7 +256,7 @@ public class RazorpayPaymentService : IPaymentService
 
             if (!response.IsSuccessStatusCode)
             {
-                _logger.LogError("Razorpay refund HTTP {Code}: {Body}", response.StatusCode, responseBody);
+                _logger.LogError("Razorpay refund HTTP {Code}", response.StatusCode);
                 return new PaymentRefundResult
                 {
                     Success = false,
@@ -266,7 +270,8 @@ public class RazorpayPaymentService : IPaymentService
 
             return new PaymentRefundResult
             {
-                Success = true,
+                Success = !string.IsNullOrWhiteSpace(refundId) &&
+                    refundDoc.RootElement.TryGetProperty("status", out var refundStatus) && refundStatus.GetString() == "processed",
                 RefundId = refundId,
                 Amount = amount
             };

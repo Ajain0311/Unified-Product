@@ -11,7 +11,7 @@ import {
   Switch,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme/colors';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { apiClient } from '../../services/apiClient';
 import { AdminDriver } from './types';
 
@@ -22,6 +22,8 @@ interface AdminDriversScreenProps {
 type DriverFilter = 'ALL' | 'VERIFIED' | 'PENDING' | 'ONLINE';
 
 export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigation }) => {
+  const { colors: AppColors, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(AppColors), [AppColors]);
   const [drivers, setDrivers] = useState<AdminDriver[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -178,7 +180,7 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
           <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Driver Fleet</Text>
@@ -236,7 +238,7 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (AppColors: LegacyPalette) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: AppColors.background,

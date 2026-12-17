@@ -11,7 +11,6 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAuthStore } from '../../store/authStore';
-import { configService } from '../../services/configService';
 import { AppSpacing, AppRadius, AppShadows } from '../../theme/spacing';
 
 interface AppHeaderProps {
@@ -44,6 +43,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
 
   return (
     <View style={styles.container}>
+      <View style={styles.topRow}>
       {/* Official RJ09 Sewa Brand Logo */}
       <View style={[styles.brandLogoBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
         <Image
@@ -52,45 +52,6 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           resizeMode="contain"
         />
       </View>
-
-      {/* Location Selector */}
-      <TouchableOpacity
-        style={[
-          styles.locationCard,
-          {
-            backgroundColor: theme.card,
-            borderColor: theme.cardBorder,
-          },
-          AppShadows.subtle,
-        ]}
-        onPress={onPressLocation}
-        activeOpacity={0.8}
-      >
-        <LinearGradient
-          colors={['#FF5A1F', '#FF8A5C']}
-          style={styles.locationIconBox}
-        >
-          <Ionicons name="location-sharp" size={16} color="#FFFFFF" />
-        </LinearGradient>
-
-        <View style={styles.locationTextWrap}>
-          <View style={styles.captionRow}>
-            <Text style={[styles.caption, { color: theme.primary }]}>
-              {language === 'hi' ? 'डिलीवरी पता' : 'DELIVER TO'}
-            </Text>
-            <View style={styles.pulseDot} />
-          </View>
-          <View style={styles.addressRow}>
-            <Text
-              style={[styles.addressText, { color: theme.textPrimary }]}
-              numberOfLines={1}
-            >
-              {deliverTo}
-            </Text>
-            <Ionicons name="chevron-down" size={13} color={theme.textTertiary} />
-          </View>
-        </View>
-      </TouchableOpacity>
 
       {/* Right Quick Actions */}
       <View style={styles.actionsRow}>
@@ -102,6 +63,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               { backgroundColor: theme.card, borderColor: theme.cardBorder },
               AppShadows.subtle,
             ]}
+            accessibilityRole="button" accessibilityLabel="Change language"
             onPress={toggleLanguage}
             activeOpacity={0.8}
           >
@@ -119,6 +81,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               { backgroundColor: theme.card, borderColor: theme.cardBorder },
               AppShadows.subtle,
             ]}
+            accessibilityRole="button" accessibilityLabel="Switch color theme"
             onPress={toggleTheme}
             activeOpacity={0.8}
           >
@@ -137,6 +100,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             { backgroundColor: theme.card, borderColor: theme.cardBorder },
             AppShadows.subtle,
           ]}
+          accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`}
           onPress={onPressNotifications}
           activeOpacity={0.8}
         >
@@ -153,6 +117,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
         {/* Profile Avatar */}
         <TouchableOpacity
           style={[styles.avatarButton, AppShadows.subtle]}
+          accessibilityRole="button" accessibilityLabel="Profile"
           onPress={onPressProfile}
           activeOpacity={0.8}
         >
@@ -166,16 +131,59 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           </LinearGradient>
         </TouchableOpacity>
       </View>
+      </View>
+      {/* Location Selector */}
+      <TouchableOpacity
+        style={[
+          styles.locationCard,
+          {
+            backgroundColor: theme.card,
+            borderColor: theme.cardBorder,
+          },
+          AppShadows.subtle,
+        ]}
+        accessibilityRole="button" accessibilityLabel={`Delivery location: ${deliverTo}`}
+        onPress={onPressLocation}
+        activeOpacity={0.8}
+      >
+        <LinearGradient
+          colors={['#FF5A1F', '#FF8A5C']}
+          style={styles.locationIconBox}
+        >
+          <Ionicons name="location-sharp" size={16} color="#FFFFFF" />
+        </LinearGradient>
+
+        <View style={styles.locationTextWrap}>
+          <View style={styles.captionRow}>
+            <Text style={[styles.caption, { color: theme.primary }]}>
+              {language === 'hi' ? 'डिलीवरी पता' : 'DELIVER TO'}
+            </Text>
+          </View>
+          <View style={styles.addressRow}>
+            <Text
+              style={[styles.addressText, { color: theme.textPrimary }]}
+              numberOfLines={1}
+            >
+              {deliverTo}
+            </Text>
+            <Ionicons name="chevron-down" size={13} color={theme.textTertiary} />
+          </View>
+        </View>
+      </TouchableOpacity>
+
     </View>
   );
 };
 
 const styles = StyleSheet.create({
   container: {
+    gap: 10,
+    marginBottom: AppSpacing.md,
+  },
+  topRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginBottom: AppSpacing.md,
   },
   brandLogoBox: {
     width: 38,
@@ -195,8 +203,7 @@ const styles = StyleSheet.create({
   locationCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    flex: 1,
-    marginRight: AppSpacing.sm,
+    minHeight: 54,
     paddingHorizontal: 10,
     paddingVertical: 7,
     borderRadius: AppRadius.lg,
@@ -247,8 +254,8 @@ const styles = StyleSheet.create({
     gap: 7,
   },
   actionButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     borderWidth: 1,
     alignItems: 'center',
@@ -279,8 +286,8 @@ const styles = StyleSheet.create({
     fontWeight: '800',
   },
   avatarButton: {
-    width: 36,
-    height: 36,
+    width: 44,
+    height: 44,
     borderRadius: 18,
     overflow: 'hidden',
   },

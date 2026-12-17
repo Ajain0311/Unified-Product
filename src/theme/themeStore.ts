@@ -1,4 +1,7 @@
-import { Appearance } from 'react-native';
+import { Appearance, AccessibilityInfo } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { AppColors } from './colors';
+import { typography as baseTypography } from './typography';
 import { create } from 'zustand';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configService } from '../services/configService';
@@ -40,45 +43,45 @@ export interface ThemePalette {
 }
 
 export const lightTheme: ThemePalette = {
-  background: '#F8FAFC',
+  background: '#F7F5F1',
   surface: '#FFFFFF',
-  surfaceLight: '#F1F5F9',
-  surfaceMuted: '#E2E8F0',
-  surfaceHover: '#F8FAFC',
-  primary: '#FF5A1F',
+  surfaceLight: '#F3F0EB',
+  surfaceMuted: '#EAE5DE',
+  surfaceHover: '#F7F5F1',
+  primary: '#C53C15',
   primaryLight: '#FF7A45',
-  primaryDark: '#E04812',
+  primaryDark: '#9D2D10',
   primaryMuted: '#FFF3EE',
-  secondary: '#10B981',
+  secondary: '#087B52',
   secondaryMuted: '#ECFDF5',
   accent: '#F59E0B',
-  textPrimary: '#0F172A',
-  textSecondary: '#475569',
-  textTertiary: '#64748B',
-  border: '#E2E8F0',
-  borderSubtle: '#F1F5F9',
+  textPrimary: '#20211F',
+  textSecondary: '#51544F',
+  textTertiary: '#646760',
+  border: '#E0DBD4',
+  borderSubtle: '#F0ECE6',
   cardBg: '#FFFFFF',
   card: '#FFFFFF',
-  cardBorder: '#E2E8F0',
+  cardBorder: '#E0DBD4',
   headerBg: '#FFFFFF',
   tabBarBg: '#FFFFFF',
-  inputBg: '#F8FAFC',
-  chipBg: '#F1F5F9',
-  chipActiveBg: '#FF5A1F',
+  inputBg: '#F7F5F1',
+  chipBg: '#F3F0EB',
+  chipActiveBg: '#C53C15',
   chipActiveText: '#FFFFFF',
-  success: '#10B981',
-  warning: '#F59E0B',
-  error: '#EF4444',
+  success: '#087B52',
+  warning: '#9A5D08',
+  error: '#B42318',
   info: '#2563EB',
   statusBar: 'dark-content',
 };
 
 export const darkTheme: ThemePalette = {
-  background: '#090D16',
-  surface: '#111827',
-  surfaceLight: '#1A2234',
-  surfaceMuted: '#1E293B',
-  surfaceHover: '#1E293B',
+  background: '#101211',
+  surface: '#191C1B',
+  surfaceLight: '#242825',
+  surfaceMuted: '#303631',
+  surfaceHover: '#303631',
   primary: '#FF7A45',
   primaryLight: '#FFA07A',
   primaryDark: '#FF5A1F',
@@ -87,19 +90,19 @@ export const darkTheme: ThemePalette = {
   secondaryMuted: '#062E1F',
   accent: '#FBBF24',
   textPrimary: '#F8FAFC',
-  textSecondary: '#94A3B8',
-  textTertiary: '#64748B',
-  border: '#1F293D',
-  borderSubtle: '#162032',
-  cardBg: '#111827',
-  card: '#111827',
-  cardBorder: '#1F293D',
-  headerBg: '#090D16',
-  tabBarBg: '#111827',
-  inputBg: '#1A2234',
-  chipBg: '#1A2234',
+  textSecondary: '#B7BEB7',
+  textTertiary: '#A5ACA5',
+  border: '#343B36',
+  borderSubtle: '#262C28',
+  cardBg: '#191C1B',
+  card: '#191C1B',
+  cardBorder: '#343B36',
+  headerBg: '#101211',
+  tabBarBg: '#191C1B',
+  inputBg: '#242825',
+  chipBg: '#242825',
   chipActiveBg: '#FF7A45',
-  chipActiveText: '#FFFFFF',
+  chipActiveText: '#151715',
   success: '#34D399',
   warning: '#FBBF24',
   error: '#F87171',
@@ -180,13 +183,14 @@ export const useThemeStore = create<ThemeState>((set, get) => ({
 
   initTheme: async () => {
     const savedAllowed = await AsyncStorage.getItem('superapp_allow_theme_switch');
-    const isAllowed = savedAllowed !== 'false';
+    let isAllowed = savedAllowed !== 'false';
     set({ allowUserThemeSwitch: isAllowed });
 
     const remoteTheme = configService.getPlatformControls()?.theme;
     if (remoteTheme) {
       get().applyPlatformThemeControls(remoteTheme);
-      return;
+      if (remoteTheme.allowUserThemeSwitch === false) return;
+      isAllowed = true;
     }
 
     const saved = await AsyncStorage.getItem('superapp_theme_mode');
@@ -244,4 +248,56 @@ Appearance.addChangeListener(({ colorScheme }) => {
 export function useAppTheme() {
   const { colors, theme, isDark, mode, allowUserThemeSwitch, toggleTheme, setMode } = useThemeStore();
   return { colors, theme, isDark, mode, allowUserThemeSwitch, toggleTheme, setMode };
+}
+
+
+/** Choose readable foregrounds on solid brand/semantic fills. */
+export function contrastText(hex: string): string {
+  const value = hex.replace(/^#/, '');
+  if (!/^[0-9a-f]{6}$/i.test(value)) return '#FFFFFF';
+  const rgb = [0, 2, 4].map(i => parseInt(value.slice(i, i + 2), 16) / 255)
+    .map(v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4));
+  const luminance = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+  return luminance > 0.179 ? '#151715' : '#FFFFFF';
+}
+
+export function useReducedMotion() {
+  const [reducedMotion, setReducedMotion] = useState(true);
+  useEffect(() => {
+    let active = true;
+    AccessibilityInfo.isReduceMotionEnabled().then(v => { if (active) setReducedMotion(v); }).catch(() => {});
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', setReducedMotion);
+    return () => { active = false; subscription.remove(); };
+  }, []);
+  return reducedMotion;
+}
+
+export type LegacyPalette = { [K in keyof typeof AppColors]: string };
+export function useLegacyTheme() {
+  const { theme, isDark } = useAppTheme();
+  return useMemo(() => {
+    const colors: LegacyPalette = {
+      ...AppColors, ...theme,
+      cardLight: theme.card, cardDark: theme.card, cardSubtle: theme.surfaceLight,
+      surfaceSecondary: theme.surfaceMuted, divider: theme.border, borderFocus: theme.primary,
+      textHint: theme.textTertiary,
+      shimmerBase: theme.surfaceMuted, shimmerHighlight: theme.surfaceLight,
+      blue: theme.info, blueMuted: isDark ? '#172C47' : '#EFF6FF',
+      red: theme.error, redMuted: isDark ? '#41201D' : '#FEF2F2',
+      yellow: theme.warning, yellowMuted: isDark ? '#3C2D16' : '#FFFBEB',
+      secondaryDark: theme.secondary, secondaryLight: theme.secondary,
+      purple: isDark ? '#B8A2FF' : '#6D28D9', purpleMuted: isDark ? '#302447' : '#F5F3FF',
+      cyan: isDark ? '#67E8F9' : '#087C93', cyanMuted: isDark ? '#17353C' : '#ECFEFF',
+      gold: theme.warning,
+      vegBadge: theme.success, nonVegBadge: theme.error,
+      glassBackground: isDark ? 'rgba(25,28,27,0.96)' : 'rgba(255,255,255,0.96)',
+      glassBorder: theme.border,
+    };
+    const typography = Object.fromEntries(Object.entries(baseTypography).map(([key, style]) => {
+      const colorKey = (['textPrimary','textSecondary','textTertiary','primary'] as const)
+        .find(token => AppColors[token] === style.color);
+      return [key, colorKey ? { ...style, color: colors[colorKey] } : style];
+    })) as typeof baseTypography;
+    return { colors, typography, isDark, theme };
+  }, [theme, isDark]);
 }

@@ -27,7 +27,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     <View style={[styles.container, style]}>
       <View style={styles.titleColumn}>
         <View style={styles.titleRow}>
-          <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
           {badge && (
             <View style={[styles.badge, { backgroundColor: theme.primaryMuted }]}>
               <Text style={[styles.badgeText, { color: theme.primary }]}>{badge}</Text>
@@ -41,6 +41,7 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       {actionText && onAction && (
         <TouchableOpacity
           onPress={onAction}
+          accessibilityRole="button" accessibilityLabel={actionText}
           style={styles.actionBtn}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -69,6 +70,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: AppSpacing.xs,
+    flexWrap: 'wrap',
   },
   title: {
     fontSize: 19,
@@ -95,6 +97,7 @@ const styles = StyleSheet.create({
   actionBtn: {
     flexDirection: 'row',
     alignItems: 'center',
+    minHeight: 44,
     paddingVertical: 4,
     paddingLeft: 8,
   },

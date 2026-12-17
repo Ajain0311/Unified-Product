@@ -48,18 +48,19 @@ import { AdminBusinessRequestsScreen } from '../features/admin/AdminBusinessRequ
 import { MasterAdminLoginScreen } from '../features/masterAdmin/MasterAdminLoginScreen';
 import { MasterAdminControlPanelScreen } from '../features/masterAdmin/MasterAdminControlPanelScreen';
 import { LazyScreen } from '../components/LazyScreen';
-import { useAppTheme } from '../theme/themeStore';
+import { useAppTheme, useReducedMotion } from '../theme/themeStore';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const RootNavigatorComponent: React.FC = () => {
   const { theme } = useAppTheme();
+  const reducedMotion = useReducedMotion();
 
   const screenOptions = React.useMemo(() => ({
     headerShown: false,
-    animation: 'slide_from_right' as const,
+    animation: reducedMotion ? 'none' as const : 'slide_from_right' as const,
     contentStyle: { backgroundColor: theme.background },
-  }), [theme.background]);
+  }), [theme.background, reducedMotion]);
 
   return (
     <Stack.Navigator

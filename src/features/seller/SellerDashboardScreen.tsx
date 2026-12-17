@@ -16,11 +16,13 @@ import { useFocusEffect } from '@react-navigation/native';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [dues, setDues] = useState<{ totalSoldValue: number; pendingFeesDue: number } | null>(null);
   const [error, setError] = useState('');
   const forgetListing = (id: number) => useMarketplaceStore.setState(state => ({
@@ -303,7 +305,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

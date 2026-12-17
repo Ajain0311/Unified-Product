@@ -29,6 +29,18 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Global Platform Overview KPIs and real-time statistics
     /// </summary>
+    [HttpGet("payments")]
+    public async Task<IActionResult> PaymentHistory([FromQuery] string? module, [FromQuery] string? status, [FromQuery] long? beforeId, CancellationToken ct)
+    {
+        var query = _db.Payments.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(module)) query = query.Where(p => p.Module == module.Trim().ToUpperInvariant());
+        if (!string.IsNullOrWhiteSpace(status)) query = query.Where(p => p.Status == status.Trim().ToUpperInvariant());
+        if (beforeId.HasValue) query = query.Where(p => p.Id < beforeId);
+        var rows = await query.OrderByDescending(p => p.Id).Take(50)
+            .Select(p => new { p.Id, p.Module, p.OrderId, p.Amount, p.Status, p.PaymentMethod, p.TransactionId, p.CreatedAt }).ToListAsync(ct);
+        return Ok(new { success = true, data = rows });
+    }
+
     [HttpGet("reconciliation")]
     public async Task<IActionResult> Reconciliation(CancellationToken ct)
     {
@@ -37,11 +49,11 @@ public class AdminController : ControllerBase
             .Select(g => new { status = g.Key, orders = g.Count(),
                 commissions = g.Sum(x => x.CommissionAmount), vendorNet = g.Sum(x => x.NetHotelProceeds) })
             .ToListAsync(ct);
-        var food = _db.FoodOrders.Where(x => x.PaymentStatus == "REFUND_PENDING" ||
+        var food = _db.FoodOrders.Where(x => (x.PaymentStatus == "REFUND_PENDING" || x.PaymentStatus == "REFUND_DUE") ||
             (x.Status == OrderStatus.Cancelled && x.PaymentStatus == "PAID"))
             .Select(x => new { module = "Food", reference = x.OrderNumber, paymentStatus = x.PaymentStatus,
                 gross = (decimal?)x.GrandTotal });
-        var rides = _db.Rides.Where(x => x.PaymentStatus == "REFUND_PENDING" ||
+        var rides = _db.Rides.Where(x => (x.PaymentStatus == "REFUND_PENDING" || x.PaymentStatus == "REFUND_DUE") ||
             (x.Status == RideStatus.Cancelled && x.PaymentStatus == "PAID"))
             .Select(x => new { module = "Ride", reference = x.RideNumber, paymentStatus = x.PaymentStatus ?? "UNKNOWN",
                 gross = (decimal?)x.ActualFare });

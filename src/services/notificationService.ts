@@ -2,6 +2,7 @@ import type * as ExpoNotifications from 'expo-notifications';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import { apiClient } from './apiClient';
+import { useRoleStore } from '../store/roleStore';
 
 export type NotificationPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
@@ -401,23 +402,31 @@ export class NotificationService {
     if (!navigation || !response?.notification?.request?.content) return;
 
     const data = (response.notification.request.content.data || {}) as PushNotificationPayload;
-    const module = (data.module || 'GENERAL').toUpperCase();
+    const module = String(data.module || 'GENERAL').toUpperCase();
+    const role = useRoleStore.getState().activeRole;
+    const positiveId = (value: unknown): number | undefined => {
+      const id = Number(value);
+      return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+    };
 
     switch (module) {
       case 'FOOD_ORDER':
       case 'FOOD':
-        navigation.navigate('FoodOrderTracking', {
-          orderId: data.orderId || data.referenceId || 'FO-1002',
-          orderNumericId: data.orderNumericId,
-        });
+        if (data.orderId || data.referenceId || positiveId(data.orderNumericId)) {
+          navigation.navigate('FoodOrderTracking', {
+            orderId: String(data.orderId || data.referenceId || data.orderNumericId),
+            orderNumericId: positiveId(data.orderNumericId),
+          });
+        } else navigation.navigate('Notifications');
         break;
 
       case 'RIDE_REQUEST':
+        if (role !== 'DRIVER') { navigation.navigate('Notifications'); break; }
         // Captain incoming ride alert deep-link
         navigation.navigate('MainTabs', {
           screen: 'DriverHome',
           params: {
-            focusRideId: data.rideNumericId || (data.referenceId ? parseInt(data.referenceId, 10) : undefined),
+            focusRideId: positiveId(data.rideNumericId || data.referenceId),
             rideNumber: data.rideId,
           },
         });
@@ -425,10 +434,12 @@ export class NotificationService {
 
       case 'RIDE':
       case 'RIDES':
-        navigation.navigate('ActiveRide', {
-          rideId: data.rideId || data.referenceId || 'RD-5021',
-          rideNumericId: data.rideNumericId,
-        });
+        if (data.rideId || data.referenceId || positiveId(data.rideNumericId)) {
+          navigation.navigate('ActiveRide', {
+            rideId: String(data.rideId || data.referenceId || data.rideNumericId),
+            rideNumericId: positiveId(data.rideNumericId),
+          });
+        } else navigation.navigate('Notifications');
         break;
 
 
@@ -436,9 +447,10 @@ export class NotificationService {
       case 'MARKETPLACE_MESSAGE':
       case 'CHAT':
         if (data.referenceId || data.conversationId) {
-          const convId = parseInt(String(data.conversationId || data.referenceId), 10);
+          const convId = positiveId(data.conversationId || data.referenceId);
+          if (!convId) { navigation.navigate('Notifications'); break; }
           navigation.navigate('MarketplaceChat', {
-            conversationId: !isNaN(convId) ? convId : undefined,
+            conversationId: convId,
             listingId: String(data.listingId || '0'),
             sellerId: 0,
             sellerName: 'Chat',

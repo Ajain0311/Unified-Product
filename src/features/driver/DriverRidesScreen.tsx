@@ -13,11 +13,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { driverService, DriverRideItem } from '../../services/driverService';
 import { ScreenBackButton } from '../../components/common/ScreenBackButton';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const DriverRidesScreen: React.FC = () => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [rides, setRides] = useState<DriverRideItem[]>([]);
   const [filter, setFilter] = useState<'ALL' | 'COMPLETED' | 'CANCELLED'>('ALL');
   const [isLoading, setIsLoading] = useState(true);
@@ -145,7 +147,7 @@ export const DriverRidesScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

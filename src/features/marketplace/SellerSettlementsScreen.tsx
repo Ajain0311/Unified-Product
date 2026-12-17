@@ -13,10 +13,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { ScreenBackButton } from '../../components/common/ScreenBackButton';
-import { colors } from '../../theme/colors';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { spacing } from '../../theme/spacing';
 
 export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -155,7 +157,7 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',

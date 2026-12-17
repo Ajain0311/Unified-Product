@@ -35,10 +35,19 @@ public class StaysController(AppDbContext db, PlatformConfigService platform) : 
     }
 
     [HttpGet("rooms"), AllowAnonymous]
-    public async Task<IActionResult> Rooms()
+    public async Task<IActionResult> Rooms([FromQuery] string? search = null, [FromQuery] int? pageSize = null)
     {
         if (!await platform.IsModuleEnabledAsync("hotels")) return NotFound();
-        return Ok(await db.StayRooms.AsNoTracking().Where(r => r.Active).OrderBy(r => r.City).ThenBy(r => r.HotelName)
+        var query = db.StayRooms.AsNoTracking().Where(r => r.Active);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(r => r.HotelName.ToLower().Contains(term) || r.RoomName.ToLower().Contains(term) ||
+                r.City.ToLower().Contains(term) || r.Address.ToLower().Contains(term));
+        }
+        var ordered = query.OrderBy(r => r.City).ThenBy(r => r.HotelName).ThenBy(r => r.Id).AsQueryable();
+        if (pageSize.HasValue) ordered = ordered.Take(Math.Clamp(pageSize.Value, 1, 100));
+        return Ok(await ordered
             .Select(r => new { r.Id, r.HotelName, r.RoomName, r.City, r.Address, r.Capacity, r.NightlyRate }).ToListAsync());
     }
 

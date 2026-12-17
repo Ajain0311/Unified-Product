@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, TextInput, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
+import { View, Text, TextInput, StyleSheet, TouchableOpacity, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/themeStore';
 import { AppRadius, AppShadows, AppSpacing } from '../../theme/spacing';
@@ -34,7 +34,7 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
       style={[
         styles.container,
         {
-          backgroundColor: isDark ? theme.surfaceLight : '#FFFFFF',
+          backgroundColor: theme.inputBg,
           borderColor: theme.cardBorder,
         },
         AppShadows.subtle,
@@ -47,7 +47,9 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
         color={theme.textTertiary}
         style={styles.icon}
       />
-      <TextInput
+      {editable ? <TextInput
+        accessibilityLabel={placeholder}
+        autoCorrect={false}
         testID={testID}
         value={value}
         onChangeText={onChangeText}
@@ -57,9 +59,10 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
         editable={editable}
         onSubmitEditing={onSubmitEditing}
         returnKeyType="search"
-      />
-      {Boolean(value && value.length > 0) && (
+      /> : <Text numberOfLines={1} style={[styles.input, { color: theme.textSecondary, lineHeight: 48 }]}>{value || placeholder}</Text>}
+      {editable && Boolean(value && value.length > 0) && (
         <TouchableOpacity
+          accessibilityRole="button" accessibilityLabel="Clear search"
           onPress={() => {
             if (onChangeText) onChangeText('');
             if (onClear) onClear();
@@ -75,7 +78,7 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
 
   if (onPress && !editable) {
     return (
-      <TouchableOpacity activeOpacity={0.88} onPress={onPress}>
+      <TouchableOpacity activeOpacity={0.88} onPress={onPress} accessibilityRole="button" accessibilityLabel={placeholder}>
         {content}
       </TouchableOpacity>
     );

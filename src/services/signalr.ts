@@ -48,7 +48,7 @@ class SignalRService {
   private activeChatConversationId: string | null = null;
 
   private createConnection(hubUrl: string): signalR.HubConnection {
-    return new signalR.HubConnectionBuilder()
+    const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
         accessTokenFactory: async () => {
           const token = await storage.getToken();
@@ -58,6 +58,20 @@ class SignalRService {
       .withAutomaticReconnect([0, 2000, 5000, 10000, 30000])
       .configureLogging(AppEnvironment.enableLogging ? signalR.LogLevel.Information : signalR.LogLevel.None)
       .build();
+    connection.onreconnected(() => this.restoreGroups(connection));
+    return connection;
+  }
+
+  private async restoreGroups(connection: signalR.HubConnection): Promise<void> {
+    if (connection === this.rideHubConnection) {
+      if (this.activeRideId !== null) await connection.invoke('JoinRide', this.activeRideId).catch(() => {});
+      if (this.inDriversPool) await connection.invoke('JoinDriversPool').catch(() => {});
+    } else if (connection === this.orderHubConnection) {
+      if (this.activeOrderId !== null) await connection.invoke('JoinOrder', this.activeOrderId).catch(() => {});
+      if (this.activeRestaurantKitchenId !== null) await connection.invoke('JoinRestaurantKitchen', this.activeRestaurantKitchenId).catch(() => {});
+    } else if (connection === this.chatHubConnection && this.activeChatConversationId !== null) {
+      await connection.invoke('JoinChat', this.activeChatConversationId).catch(() => {});
+    }
   }
 
   // --- Ride Tracking Hub ---
@@ -68,17 +82,6 @@ class SignalRService {
 
     if (!this.rideHubConnection) {
       this.rideHubConnection = this.createConnection(AppEnvironment.rideHubUrl);
-      this.rideHubConnection.onreconnected(async () => {
-        if (AppEnvironment.enableLogging) {
-          console.log('[SignalR] Reconnected to RideTrackingHub. Syncing state...');
-        }
-        if (this.activeRideId !== null) {
-          await this.rideHubConnection?.invoke('JoinRide', this.activeRideId).catch(() => {});
-        }
-        if (this.inDriversPool) {
-          await this.rideHubConnection?.invoke('JoinDriversPool').catch(() => {});
-        }
-      });
     }
 
     try {
@@ -216,17 +219,6 @@ class SignalRService {
 
     if (!this.orderHubConnection) {
       this.orderHubConnection = this.createConnection(AppEnvironment.orderHubUrl);
-      this.orderHubConnection.onreconnected(async () => {
-        if (AppEnvironment.enableLogging) {
-          console.log('[SignalR] Reconnected to OrderStatusHub. Syncing state...');
-        }
-        if (this.activeOrderId !== null) {
-          await this.orderHubConnection?.invoke('JoinOrder', this.activeOrderId).catch(() => {});
-        }
-        if (this.activeRestaurantKitchenId !== null) {
-          await this.orderHubConnection?.invoke('JoinRestaurantKitchen', this.activeRestaurantKitchenId).catch(() => {});
-        }
-      });
     }
 
     try {
@@ -310,14 +302,6 @@ class SignalRService {
 
     if (!this.chatHubConnection) {
       this.chatHubConnection = this.createConnection(AppEnvironment.chatHubUrl);
-      this.chatHubConnection.onreconnected(async () => {
-        if (AppEnvironment.enableLogging) {
-          console.log('[SignalR] Reconnected to ChatHub. Syncing state...');
-        }
-        if (this.activeChatConversationId !== null) {
-          await this.chatHubConnection?.invoke('JoinChat', this.activeChatConversationId).catch(() => {});
-        }
-      });
     }
 
     try {
@@ -369,22 +353,21 @@ class SignalRService {
 
 
   async reconnectAll(): Promise<void> {
-    try {
-      if (this.rideHubConnection && this.rideHubConnection.state === signalR.HubConnectionState.Disconnected) {
-        await this.rideHubConnection.start().catch(() => {});
-      }
-      if (this.orderHubConnection && this.orderHubConnection.state === signalR.HubConnectionState.Disconnected) {
-        await this.orderHubConnection.start().catch(() => {});
-      }
-      if (this.chatHubConnection && this.chatHubConnection.state === signalR.HubConnectionState.Disconnected) {
-        await this.chatHubConnection.start().catch(() => {});
-      }
-    } catch (e) {
-      // Quiet reconnect failure
-    }
+    await Promise.all([this.rideHubConnection, this.orderHubConnection, this.chatHubConnection].map(async connection => {
+      if (connection?.state !== signalR.HubConnectionState.Disconnected) return;
+      try {
+        await connection.start();
+        await this.restoreGroups(connection);
+      } catch { /* SignalR can be offline again; later connection attempts retry. */ }
+    }));
   }
 
   async disconnectAll(): Promise<void> {
+    this.activeRideId = null;
+    this.inDriversPool = false;
+    this.activeOrderId = null;
+    this.activeRestaurantKitchenId = null;
+    this.activeChatConversationId = null;
     await this.rideHubConnection?.stop();
     await this.orderHubConnection?.stop();
     await this.chatHubConnection?.stop();

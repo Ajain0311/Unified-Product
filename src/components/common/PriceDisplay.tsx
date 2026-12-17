@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { AppConstants } from '../../constants/app';
-import { AppColors } from '../../theme/colors';
+import { useAppTheme } from '../../theme/themeStore';
 
 interface PriceDisplayProps {
   price: number;
@@ -14,18 +14,19 @@ export const PriceDisplay: React.FC<PriceDisplayProps> = ({
   originalPrice,
   fontSize = 16,
 }) => {
+  const { theme } = useAppTheme();
   const hasDiscount = originalPrice !== undefined && originalPrice > price;
 
   return (
     <View style={styles.container}>
-      <Text style={[styles.price, { fontSize }]}>
+      <Text style={[styles.price, { fontSize, color: theme.primary }]}>
         {AppConstants.currency}
-        {Number(price).toFixed(0)}
+        {Number(price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
       </Text>
       {hasDiscount && (
-        <Text style={[styles.originalPrice, { fontSize: fontSize * 0.75 }]}>
+        <Text style={[styles.originalPrice, { fontSize: fontSize * 0.75, color: theme.textTertiary }]}>
           {AppConstants.currency}
-          {Number(originalPrice).toFixed(0)}
+          {Number(originalPrice).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
         </Text>
       )}
     </View>
@@ -39,11 +40,9 @@ const styles = StyleSheet.create({
   },
   price: {
     fontWeight: '800',
-    color: AppColors.primary,
   },
   originalPrice: {
     fontWeight: '400',
-    color: AppColors.textTertiary,
     textDecorationLine: 'line-through',
     marginLeft: 6,
   },

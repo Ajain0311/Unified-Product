@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme/colors';
+import { useAppTheme } from '../../theme/themeStore';
 import { AppButton } from './AppButton';
 
 interface EmptyStateProps {
@@ -19,20 +19,21 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   actionText,
   onAction,
 }) => {
+  const { theme } = useAppTheme();
   return (
     <View style={styles.container}>
-      <View style={styles.iconCircle}>
-        <Ionicons name={icon} size={48} color={AppColors.textTertiary} />
+      <View style={[styles.iconCircle, { backgroundColor: theme.surfaceLight }]}>
+        <Ionicons name={icon} size={48} color={theme.textTertiary} />
       </View>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.message}>{message}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+      <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>
       {actionText && onAction && (
         <View style={styles.actionContainer}>
           <AppButton
             text={actionText}
             onPressed={onAction}
             isOutlined
-            backgroundColor={AppColors.primary}
+            backgroundColor={theme.primary}
             height={44}
           />
         </View>
@@ -51,7 +52,6 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 40,
-    backgroundColor: AppColors.surfaceLight,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 16,
@@ -59,13 +59,11 @@ const styles = StyleSheet.create({
   title: {
     fontSize: 18,
     fontWeight: '700',
-    color: AppColors.textPrimary,
     marginBottom: 8,
     textAlign: 'center',
   },
   message: {
     fontSize: 14,
-    color: AppColors.textSecondary,
     textAlign: 'center',
     lineHeight: 20,
     marginBottom: 20,

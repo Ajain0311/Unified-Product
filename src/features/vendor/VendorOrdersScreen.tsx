@@ -15,11 +15,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { vendorService, VendorOrderSummary } from '../../services/vendorService';
 import { signalRService } from '../../services/signalr';
 import { ScreenBackButton } from '../../components/common/ScreenBackButton';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const VendorOrdersScreen: React.FC = () => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [orders, setOrders] = useState<VendorOrderSummary[]>([]);
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED'>('ALL');
   const [isLoading, setIsLoading] = useState(true);
@@ -304,7 +306,7 @@ export const VendorOrdersScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

@@ -197,7 +197,7 @@ export class LocationService {
     try {
       // Step 4a: Fast-path check for cached hardware position (0ms delay, eliminates GPS timeout on Android)
       try {
-        const lastKnown = await Location.getLastKnownPositionAsync({ maxAge: 300000 });
+        const lastKnown = await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 });
         if (lastKnown && lastKnown.coords) {
           const { latitude, longitude, accuracy: posAcc } = lastKnown.coords;
           let formattedAddress = `${latitude.toFixed(4)}°, ${longitude.toFixed(4)}°`;
@@ -260,9 +260,9 @@ export class LocationService {
         },
       };
     } catch (err: any) {
-      // Fallback: If fresh position timed out, try ANY available last known coordinates
+      // Fallback: use only a recent, reasonably accurate cached position
       try {
-        const fallbackPos = await Location.getLastKnownPositionAsync();
+        const fallbackPos = await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 });
         if (fallbackPos && fallbackPos.coords) {
           const { latitude, longitude } = fallbackPos.coords;
           return {

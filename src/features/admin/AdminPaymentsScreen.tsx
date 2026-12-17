@@ -1,372 +1,101 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-} from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme/colors';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, FlatList, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useAppTheme } from '../../theme/themeStore';
+import { ScreenBackButton } from '../../components/common/ScreenBackButton';
+import { AppButton } from '../../components/common/AppButton';
+import { EmptyState } from '../../components/common/EmptyState';
+import { StatusBadge } from '../../components/common/StatusBadge';
 import { apiClient } from '../../services/apiClient';
-import { AdminActivity, AdminDashboardData } from './types';
 
-interface AdminPaymentsScreenProps {
-  navigation: any;
-}
+type Payment = { id: number; module: string; orderId: number; amount: number; status: string; paymentMethod: string; transactionId?: string; createdAt: string };
+const rupees = (amount: number) => Number(amount).toLocaleString('en-IN', { style: 'currency', currency: 'INR' });
 
-export const AdminPaymentsScreen: React.FC<AdminPaymentsScreenProps> = ({ navigation }) => {
-  const [dashboardData, setDashboardData] = useState<AdminDashboardData | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [selectedModule, setSelectedModule] = useState<string>('ALL');
+export const AdminPaymentsScreen: React.FC<{ navigation: any }> = () => {
+  const { theme } = useAppTheme();
+  const [rows, setRows] = useState<Payment[]>([]);
+  const [module, setModule] = useState('ALL');
+  const [status, setStatus] = useState('ALL');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [more, setMore] = useState(false);
+  const [provider, setProvider] = useState('');
+  const sequence = useRef(0);
 
-  const fetchPayments = useCallback(async () => {
+  const fetchPayments = useCallback(async (beforeId?: number) => {
+    const id = ++sequence.current;
+    setLoading(true);
+    setError('');
     try {
-      const res = await apiClient.get<any>('/admin/dashboard');
-      const payload = res.data?.data || res.data;
-      setDashboardData(payload);
+      const response = await apiClient.get<any>('/admin/payments', {
+        params: { module: module === 'ALL' ? undefined : module, status: status === 'ALL' ? undefined : status, beforeId },
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (id !== sequence.current) return;
+      if (!response.success || !Array.isArray(response.data)) throw new Error(response.message || 'Could not load payment records.');
+      const page: Payment[] = response.data;
+      setRows(old => beforeId ? [...old, ...page.filter(row => row.id < beforeId)] : page);
+      setMore(page.length === 50);
     } catch (err: any) {
-      console.warn('[AdminPaymentsScreen] Error fetching payment analytics:', err.message);
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
+      if (id === sequence.current) setError(err?.message || 'Could not load payments.');
+    } finally { if (id === sequence.current) setLoading(false); }
+  }, [module, status]);
 
   useEffect(() => {
-    fetchPayments();
+    setRows([]); setMore(false); void fetchPayments();
+    return () => { sequence.current++; };
   }, [fetchPayments]);
+  useEffect(() => {
+    let active = true;
+    apiClient.get<any>('/payments/kit').then(r => {
+      if (active) setProvider(r.data?.activeProvider || '');
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
-  const activities = (dashboardData?.recentActivities || []).filter((a) => {
-    if (selectedModule === 'FOOD') return a.module === 'FOOD';
-    if (selectedModule === 'RIDE') return a.module === 'RIDE';
-    return true;
-  });
-
-  const renderTransactionItem = ({ item }: { item: AdminActivity }) => {
-    const isFood = item.module === 'FOOD';
+  function filters(values: string[], selected: string, select: (value: string) => void, label: string) {
     return (
-      <View style={styles.card}>
-        <View style={styles.cardLeft}>
-          <View
-            style={[
-              styles.iconWrapper,
-              { backgroundColor: isFood ? '#00C85315' : '#2196F315' },
-            ]}
-          >
-            <Ionicons
-              name={isFood ? 'fast-food' : 'car'}
-              size={20}
-              color={isFood ? AppColors.secondary : AppColors.blue}
-            />
-          </View>
-          <View style={styles.itemInfo}>
-            <Text style={styles.itemTitle}>{item.description}</Text>
-            <Text style={styles.itemSub}>
-              Ref #{item.id} • {new Date(item.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Text>
-          </View>
-        </View>
-        <View style={styles.cardRight}>
-          <Text style={styles.amountText}>₹{item.amount ?? 0}</Text>
-          <View style={styles.settledBadge}>
-            <Text style={styles.settledBadgeText}>SETTLED</Text>
-          </View>
-        </View>
-      </View>
+      <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 16, paddingVertical: 6 }} showsHorizontalScrollIndicator={false}>
+        {values.map(value => <TouchableOpacity key={value} accessibilityRole="button" accessibilityLabel={label + ': ' + value}
+          accessibilityState={{ selected: value === selected }} onPress={() => select(value)}
+          style={{ minHeight: 44, paddingHorizontal: 14, justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderColor: value === selected ? theme.primary : theme.cardBorder, backgroundColor: value === selected ? theme.primaryMuted : theme.card }}>
+          <Text style={{ fontWeight: '600', color: value === selected ? theme.primary : theme.textSecondary }}>{value.replace(/_/g, ' ')}</Text>
+        </TouchableOpacity>)}
+      </ScrollView>
     );
-  };
-
+  }
   return (
-    <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Payments & Settlements</Text>
-        <View style={{ width: 38 }} />
-      </View>
-
-      {/* Gateway Status Banner */}
-      <View style={styles.gatewayBanner}>
-        <View style={styles.gatewayRow}>
-          <Ionicons name="checkmark-circle" size={16} color={AppColors.secondary} />
-          <Text style={styles.gatewayText}>Gateway: Razorpay Payment Gateway (Standard Web Checkout)</Text>
-        </View>
-        <Text style={styles.gatewaySub}>Direct UPI, Cards, and NetBanking Settlements</Text>
-      </View>
-
-      {/* Financial Summary KPI Cards */}
-      <View style={styles.kpiContainer}>
-        <View style={styles.kpiRow}>
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiLabel}>Food GMV</Text>
-            <Text style={styles.kpiValue}>₹{dashboardData?.grossFoodSales?.toLocaleString() ?? 0}</Text>
-          </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiBox}>
-            <Text style={styles.kpiLabel}>Ride GMV</Text>
-            <Text style={styles.kpiValue}>₹{dashboardData?.grossRideFares?.toLocaleString() ?? 0}</Text>
-          </View>
-          <View style={styles.kpiDivider} />
-          <View style={styles.kpiBox}>
-            <Text style={[styles.kpiLabel, { color: AppColors.primary }]}>Platform Net</Text>
-            <Text style={[styles.kpiValue, { color: AppColors.primary }]}>
-              ₹{dashboardData?.platformRevenue?.toLocaleString() ?? 0}
-            </Text>
-          </View>
+    <SafeAreaView style={{ flex: 1, backgroundColor: theme.background }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', padding: 12, gap: 8 }}>
+        <ScreenBackButton />
+        <View style={{ flex: 1 }}>
+          <Text accessibilityRole="header" style={{ fontSize: 24, fontWeight: '800', color: theme.textPrimary }}>Payments</Text>
+          <Text style={{ color: theme.textSecondary }}>{provider ? 'Gateway: ' + provider : 'Gateway records'} · not settlement confirmations</Text>
         </View>
       </View>
-
-      {/* Filter Tabs */}
-      <View style={styles.filterRow}>
-        {(['ALL', 'FOOD', 'RIDE'] as const).map((m) => (
-          <TouchableOpacity
-            key={m}
-            style={[styles.filterChip, selectedModule === m && styles.filterChipActive]}
-            onPress={() => setSelectedModule(m)}
-          >
-            <Text style={[styles.filterChipText, selectedModule === m && styles.filterChipTextActive]}>
-              {m === 'ALL' ? 'All Transactions' : m === 'FOOD' ? 'Food Payments' : 'Ride Fares'}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
-
-      {/* Transactions List */}
-      {isLoading ? (
-        <View style={styles.centerContainer}>
-          <ActivityIndicator size="large" color={AppColors.primary} />
-          <Text style={styles.loadingText}>Fetching payment transactions...</Text>
-        </View>
-      ) : (
-        <FlatList
-          data={activities}
-          keyExtractor={(item) => item.id}
-          renderItem={renderTransactionItem}
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-          refreshControl={
-            <RefreshControl
-              refreshing={isRefreshing}
-              onRefresh={() => {
-                setIsRefreshing(true);
-                fetchPayments();
-              }}
-              tintColor={AppColors.primary}
-            />
-          }
-          ListEmptyComponent={
-            <View style={styles.emptyContainer}>
-              <Ionicons name="card-outline" size={48} color={AppColors.border} />
-              <Text style={styles.emptyTitle}>No Transactions Found</Text>
-              <Text style={styles.emptySubtitle}>Platform transactions will appear here</Text>
+      {filters(['ALL', 'FOOD', 'RIDE', 'MARKETPLACE'], module, setModule, 'Module')}
+      {filters(['ALL', 'PAID', 'PENDING', 'FAILED', 'REFUNDED'], status, setStatus, 'Payment status')}
+      {!!error && <View style={{ paddingHorizontal: 16, paddingVertical: 8 }}>
+        <Text accessibilityLiveRegion="polite" style={{ color: theme.error }}>{error}</Text>
+        <AppButton text="Retry" variant="outline" onPressed={() => fetchPayments()} />
+      </View>}
+      <FlatList data={rows} keyExtractor={item => String(item.id)}
+        contentContainerStyle={{ padding: 16, gap: 12, flexGrow: 1 }}
+        refreshControl={<RefreshControl refreshing={loading && rows.length > 0} onRefresh={() => fetchPayments()} tintColor={theme.primary} />}
+        ListEmptyComponent={loading ? <ActivityIndicator color={theme.primary} size="large" /> : !error ? <EmptyState icon="card-outline" title="No matching payments" message="Change the filters or pull down to refresh." /> : null}
+        ListFooterComponent={more && rows.length > 0 ? <AppButton text="Load more" variant="outline" isLoading={loading} onPressed={() => fetchPayments(rows[rows.length - 1].id)} /> : null}
+        renderItem={({ item }) => (
+          <View style={{ borderRadius: 16, backgroundColor: theme.card, borderWidth: 1, borderColor: theme.cardBorder, padding: 16, gap: 8 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <Text style={{ color: theme.textPrimary, fontSize: 19, fontWeight: '800', flex: 1 }}>{rupees(item.amount)}</Text>
+              <StatusBadge status={item.status} />
             </View>
-          }
-        />
-      )}
-    </View>
+            <Text style={{ color: theme.textPrimary, fontWeight: '600' }}>{item.module} · Order #{item.orderId || '—'} · {item.paymentMethod}</Text>
+            <Text style={{ color: theme.textSecondary }}>{new Date(item.createdAt).toLocaleString('en-IN')}</Text>
+            {!!item.transactionId && <Text selectable style={{ color: theme.textSecondary, fontSize: 12 }}>Reference: {item.transactionId}</Text>}
+          </View>
+        )}
+      />
+    </SafeAreaView>
   );
 };
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: AppColors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderColor: AppColors.border,
-    backgroundColor: AppColors.surface,
-  },
-  backBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: AppColors.surfaceLight,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-  },
-  gatewayBanner: {
-    margin: 14,
-    backgroundColor: AppColors.surface,
-    padding: 12,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  gatewayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 4,
-  },
-  gatewayText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-  },
-  gatewaySub: {
-    fontSize: 11,
-    color: AppColors.textSecondary,
-    marginLeft: 22,
-  },
-  kpiContainer: {
-    marginHorizontal: 14,
-    marginBottom: 14,
-    backgroundColor: AppColors.surface,
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  kpiRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  kpiBox: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  kpiDivider: {
-    width: 1,
-    height: 30,
-    backgroundColor: AppColors.border,
-  },
-  kpiLabel: {
-    fontSize: 11,
-    color: AppColors.textSecondary,
-    marginBottom: 4,
-  },
-  kpiValue: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: AppColors.textPrimary,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    paddingHorizontal: 14,
-    gap: 8,
-    marginBottom: 10,
-  },
-  filterChip: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 10,
-    backgroundColor: AppColors.surface,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  filterChipActive: {
-    backgroundColor: AppColors.primary,
-    borderColor: AppColors.primary,
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.textSecondary,
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-  },
-  listContent: {
-    padding: 14,
-    gap: 10,
-  },
-  card: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: AppColors.surface,
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  cardLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  iconWrapper: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  itemInfo: {
-    flex: 1,
-  },
-  itemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-  },
-  itemSub: {
-    fontSize: 11,
-    color: AppColors.textSecondary,
-    marginTop: 2,
-  },
-  cardRight: {
-    alignItems: 'flex-end',
-    marginLeft: 10,
-  },
-  amountText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: AppColors.secondary,
-    marginBottom: 4,
-  },
-  settledBadge: {
-    backgroundColor: '#00C85315',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  settledBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-    color: AppColors.secondary,
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    color: AppColors.textSecondary,
-    fontSize: 13,
-  },
-  emptyContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-    marginTop: 12,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: AppColors.textSecondary,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-});

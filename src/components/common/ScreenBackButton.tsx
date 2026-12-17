@@ -64,8 +64,8 @@ const styles = StyleSheet.create({
   btn: {
     padding: 6,
     marginRight: 4,
-    minWidth: 36,
-    minHeight: 36,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
   },

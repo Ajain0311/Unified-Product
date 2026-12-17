@@ -82,9 +82,9 @@ export function resolveDeliveryAddress(payload: any): string {
   if (items.length > 0) {
     const def = items.find((a: any) => a.isDefault) || items[0];
     const line = [def.addressLine1, def.city].filter(Boolean).join(', ');
-    return line || 'Chittorgarh District, Rajasthan';
+    return line || 'Select delivery address';
   }
-  return 'Chittorgarh District, Rajasthan';
+  return 'Select delivery address';
 }
 
 interface HomeScreenProps {
@@ -107,12 +107,12 @@ export interface TodayDealItem {
 }
 
 const CUISINE_RECOMMENDATIONS = [
-  { id: 'biryani', name: 'Biryani', icon: 'flame', count: '14+ spots', color: '#FF5A1F' },
-  { id: 'north_indian', name: 'North Indian', icon: 'restaurant', count: '22+ spots', color: '#10B981' },
-  { id: 'south_indian', name: 'South Indian', icon: 'leaf', count: '12+ spots', color: '#06B6D4' },
-  { id: 'burgers', name: 'Burgers & Pizza', icon: 'fast-food', count: '18+ spots', color: '#EF4444' },
-  { id: 'desserts', name: 'Sweets & Bakes', icon: 'ice-cream', count: '15+ spots', color: '#EC4899' },
-  { id: 'cafe', name: 'Coffee & Chai', icon: 'cafe', count: '10+ spots', color: '#8B5CF6' },
+  { id: 'biryani', name: 'Biryani', icon: 'flame', color: '#FF5A1F' },
+  { id: 'north_indian', name: 'North Indian', icon: 'restaurant', color: '#10B981' },
+  { id: 'south_indian', name: 'South Indian', icon: 'leaf', color: '#06B6D4' },
+  { id: 'burgers', name: 'Burgers & Pizza', icon: 'fast-food', color: '#EF4444' },
+  { id: 'desserts', name: 'Sweets & Bakes', icon: 'ice-cream', color: '#EC4899' },
+  { id: 'cafe', name: 'Coffee & Chai', icon: 'cafe', color: '#8B5CF6' },
 ];
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
@@ -124,6 +124,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const isRidesActive = useModuleEnabled('rides');
   const isFoodActive = useModuleEnabled('food');
   const isBazaarActive = useModuleEnabled('bazaar');
+  const isHotelsActive = useModuleEnabled('hotels');
 
   const [activeRide, setActiveRide] = useState<any>(null);
   const [banners, setBanners] = useState<BannerItem[]>([]);
@@ -146,6 +147,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [searchLoading, setSearchLoading] = useState(false);
   const [foodPool, setFoodPool] = useState<any[]>([]);
   const [bazaarPool, setBazaarPool] = useState<any[]>([]);
+  const [hotelPool, setHotelPool] = useState<any[]>([]);
 
   const loadHomeData = useCallback(async () => {
     try {
@@ -323,6 +325,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     const search = searchQuery.trim();
     setFoodPool([]);
     setBazaarPool([]);
+    setHotelPool([]);
     setSearchWarning('');
     if (!isSearchOpen || !search) {
       setSearchLoading(false);
@@ -337,8 +340,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         if (current) update(Array.isArray(payload) ? payload : payload?.items ?? []);
       };
       const results = await Promise.allSettled([
-        isFoodActive && searchFilter !== 'BAZAAR' && lookup(ApiEndpoints.food.restaurants, setFoodPool),
-        isBazaarActive && searchFilter !== 'FOOD' && lookup(ApiEndpoints.marketplace.listings, setBazaarPool),
+        isFoodActive && (searchFilter === 'ALL' || searchFilter === 'FOOD') && lookup(ApiEndpoints.food.restaurants, setFoodPool),
+        isBazaarActive && (searchFilter === 'ALL' || searchFilter === 'BAZAAR') && lookup(ApiEndpoints.marketplace.listings, setBazaarPool),
+        isHotelsActive && (searchFilter === 'ALL' || searchFilter === 'HOTELS') && lookup('/stays/rooms', setHotelPool),
       ]);
       if (current) {
         if (results.some(r => r.status === 'rejected')) setSearchWarning('Some results could not load. Try searching again.');
@@ -346,7 +350,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       }
     }, 300);
     return () => { current = false; clearTimeout(timer); };
-  }, [isSearchOpen, searchQuery, searchFilter, isFoodActive, isBazaarActive]);
+  }, [isSearchOpen, searchQuery, searchFilter, isFoodActive, isBazaarActive, isHotelsActive]);
   const resetSearch = () => {
     setSearchFilter('ALL');
     setIsSearchOpen(false);
@@ -431,14 +435,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     if (isRidesActive && searchFilter === 'ALL' && q.length >= 2) {
       results.push({ type: 'RIDE', id: 'destination', title: searchQuery.trim(), subtitle: 'Find this destination on the map' });
     }
-    if (isFoodActive && searchFilter !== 'BAZAAR') {
+    if (isFoodActive && (searchFilter === 'ALL' || searchFilter === 'FOOD')) {
       for (const r of foodPool) results.push({ type: 'FOOD', id: String(r.id), title: r.name, subtitle: r.cuisines || r.description || 'View menu' });
     }
-    if (isBazaarActive && searchFilter !== 'FOOD') {
+    if (isBazaarActive && (searchFilter === 'ALL' || searchFilter === 'BAZAAR')) {
       for (const b of bazaarPool) results.push({ type: 'BAZAAR', id: String(b.id), title: b.title, subtitle: b.location, price: b.price });
     }
+    if (isHotelsActive && (searchFilter === 'ALL' || searchFilter === 'HOTELS')) {
+      for (const room of hotelPool) results.push({ type: 'HOTEL', id: String(room.id), title: room.hotelName, subtitle: [room.roomName, room.city].filter(Boolean).join(' · '), price: room.nightlyRate });
+    }
     return results;
-  }, [searchQuery, searchFilter, foodPool, bazaarPool, isFoodActive, isBazaarActive, isRidesActive]);
+  }, [searchQuery, searchFilter, foodPool, bazaarPool, hotelPool, isFoodActive, isBazaarActive, isRidesActive, isHotelsActive]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -722,7 +729,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                     <Ionicons name={c.icon as any} size={20} color={c.color} />
                   </View>
                   <Text style={[styles.cuisineName, { color: theme.textPrimary }]}>{c.name}</Text>
-                  <Text style={[styles.cuisineCount, { color: theme.textTertiary }]}>{c.count}</Text>
                 </TouchableOpacity>
               ))}
             </ScrollView>
@@ -889,7 +895,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </View>
 
           <View style={[styles.searchFilterRow, { borderBottomColor: theme.cardBorder }]}>
-            {(['ALL', 'FOOD', 'BAZAAR'] as const).filter(f => f === 'ALL' || (f === 'FOOD' ? isFoodActive : isBazaarActive)).map((filter) => {
+            {(['ALL', 'FOOD', 'BAZAAR', 'HOTELS'] as const).filter(f => f === 'ALL' || (f === 'FOOD' ? isFoodActive : f === 'BAZAAR' ? isBazaarActive : isHotelsActive)).map((filter) => {
               const active = searchFilter === filter;
               return (
                 <TouchableOpacity
@@ -902,6 +908,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                     },
                   ]}
                   onPress={() => setSearchFilter(filter)}
+                  accessibilityRole="tab" accessibilityState={{ selected: active }}
                   activeOpacity={0.7}
                 >
                   <Text
@@ -914,7 +921,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       ? 'All'
                       : filter === 'FOOD'
                       ? 'Food & Dining'
-                      : 'Bazaar'}
+                      : filter === 'HOTELS' ? 'Stays' : 'Bazaar'}
                   </Text>
                 </TouchableOpacity>
               );
@@ -952,6 +959,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       navigation.navigate('Rides', { destinationQuery: item.title });
                     } else if (item.type === 'FOOD') {
                       navigation.navigate('RestaurantDetail', { restaurantId: item.id });
+                    } else if (item.type === 'HOTEL') {
+                      navigation.navigate('HotelDetail', { hotelId: item.id });
                     } else if (item.type === 'BAZAAR') {
                       navigation.navigate('ListingDetail', { listingId: String(item.id) });
                     }
@@ -959,7 +968,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                 >
                   <View style={styles.searchResultBadge}>
                     <Ionicons
-                      name={item.type === 'RIDE' ? 'car' : item.type === 'FOOD' ? 'restaurant' : 'pricetag'}
+                      name={item.type === 'RIDE' ? 'car' : item.type === 'FOOD' ? 'restaurant' : item.type === 'HOTEL' ? 'bed' : 'pricetag'}
                       size={12}
                       color={item.type === 'FOOD' ? '#FF5A1F' : '#2563EB'}
                     />
@@ -969,7 +978,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                         { color: item.type === 'FOOD' ? '#FF5A1F' : '#2563EB' },
                       ]}
                     >
-                      {item.type === 'RIDE' ? 'RIDE' : item.type === 'FOOD' ? 'RESTAURANT' : 'MARKETPLACE'}
+                      {item.type === 'RIDE' ? 'RIDE' : item.type === 'FOOD' ? 'RESTAURANT' : item.type === 'HOTEL' ? 'STAY' : 'MARKETPLACE'}
                     </Text>
                   </View>
                   <Text style={[styles.searchResultTitle, { color: theme.textPrimary }]}>
@@ -982,7 +991,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   ) : null}
                   {item.price != null ? (
                     <Text style={[styles.searchResultPrice, { color: theme.primary }]}>
-                      ₹{Number(item.price).toFixed(0)}
+                      ₹{Number(item.price).toFixed(0)}{item.type === 'HOTEL' ? ' / night' : ''}
                     </Text>
                   ) : null}
                 </TouchableOpacity>

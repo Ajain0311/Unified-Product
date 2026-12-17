@@ -8,7 +8,7 @@ import {
   TextStyle,
   View,
 } from 'react-native';
-import { AppColors } from '../../theme/colors';
+import { useAppTheme, contrastText } from '../../theme/themeStore';
 import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 
 interface AppButtonProps {
@@ -44,16 +44,19 @@ export const AppButton: React.FC<AppButtonProps> = ({
   textStyle,
   testID,
 }) => {
+  const { theme } = useAppTheme();
   const isOutlineStyle = isOutlined || variant === 'outline';
   const isGhostStyle = variant === 'ghost';
   
-  const bg = backgroundColor || (variant === 'secondary' ? AppColors.secondary : AppColors.primary);
-  const tc = textColor || (isOutlineStyle ? bg : isGhostStyle ? bg : '#FFFFFF');
+  const bg = backgroundColor || (variant === 'secondary' ? theme.secondary : theme.primary);
+  const tc = textColor || (isOutlineStyle ? bg : isGhostStyle ? bg : contrastText(bg));
 
   return (
     <TouchableOpacity
       testID={testID}
       accessibilityRole="button"
+      accessibilityLabel={text}
+      accessibilityState={{ disabled: disabled || isLoading, busy: isLoading }}
       activeOpacity={0.84}
       disabled={disabled || isLoading}
       onPress={onPressed}
@@ -61,7 +64,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
         styles.base,
         {
           width: width as any,
-          height,
+          minHeight: Math.max(44, height),
           backgroundColor: isOutlineStyle || isGhostStyle ? 'transparent' : bg,
           borderColor: isGhostStyle ? 'transparent' : bg,
           borderWidth: isOutlineStyle ? 1.5 : 0,
@@ -89,6 +92,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: AppSpacing.lg,
+    paddingVertical: 10,
   },
   content: {
     flexDirection: 'row',
@@ -100,6 +104,8 @@ const styles = StyleSheet.create({
   },
   text: {
     fontSize: 15,
+    textAlign: 'center',
+    flexShrink: 1,
     fontWeight: '700',
     letterSpacing: 0.2,
   },

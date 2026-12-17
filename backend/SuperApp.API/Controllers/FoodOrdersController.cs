@@ -827,25 +827,13 @@ public class FoodOrdersController : ControllerBase
         if (!FoodOrderCancellation.CanCustomerCancel(order.Status))
             return BadRequest(ApiResponse.Fail("Order cannot be cancelled after the captain has picked it up"));
 
-        // If an online payment is already settled, initiate refund and mark order accordingly
-        var nextPaymentStatus = "CANCELLED";
-        if (string.Equals(order.PaymentStatus, "PAID", StringComparison.OrdinalIgnoreCase))
-        {
-            var paidPayment = await _db.Payments
-                .Where(p => p.OrderId == order.Id && p.Module == "FOOD" && p.Status == "PAID")
-                .OrderByDescending(p => p.CreatedAt)
-                .FirstOrDefaultAsync();
-
-            if (paidPayment != null && !string.IsNullOrWhiteSpace(paidPayment.TransactionId) && _payments != null)
-            {
-                var refundResult = await _payments.RefundPaymentAsync(paidPayment.TransactionId, order.GrandTotal, "Order cancelled by customer");
-                nextPaymentStatus = refundResult.Success ? "REFUNDED" : "REFUND_PENDING";
-            }
-            else
-            {
-                nextPaymentStatus = "REFUND_PENDING";
-            }
-        }
+        // Claim cancellation before any gateway side effect. A captured checkout group
+        // needs per-child reconciliation, not a refund against an arbitrary payment row.
+        var originalPaymentStatus = order.PaymentStatus;
+        var needsRefund = string.Equals(order.PaymentMethod, "ONLINE", StringComparison.OrdinalIgnoreCase)
+            && string.Equals(originalPaymentStatus, "PAID", StringComparison.OrdinalIgnoreCase);
+        var nextPaymentStatus = needsRefund ? "REFUND_PENDING" :
+            originalPaymentStatus == "PAID" ? "PAID" : "CANCELLED";
 
         // Atomic claim on relational DBs: only one concurrent cancel wins (dual-cancel → one 200, one 400).
         // InMemory test provider has no ExecuteUpdate — fall back to tracked SaveChanges.
@@ -854,7 +842,7 @@ public class FoodOrdersController : ControllerBase
         if (_db.Database.IsRelational())
         {
             claimed = await _db.FoodOrders
-                .Where(o => o.Id == id && (
+                .Where(o => o.Id == id && o.PaymentStatus == originalPaymentStatus && (
                     o.Status == OrderStatus.Pending
                     || o.Status == OrderStatus.Accepted
                     || o.Status == OrderStatus.Preparing
@@ -893,6 +881,28 @@ public class FoodOrdersController : ControllerBase
         catch (Exception ex)
         {
             Console.WriteLine($"[FoodOrders] Cancel stakeholder notify failed for order {order.Id}: {ex.Message}");
+        }
+
+        // Only a single-order captured payment can be refunded safely here.
+        // Group/ambiguous payments stay visible in admin reconciliation.
+        if (needsRefund && string.IsNullOrEmpty(order.CheckoutGroupId) && _payments != null)
+        {
+            var paidPayments = await _db.Payments.AsNoTracking()
+                .Where(p => p.OrderId == order.Id && p.UserId == order.UserId && p.Module == "FOOD" && p.Status == "PAID")
+                .Take(2).ToListAsync();
+            if (paidPayments.Count == 1 && paidPayments[0].Amount == order.GrandTotal &&
+                !string.IsNullOrWhiteSpace(paidPayments[0].TransactionId))
+            {
+                var result = await _payments.RefundPaymentAsync(paidPayments[0].TransactionId!, order.GrandTotal, "Order cancelled");
+                if (result.Success)
+                {
+                    order.PaymentStatus = "REFUNDED";
+                    order.UpdatedAt = DateTime.UtcNow;
+                    var payment = await _db.Payments.FindAsync(paidPayments[0].Id);
+                    if (payment != null) { payment.Status = "REFUNDED"; payment.UpdatedAt = DateTime.UtcNow; }
+                    await _db.SaveChangesAsync();
+                }
+            }
         }
 
         return Ok(ApiResponse.Ok("Order cancelled successfully"));

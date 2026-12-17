@@ -12,11 +12,13 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { vendorService } from '../../services/vendorService';
 import { ScreenBackButton } from '../../components/common/ScreenBackButton';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const VendorSettlementsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -232,7 +234,7 @@ export const VendorSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',

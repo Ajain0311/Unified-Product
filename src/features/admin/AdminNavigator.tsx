@@ -1,4 +1,5 @@
 import React from 'react';
+import { useAppTheme, useReducedMotion } from '../../theme/themeStore';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { AdminStackParamList } from './types';
 import { AdminDashboardHome } from './AdminDashboardHome';
@@ -19,12 +20,15 @@ import { AdminPushNotificationsScreen } from './AdminPushNotificationsScreen';
 const Stack = createNativeStackNavigator<AdminStackParamList>();
 
 export const AdminNavigator: React.FC = () => {
+  const { theme } = useAppTheme();
+  const reducedMotion = useReducedMotion();
   return (
     <Stack.Navigator
       initialRouteName="AdminDashboardHome"
       screenOptions={{
         headerShown: false,
-        animation: 'slide_from_right',
+        animation: reducedMotion ? 'none' : 'slide_from_right',
+        contentStyle: { backgroundColor: theme.background },
       }}
     >
       <Stack.Screen name="AdminDashboardHome" component={AdminDashboardHome} />

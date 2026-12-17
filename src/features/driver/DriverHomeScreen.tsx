@@ -24,8 +24,8 @@ import { signalRService } from '../../services/signalr';
 import { locationService } from '../../services/locationService';
 import { mapboxService } from '../../services/mapboxService';
 import { useRoleStore } from '../../store/roleStore';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 
 const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 let MapboxMaps: typeof import('@rnmapbox/maps') | null = null;
@@ -54,6 +54,8 @@ import {
 } from '../ride/rideMapUtils';
 
 export const DriverHomeScreen: React.FC = () => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
 
   const route = useRoute<RouteProp<MainTabParamList, 'DriverHome'>>();
   const { activeRole } = useRoleStore();
@@ -1092,7 +1094,7 @@ export const DriverHomeScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,

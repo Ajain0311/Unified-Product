@@ -78,6 +78,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
       return;
     }
 
+    if (isLoading) return;
     setIsLoading(true);
     try {
       const response = await sendOtp(cleanNumber);
@@ -198,6 +199,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
               <View style={styles.inputDivider} />
               <TextInput
                 ref={phoneInputRef}
+                accessibilityLabel={language === 'hi' ? 'मोबाइल नंबर' : 'Mobile number'}
                 style={styles.phoneNumberInput}
                 placeholder="10-digit mobile number"
                 placeholderTextColor={theme.textTertiary}
@@ -226,6 +228,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                 ) : (
                   <TouchableOpacity
                     onPress={() => setPhoneNumber('')}
+                    accessibilityRole="button" accessibilityLabel="Clear mobile number"
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Ionicons name="close-circle" size={20} color={theme.textTertiary} />

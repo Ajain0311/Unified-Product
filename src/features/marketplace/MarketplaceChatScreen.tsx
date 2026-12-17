@@ -22,11 +22,13 @@ import { useAuthStore } from '../../store/authStore';
 import { OfflineBanner } from '../../components/common/OfflineBanner';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { useKeyboardHeight } from '../../hooks/useKeyboardHeight';
-import { colors } from '../../theme/colors';
-import { typography } from '../../theme/typography';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
+import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const MarketplaceChatScreen: React.FC = () => {
+  const { colors, typography, isDark } = useLegacyTheme();
+  const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'MarketplaceChat'>>();
   const insets = useSafeAreaInsets();
@@ -251,7 +253,7 @@ export const MarketplaceChatScreen: React.FC = () => {
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
+        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
           <MaterialIcons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerInfo}>
@@ -354,7 +356,7 @@ export const MarketplaceChatScreen: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
