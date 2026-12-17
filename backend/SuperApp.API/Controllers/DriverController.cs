@@ -904,7 +904,7 @@ public class DriverController : ControllerBase
     /// </summary>
     [HttpGet("history")]
     [HttpGet("rides/history")]
-    public async Task<ActionResult<ApiResponse<List<DriverRideSummaryDto>>>> GetHistory()
+    public async Task<ActionResult<ApiResponse<List<DriverRideSummaryDto>>>> GetHistory([FromQuery] long? beforeId = null, [FromQuery] string? status = null)
     {
         var driver = await GetAuthorizedDriverAsync();
         if (driver == null)
@@ -912,8 +912,9 @@ public class DriverController : ControllerBase
 
         var rides = await _db.Rides
             .Include(r => r.User)
-            .Where(r => r.DriverId == driver.Id)
-            .OrderByDescending(r => r.CreatedAt)
+            .Where(r => r.DriverId == driver.Id && (!beforeId.HasValue || r.Id < beforeId.Value)
+                && (status == null || r.Status == status))
+            .OrderByDescending(r => r.Id)
             .Take(50)
             .Select(r => new DriverRideSummaryDto
             {

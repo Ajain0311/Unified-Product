@@ -21,54 +21,42 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { customListings } = useMarketplaceStore();
+  const [dues, setDues] = useState<{ totalSoldValue: number; pendingFeesDue: number } | null>(null);
+  const [error, setError] = useState('');
+  const forgetListing = (id: number) => useMarketplaceStore.setState(state => ({
+    customListings: state.customListings.filter(item => item.id !== id),
+  }));
   const [activeTab, setActiveTab] = useState<'LISTINGS' | 'CHATS'>('LISTINGS');
   const [listings, setListings] = useState<any[]>([]);
   const [conversations, setConversations] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
+  const revision = React.useRef(0);
   const loadData = useCallback(async () => {
-    try {
-      // 1. Load Listings
-      const res = await apiClient.get<any>(ApiEndpoints.marketplace.myListings);
-      const raw = res?.data?.data ?? res?.data?.items ?? res?.data ?? (Array.isArray(res) ? res : []);
-      const serverItems: any[] = Array.isArray(raw) ? raw : [];
+    const current = ++revision.current;
+    setError('');
+    const get = async (url: string) => {
+      const res = await apiClient.get<any>(url, { headers: { 'Cache-Control': 'no-cache' } });
+      return res?.data?.data ?? res?.data?.items ?? res?.data ?? res;
+    };
+    const [ads, chats, ledger] = await Promise.allSettled([
+      get(ApiEndpoints.marketplace.myListings), get(ApiEndpoints.marketplace.myConversations),
+      get(ApiEndpoints.marketplace.sellerSettlements),
+    ]);
+    if (current !== revision.current) return;
+    setListings(ads.status === 'fulfilled' && Array.isArray(ads.value) ? ads.value : []);
+    setConversations(chats.status === 'fulfilled' && Array.isArray(chats.value) ? chats.value : []);
+    setDues(ledger.status === 'fulfilled' ? ledger.value : null);
+    if ([ads,chats,ledger].some(x => x.status === 'rejected')) setError('Some seller data is unavailable. Tap to retry.');
+    setIsLoading(false);
+    setIsRefreshing(false);
+  }, []);
 
-      const merged = [...serverItems];
-      for (const custom of customListings) {
-        if (!merged.some((m) => m.id === custom.id || m.title === custom.title)) {
-          merged.unshift({
-            ...custom,
-            status: custom.status || 'ACTIVE',
-            isActive: true,
-          });
-        }
-      }
-      setListings(merged);
-
-      // 2. Load Conversations
-      const convRes = await apiClient.get<any>(ApiEndpoints.marketplace.myConversations);
-      const convRaw = convRes?.data?.data ?? convRes?.data ?? [];
-      if (Array.isArray(convRaw)) {
-        setConversations(convRaw);
-      }
-    } catch (e: any) {
-      console.warn('[SellerDashboard] Error loading data:', e.message);
-      if (customListings.length > 0) {
-        setListings(customListings);
-      }
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, [customListings]);
-
-  useFocusEffect(
-    useCallback(() => {
-      loadData();
-    }, [loadData])
-  );
+  useFocusEffect(useCallback(() => {
+    void loadData();
+    return () => { ++revision.current; };
+  }, [loadData]));
 
   const handleDeleteListing = (id: number) => {
     Alert.alert('Remove Listing', 'Are you sure you want to deactivate this listing?', [
@@ -82,6 +70,8 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
               action: 'DELETE',
               id,
             });
+            forgetListing(id);
+            void loadData();
             setListings((prev) => prev.filter((l) => l.id !== id));
             Alert.alert('Listing Removed', 'The item has been removed from the community bazaar.');
           } catch (e: any) {
@@ -104,6 +94,8 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
               id,
               status: 'SOLD',
             });
+            forgetListing(id);
+            void loadData();
             setListings((prev) =>
               prev.map((l) => (l.id === id ? { ...l, status: 'SOLD' } : l))
             );
@@ -116,7 +108,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
     ]);
   };
 
-  const activeCount = listings.filter((l) => l.status === 'ACTIVE' || l.isActive).length;
+  const activeCount = listings.filter((l) => l.status === 'ACTIVE').length;
 
   const renderListing = ({ item }: { item: any }) => (
     <View style={styles.listingCard}>
@@ -144,7 +136,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
           <Text style={styles.btnText}>Preview</Text>
         </TouchableOpacity>
 
-        {item.status !== 'SOLD' && (
+        {item.status === 'ACTIVE' && (
           <TouchableOpacity
             style={styles.soldBtn}
             onPress={() => handleMarkSold(item.id)}
@@ -184,6 +176,8 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
       </View>
 
       {/* Summary KPI Bar */}
+      {error ? <TouchableOpacity onPress={loadData}><Text style={styles.subtitle}>{error}</Text></TouchableOpacity> : null}
+      {dues && <Text style={[styles.subtitle, { paddingHorizontal: 16 }]}>Sales ₹{dues.totalSoldValue.toFixed(2)} · Fees due ₹{dues.pendingFeesDue.toFixed(2)}</Text>}
       <View style={styles.summaryBar}>
         <View style={styles.statBox}>
           <Text style={styles.statNumber}>{listings.length}</Text>

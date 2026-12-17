@@ -103,10 +103,23 @@ public class DocumentsController : ControllerBase
         }));
     }
 
+    private async Task<bool> CanReadAsync(string documentNo)
+    {
+        var restricted = await _db.Documents.AsNoTracking().AnyAsync(d => d.DocumentNo == documentNo &&
+            (d.DocumentName == "water-supplier-business-document.jpg" ||
+             _db.WaterSuppliers.Any(s => s.BusinessDocumentNo == d.DocumentNo)));
+        if (!restricted) return true;
+        Response.Headers.CacheControl = "private,no-store";
+        var userId = CurrentUserId();
+        return userId.HasValue && (User.IsInRole(RoleNames.Admin) ||
+            await _db.Documents.AnyAsync(d => d.DocumentNo == documentNo && d.OwnerUserId == userId.Value));
+    }
+
     [AllowAnonymous]
     [HttpGet("{documentNo}/image")]
     public async Task<IActionResult> Image(string documentNo)
     {
+        if (!await CanReadAsync(documentNo)) return NotFound();
         var row = await _db.Documents.AsNoTracking()
             .Where(d => d.DocumentNo == documentNo)
             .Select(d => new { d.BlobObject })
@@ -114,7 +127,7 @@ public class DocumentsController : ControllerBase
         if (row == null)
             return NotFound();
 
-        Response.Headers.CacheControl = "public,max-age=86400";
+        if (!Response.Headers.ContainsKey("Cache-Control")) Response.Headers.CacheControl = "public,max-age=86400";
         return File(row.BlobObject, "image/jpeg");
     }
 
@@ -122,6 +135,7 @@ public class DocumentsController : ControllerBase
     [HttpGet("{documentNo}/thumb")]
     public async Task<IActionResult> Thumb(string documentNo)
     {
+        if (!await CanReadAsync(documentNo)) return NotFound();
         var row = await _db.Documents.AsNoTracking()
             .Where(d => d.DocumentNo == documentNo)
             .Select(d => new { d.ThumbObject, d.BlobObject })
@@ -129,7 +143,7 @@ public class DocumentsController : ControllerBase
         if (row == null)
             return NotFound();
 
-        Response.Headers.CacheControl = "public,max-age=86400";
+        if (!Response.Headers.ContainsKey("Cache-Control")) Response.Headers.CacheControl = "public,max-age=86400";
         return File(row.ThumbObject ?? row.BlobObject, "image/jpeg");
     }
 

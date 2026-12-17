@@ -162,8 +162,10 @@ class DriverService {
     await apiClient.post(ApiEndpoints.driver.deliverFood(id));
   }
 
-  async getHistory(): Promise<DriverRideItem[]> {
-    const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(ApiEndpoints.driver.history);
+  async getHistory(beforeId?: number, status?: string): Promise<DriverRideItem[]> {
+    const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(ApiEndpoints.driver.history, {
+      params: { beforeId, status }, headers: { 'Cache-Control': 'no-cache' },
+    });
     return res.data || [];
   }
 

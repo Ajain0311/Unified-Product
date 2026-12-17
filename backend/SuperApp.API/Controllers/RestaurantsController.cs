@@ -111,6 +111,8 @@ public class RestaurantsController : ControllerBase
         [FromQuery] string? category,
         [FromQuery] bool? isVegOnly,
         [FromQuery] bool? isBestseller,
+        [FromQuery] bool offersOnly, [FromQuery] bool topRated,
+        [FromQuery] bool fastDelivery, [FromQuery] string? sortBy,
         [FromQuery] long? restaurantId,
         [FromQuery] string? city,
         [FromQuery] int page = 1,
@@ -133,6 +135,9 @@ public class RestaurantsController : ControllerBase
         if (isVegOnly == true)
             query = query.Where(f => f.IsVeg);
 
+        if (offersOnly) query = query.Where(f => f.DiscountPercent > 0);
+        if (topRated) query = query.Where(f => f.Restaurant!.Rating >= 4);
+        if (fastDelivery) query = query.Where(f => f.Restaurant!.AvgDeliveryTimeMinutes > 0 && f.Restaurant.AvgDeliveryTimeMinutes <= 25);
         if (isBestseller == true)
             query = query.Where(f => f.IsBestseller);
 
@@ -144,10 +149,16 @@ public class RestaurantsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(category))
         {
-            var cat = category.Trim().ToLower();
+            var cat = category.Trim().ToLowerInvariant() switch
+            {
+                "burgers" => "burger", "rolls" => "roll", "desserts" => "dessert",
+                var other => other
+            };
             query = query.Where(f =>
                 (f.RestaurantCategory != null && f.RestaurantCategory.Name.ToLower().Contains(cat)) ||
                 f.Name.ToLower().Contains(cat) ||
+                (cat == "roll" && f.Name.ToLower().Contains("wrap")) ||
+                (cat == "dessert" && (f.Name.ToLower().Contains("sweet") || f.Name.ToLower().Contains("mithai") || f.Name.ToLower().Contains("ice cream"))) ||
                 (f.Description != null && f.Description.ToLower().Contains(cat)) ||
                 (f.Restaurant!.Description != null && f.Restaurant.Description.ToLower().Contains(cat)));
         }
@@ -165,9 +176,11 @@ public class RestaurantsController : ControllerBase
         var totalCount = await query.CountAsync();
 
         var items = await query
-            .OrderByDescending(f => f.IsBestseller)
+            .OrderBy(f => sortBy == "deliveryTime" ? f.Restaurant!.AvgDeliveryTimeMinutes : 0)
+            .ThenByDescending(f => sortBy == "rating" ? f.Restaurant!.Rating : 0)
+            .ThenByDescending(f => f.IsBestseller)
             .ThenByDescending(f => f.Restaurant!.Rating)
-            .ThenBy(f => f.Name)
+            .ThenBy(f => f.Name).ThenBy(f => f.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .Select(f => new FoodCatalogItemDto

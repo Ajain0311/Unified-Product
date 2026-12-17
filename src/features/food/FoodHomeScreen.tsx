@@ -83,32 +83,40 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
   const [loadError, setLoadError] = useState<string | null>(null);
   const cartCount = useCartStore((s) => s.items.reduce((n, i) => n + i.quantity, 0));
 
-  const loadFoods = () => {
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const request = React.useRef(0);
+  const loadFoods = useCallback(async (next = 1) => {
+    const version = ++request.current;
     setIsLoading(true);
     setLoadError(null);
-    apiClient
-      .get<any>(ApiEndpoints.food.foods, { params: { page: 1, pageSize: 40 } })
-      .then((res) => {
-        const payload = res?.data ?? res;
-        const items = payload?.items || payload;
-        if (Array.isArray(items)) {
-          setFoods(items);
-        } else {
-          setFoods([]);
-        }
-      })
-      .catch((err) => {
-        const msg = err?.message || 'Unable to load dishes. Please check your network connection.';
-        setLoadError(msg);
-      })
-      .finally(() => {
-        setIsLoading(false);
+    if (next === 1) { setFoods([]); setPage(0); setTotal(0); }
+    try {
+      const res = await apiClient.get<any>(ApiEndpoints.food.foods, {
+        params: { search: searchQuery.trim(), category: selectedCategoryIndex ? CATEGORIES[selectedCategoryIndex] : undefined,
+          isVegOnly: filterVegOnly, topRated: filterRating4Plus, offersOnly: filterOffers,
+          fastDelivery: filterFastDelivery, sortBy, page: next, pageSize: 40 },
       });
-  };
+      if (version !== request.current) return;
+      const payload = res?.data ?? res;
+      const items = payload?.items ?? payload;
+      if (!Array.isArray(items)) throw new Error('Invalid dish catalogue');
+      setFoods(previous => Array.from(new Map([...(next === 1 ? [] : previous), ...items].map(f => [f.id, f])).values()));
+      setTotal(payload.totalCount ?? items.length);
+      setPage(next);
+    } catch (e: any) {
+      if (version === request.current) setLoadError(e.message || 'Could not load dishes.');
+    } finally {
+      if (version === request.current) setIsLoading(false);
+    }
+  }, [searchQuery, selectedCategoryIndex, filterVegOnly, filterRating4Plus, filterOffers, filterFastDelivery, sortBy]);
 
-  useEffect(() => {
-    loadFoods();
-  }, []);
+  useFocusEffect(useCallback(() => {
+    setIsLoading(true);
+    setFoods([]);
+    const timer = setTimeout(() => void loadFoods(), 280);
+    return () => { ++request.current; clearTimeout(timer); };
+  }, [loadFoods]));
 
   useFocusEffect(
     useCallback(() => {
@@ -164,43 +172,6 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
         });
     }, [isAuthenticated])
   );
-
-  const filteredFoods = foods
-    .filter((f) => {
-      if (filterVegOnly && !f.isVeg) return false;
-      if (filterRating4Plus && (f.restaurantRating || 0) < 4.0) return false;
-      if (filterFastDelivery && (f.avgDeliveryTimeMinutes || 30) > 25) return false;
-      if (filterOffers && !(f.discountPercent && f.discountPercent > 0)) return false;
-
-      const activeCategory = CATEGORIES[selectedCategoryIndex];
-      if (activeCategory && activeCategory !== 'All') {
-        const catNorm = activeCategory.trim().toLowerCase();
-        const hay = `${f.name} ${f.categoryName || ''} ${f.cuisines || ''} ${f.restaurantName || ''}`.toLowerCase();
-        let matchesCategory = hay.includes(catNorm);
-        if (!matchesCategory && catNorm === 'burgers') matchesCategory = hay.includes('burger');
-        if (!matchesCategory && catNorm === 'rolls') matchesCategory = hay.includes('roll') || hay.includes('wrap');
-        if (!matchesCategory && catNorm === 'desserts') {
-          matchesCategory = hay.includes('dessert') || hay.includes('sweet') || hay.includes('mithai') || hay.includes('ice cream');
-        }
-        if (!matchesCategory) return false;
-      }
-
-      if (searchQuery.trim().length > 0) {
-        const q = searchQuery.toLowerCase().trim();
-        const hay = `${f.name} ${f.restaurantName} ${f.categoryName || ''} ${f.cuisines || ''}`.toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
-      return true;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'rating') {
-        return (b.restaurantRating || 0) - (a.restaurantRating || 0);
-      }
-      if (sortBy === 'deliveryTime') {
-        return (a.avgDeliveryTimeMinutes || 30) - (b.avgDeliveryTimeMinutes || 30);
-      }
-      return 0;
-    });
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -501,7 +472,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
         {/* Section Header */}
         <View style={styles.sectionRow}>
           <Text style={[styles.sectionHeaderTitle, { color: theme.textPrimary }]}>
-            POPULAR DISHES ({filteredFoods.length})
+            POPULAR DISHES ({total})
           </Text>
           <TouchableOpacity
             onPress={() => {
@@ -536,7 +507,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
             </Text>
             <TouchableOpacity
               style={[styles.retryBtn, { backgroundColor: theme.primary }]}
-              onPress={loadFoods}
+              onPress={() => loadFoods(page + 1)}
             >
               <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 12 }}>Retry</Text>
             </TouchableOpacity>
@@ -544,7 +515,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
         )}
 
         {/* Empty State */}
-        {!isLoading && !loadError && filteredFoods.length === 0 && (
+        {!isLoading && !loadError && foods.length === 0 && (
           <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48 }}>
             <Ionicons name="fast-food-outline" size={44} color={theme.textTertiary} />
             <Text style={{ marginTop: 12, color: theme.textPrimary, fontSize: 15, fontWeight: '700' }}>
@@ -557,7 +528,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
         )}
 
         {/* Food Dish Cards */}
-        {filteredFoods.map((food) => (
+        {foods.map((food) => (
           <TouchableOpacity
             key={`${food.restaurantId}-${food.id}`}
             style={[
@@ -643,6 +614,11 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
             </View>
           </TouchableOpacity>
         ))}
+        {!isLoading && !loadError && page * 40 < total && (
+          <TouchableOpacity onPress={() => loadFoods(page + 1)} style={{ padding: 16 }}>
+            <Text style={{ color: theme.primary, textAlign: 'center' }}>Load more dishes</Text>
+          </TouchableOpacity>
+        )}
       </ScrollView>
 
       {/* Floating Bottom Cart Bar */}

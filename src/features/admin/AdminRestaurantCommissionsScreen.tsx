@@ -34,6 +34,7 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
 
   const [settlementModalVisible, setSettlementModalVisible] = useState(false);
   const [settlementHotel, setSettlementHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(null);
+  const [proofs, setProofs] = useState<Record<number, string>>({});
   const [collectionRef, setCollectionRef] = useState('');
   const [isCreatingBatch, setIsCreatingBatch] = useState(false);
 
@@ -106,7 +107,6 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
       await apiClient.post<any>('/admin/settlement-batches', {
         restaurantId: settlementHotel.restaurantId,
         referenceProof: collectionRef.trim() || undefined,
-        periodStart: new Date(Date.now() - 7 * 86400000).toISOString(),
         periodEnd: new Date().toISOString(),
       });
       Alert.alert('Batch Created', 'Settlement batch created from pending ledger entries. You can approve it next.');
@@ -121,6 +121,10 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
   };
 
   const handleApproveBatch = (batchId: number) => {
+    const batch = batches.find(b => b.id === batchId);
+    const proof = (proofs[batchId] || batch?.reference || '').trim();
+    if (!proof) return Alert.alert('Receipt required', 'Enter the verified collection reference.');
+
     Alert.alert(
       'Approve Settlement Batch',
       'Approving marks associated ledger entries as SETTLED and clears pending balance. Continue?',
@@ -130,7 +134,7 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
           text: 'Approve',
           onPress: async () => {
             try {
-              await apiClient.post<any>(`/admin/settlement-batches/${batchId}/approve`, {});
+              await apiClient.post<any>(`/admin/settlement-batches/${batchId}/approve`, { referenceProof: proof });
               Alert.alert('Success', 'Batch approved and settled successfully.');
               fetchData(true);
             } catch (err: any) {
@@ -318,7 +322,12 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
                   </Text>
                 </View>
 
-                {!isApproved(b.status) && (
+                {b.status === 'PENDING_APPROVAL' && !b.reference && (
+                  <TextInput style={[styles.modalInput, { color: theme.textPrimary }]} placeholder="Verified collection receipt"
+                    maxLength={100} placeholderTextColor={theme.textSecondary} value={proofs[b.id] || ''}
+                    onChangeText={value => setProofs(prev => ({ ...prev, [b.id]: value }))} />
+                )}
+                {b.status === 'PENDING_APPROVAL' && (
                   <TouchableOpacity style={styles.approveBtn} onPress={() => handleApproveBatch(b.id)}>
                     <Ionicons name="checkmark-circle-outline" size={16} color="#FFF" />
                     <Text style={styles.approveBtnText}>Approve & Settle</Text>
@@ -369,7 +378,7 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
             <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>Create Collection Batch</Text>
             <Text style={styles.modalSub}>{settlementHotel?.restaurantName}</Text>
             <Text style={[styles.hintText, { color: theme.textSecondary }]}>
-              Pending balance ₹{money(settlementHotel?.pendingBalance)} will be batched from ledger entries.
+              Pending balance ₹{money(settlementHotel?.pendingBalance)}. Only unbatched entries through today will be included.
             </Text>
 
             <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Collection Reference / Receipt</Text>

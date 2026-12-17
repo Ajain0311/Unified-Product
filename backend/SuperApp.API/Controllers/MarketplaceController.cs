@@ -524,6 +524,12 @@ public class MarketplaceController : ControllerBase
                     return Forbid();
 
                 var newStatus = request.Status.Trim().ToUpperInvariant();
+                if (newStatus != ListingStatus.Sold)
+                    return BadRequest(ApiResponse<ListingSummaryDto>.Fail("Only a sale may be recorded here"));
+                if (listingStatus.Status == ListingStatus.Sold)
+                    return Ok(ApiResponse<ListingSummaryDto>.Ok(null!, "Sale already recorded"));
+                if (!listingStatus.IsActive || listingStatus.Status != ListingStatus.Active)
+                    return Conflict(ApiResponse<ListingSummaryDto>.Fail("Only active listings can be sold"));
                 listingStatus.Status = newStatus;
                 listingStatus.UpdatedAt = DateTime.UtcNow;
 
@@ -554,7 +560,11 @@ public class MarketplaceController : ControllerBase
                     }
                 }
 
-                await _db.SaveChangesAsync();
+                try { await _db.SaveChangesAsync(); }
+                catch (DbUpdateConcurrencyException)
+                {
+                    return Conflict(ApiResponse<ListingSummaryDto>.Fail("Listing changed. Refresh before retrying."));
+                }
 
                 return Ok(ApiResponse<ListingSummaryDto>.Ok(null!, $"Status updated to {listingStatus.Status}"));
 

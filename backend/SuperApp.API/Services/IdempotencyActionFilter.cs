@@ -76,8 +76,16 @@ public sealed class IdempotencyActionFilter(
         if (retentionDays <= 0)
             throw new InvalidOperationException("Idempotency:RetentionDays must be positive.");
 
-        try
+        var atomic = context.Controller is SuperApp.API.Controllers.WaterSupplyController && db.Database.IsRelational();
+        var invoked = false;
+        async Task ExecuteOnce()
         {
+            // MVC's next delegate cannot safely run twice under a retrying execution strategy.
+            if (invoked) throw new InvalidOperationException("Retry this operation with the same idempotency key.");
+            if (atomic) db.ChangeTracker.Clear();
+            await using var transaction = atomic
+                ? await db.Database.BeginTransactionAsync(context.HttpContext.RequestAborted)
+                : null;
             if (previous is not null)
             {
                 var expired = await db.IdempotencyRecords.FirstAsync(record => record.Id == previous.Id);
@@ -99,9 +107,11 @@ public sealed class IdempotencyActionFilter(
             db.IdempotencyRecords.Add(reservation);
             await db.SaveChangesAsync(context.HttpContext.RequestAborted);
 
+            invoked = true;
             var executed = await next();
             if (executed.Exception is not null && !executed.ExceptionHandled)
             {
+                if (atomic) return; // Disposal rolls back the reservation and any partial stock changes.
                 db.IdempotencyRecords.Remove(reservation);
                 await db.SaveChangesAsync(context.HttpContext.RequestAborted);
                 return;
@@ -110,6 +120,7 @@ public sealed class IdempotencyActionFilter(
             var (statusCode, responseJson) = SerializeResponse(executed.Result, jsonOptions.Value.JsonSerializerOptions);
             if (statusCode is < 200 or >= 300)
             {
+                if (atomic) return; // Disposal rolls back the reservation and any partial stock changes.
                 db.IdempotencyRecords.Remove(reservation);
                 await db.SaveChangesAsync(context.HttpContext.RequestAborted);
                 return;
@@ -119,6 +130,7 @@ public sealed class IdempotencyActionFilter(
             reservation.ResponseJson = responseJson;
             await db.SaveChangesAsync(context.HttpContext.RequestAborted);
 
+            if (transaction != null) await transaction.CommitAsync(context.HttpContext.RequestAborted);
             if (context.HttpContext.Items[AfterCommitCallbacksItemKey] is List<Func<Task>> callbacks)
             {
                 foreach (var callback in callbacks)
@@ -131,6 +143,11 @@ public sealed class IdempotencyActionFilter(
                 }
             }
         }
+        try
+        {
+            if (atomic) await db.Database.CreateExecutionStrategy().ExecuteAsync(ExecuteOnce);
+            else await ExecuteOnce();
+        }
         catch (DbUpdateException)
         {
             db.ChangeTracker.Clear();
@@ -142,6 +159,7 @@ public sealed class IdempotencyActionFilter(
         }
         catch
         {
+            if (atomic) throw;
             try
             {
                 db.IdempotencyRecords.RemoveRange(db.IdempotencyRecords.Local);
@@ -176,6 +194,10 @@ public sealed class IdempotencyActionFilter(
         IActionResult? result,
         JsonSerializerOptions options)
     {
+        if (result is ForbidResult) return (StatusCodes.Status403Forbidden, "null");
+        if (result is ChallengeResult) return (StatusCodes.Status401Unauthorized, "null");
+        if (result is StatusCodeResult status) return (status.StatusCode, "null");
+
         if (result is ObjectResult objectResult)
         {
             var value = objectResult.Value;

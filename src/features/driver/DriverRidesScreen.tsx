@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -22,27 +23,32 @@ export const DriverRidesScreen: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const loadHistory = useCallback(async () => {
+  const [more, setMore] = useState(false);
+  const [error, setError] = useState('');
+  const version = React.useRef(0);
+  const loadHistory = useCallback(async (before?: number) => {
+    const current = ++version.current;
+    setError('');
+    setIsRefreshing(true);
     try {
-      const data = await driverService.getHistory();
-      setRides(data);
+      const data = await driverService.getHistory(before, filter === 'ALL' ? undefined : filter);
+      if (current !== version.current) return;
+      setMore(data.length === 50 && (!before || data[data.length - 1].id < before));
+      setRides(prev => before ? [...prev, ...data.filter(r => r.id < before)] : data);
     } catch (e: any) {
-      console.warn('[DriverRides] Error loading history:', e.message);
+      if (current === version.current) setError(e.message || 'Could not load history.');
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (current === version.current) { setIsLoading(false); setIsRefreshing(false); }
     }
-  }, []);
+  }, [filter]);
 
-  useEffect(() => {
-    loadHistory();
-  }, [loadHistory]);
-
-  const filteredRides = rides.filter((r) => {
-    if (filter === 'COMPLETED') return r.status === 'COMPLETED';
-    if (filter === 'CANCELLED') return r.status === 'CANCELLED';
-    return true;
-  });
+  useFocusEffect(useCallback(() => {
+    setIsLoading(true);
+    setRides([]);
+    setMore(false);
+    void loadHistory();
+    return () => { ++version.current; };
+  }, [loadHistory]));
 
   const renderRideItem = ({ item }: { item: DriverRideItem }) => {
     const isCompleted = item.status === 'COMPLETED';
@@ -115,12 +121,18 @@ export const DriverRidesScreen: React.FC = () => {
         </View>
       ) : (
         <FlatList
-          data={filteredRides}
+          data={rides}
+          ListFooterComponent={(more || error) ? (
+            <TouchableOpacity disabled={isRefreshing} style={{ padding: 18 }}
+              onPress={() => loadHistory(more ? rides[rides.length - 1]?.id : undefined)}>
+              <Text style={styles.filterTabText}>{error ? error + ' · Retry' : 'Load older trips'}</Text>
+            </TouchableOpacity>
+          ) : null}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderRideItem}
           contentContainerStyle={styles.listContent}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); loadHistory(); }} tintColor="#3B82F6" />}
-          ListEmptyComponent={
+          ListEmptyComponent={error ? null :
             <View style={styles.emptyBox}>
               <Ionicons name="car-sport-outline" size={48} color={colors.textTertiary} />
               <Text style={styles.emptyTitle}>No Trips Found</Text>

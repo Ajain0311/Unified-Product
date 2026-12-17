@@ -63,6 +63,15 @@ public class AppDbContext : DbContext
     {
         base.OnModelCreating(modelBuilder);
 
+        // Detect competing lifecycle updates without adding database columns.
+        modelBuilder.Entity<HotelCommissionLedger>().Property(x => x.SettlementBatchId).IsConcurrencyToken();
+        modelBuilder.Entity<HotelCommissionLedger>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<HotelSettlementBatch>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<MarketplaceListing>().Property(x => x.Status).IsConcurrencyToken();
+        modelBuilder.Entity<MarketplaceListing>().Property(x => x.IsActive).IsConcurrencyToken();
+        modelBuilder.Entity<MarketplaceListing>().Property(x => x.Price).IsConcurrencyToken();
+        modelBuilder.Entity<WaterSupplier>().Property(x => x.Status).IsConcurrencyToken();
+
         modelBuilder.Entity<IdempotencyRecord>(entity =>
         {
             entity.HasIndex(record => new { record.UserId, record.Operation, record.RequestKey }).IsUnique();

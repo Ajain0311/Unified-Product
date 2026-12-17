@@ -50,7 +50,8 @@ public sealed class WaterSupplyController(AppDbContext db) : ControllerBase
     public async Task<ActionResult<ApiResponse<object>>> Apply([FromBody] WaterSupplierApplicationRequest request)
     {
         if (CurrentUserId is not long userId) return Unauthorized(ApiResponse<object>.Fail("Authentication required"));
-        if (await db.WaterSuppliers.AnyAsync(s => s.UserId == userId)) return Conflict(ApiResponse<object>.Fail("A supplier application already exists for this account"));
+        var previous = await db.WaterSuppliers.SingleOrDefaultAsync(s => s.UserId == userId);
+        if (previous != null && previous.Status != WaterSupplierStatuses.Rejected) return Conflict(ApiResponse<object>.Fail("A supplier application already exists for this account"));
         if (!await db.Documents.AnyAsync(d => d.DocumentNo == request.BusinessDocumentNo.Trim() && d.OwnerUserId == userId))
             return BadRequest(ApiResponse<object>.Fail("Business registration document was not uploaded by this account"));
         if (request.MinimumDeliveryValue < 0 || string.IsNullOrWhiteSpace(request.DeliveryCities)) return BadRequest(ApiResponse<object>.Fail("Enter a valid minimum delivery value and at least one delivery city"));
@@ -61,8 +62,15 @@ public sealed class WaterSupplyController(AppDbContext db) : ControllerBase
             BusinessDocumentNo = request.BusinessDocumentNo.Trim(), MinimumDeliveryValue = request.MinimumDeliveryValue,
             Status = WaterSupplierStatuses.Pending, CreatedAt = DateTime.UtcNow
         };
-        db.WaterSuppliers.Add(supplier);
-        await db.SaveChangesAsync();
+        if (previous == null) db.WaterSuppliers.Add(supplier);
+        else
+        {
+            supplier.Id = previous.Id;
+            supplier.UpdatedAt = DateTime.UtcNow;
+            db.Entry(previous).CurrentValues.SetValues(supplier);
+        }
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException) { return Conflict(ApiResponse.Fail("Application already updated.")); }
         return Ok(ApiResponse<object>.Ok(new { supplier.Id, supplier.Status }, "Supplier application submitted for review"));
     }
 
@@ -88,6 +96,11 @@ public sealed class WaterSupplyController(AppDbContext db) : ControllerBase
         var status = request.Status.Trim().ToUpperInvariant();
         if (supplier.Status != WaterSupplierStatuses.Pending || status is not (WaterSupplierStatuses.Approved or WaterSupplierStatuses.Rejected))
             return Conflict(ApiResponse.Fail("Only pending applications can be approved or rejected"));
+        if (status == WaterSupplierStatuses.Rejected && string.IsNullOrWhiteSpace(request.Notes))
+            return BadRequest(ApiResponse.Fail("Explain how the applicant can correct the application"));
+        if (status == WaterSupplierStatuses.Approved && !await db.Documents.AnyAsync(d =>
+            d.DocumentNo == supplier.BusinessDocumentNo && d.OwnerUserId == supplier.UserId))
+            return Conflict(ApiResponse.Fail("The verification document is missing"));
         supplier.Status = status;
         supplier.AdminNotes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
         supplier.ReviewedByAdminId = CurrentUserId;
@@ -100,7 +113,11 @@ public sealed class WaterSupplyController(AppDbContext db) : ControllerBase
             var hasRole = await db.UserRoles.AnyAsync(ur => ur.UserId == supplier.UserId && ur.RoleId == role.Id);
             if (!hasRole) db.UserRoles.Add(new UserRole { UserId = supplier.UserId, RoleId = role.Id, CreatedAt = DateTime.UtcNow });
         }
-        await db.SaveChangesAsync();
+        try { await db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(ApiResponse.Fail("Application already reviewed. Refresh suppliers."));
+        }
         return Ok(ApiResponse.Ok($"Supplier {status.ToLowerInvariant()}"));
     }
 
@@ -110,7 +127,7 @@ public sealed class WaterSupplyController(AppDbContext db) : ControllerBase
     {
         if (CurrentUserId is not long userId) return Unauthorized(ApiResponse<object>.Fail("Authentication required"));
         var supplier = await db.WaterSuppliers.AsNoTracking().Where(s => s.UserId == userId)
-            .Select(s => new { s.Id, s.BusinessName, s.Status, s.City, s.DeliveryCities, s.MinimumDeliveryValue, s.AdminNotes }).FirstOrDefaultAsync();
+            .Select(s => new { s.Id, s.BusinessName, s.ContactPhone, s.Address, s.Status, s.City, s.DeliveryCities, s.MinimumDeliveryValue, s.AdminNotes }).FirstOrDefaultAsync();
         return supplier == null ? NotFound(ApiResponse<object>.Fail("No supplier application exists")) : Ok(ApiResponse<object>.Ok(supplier));
     }
 

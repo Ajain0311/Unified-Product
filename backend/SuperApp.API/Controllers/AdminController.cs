@@ -43,10 +43,15 @@ public class AdminController : ControllerBase
                 gross = (decimal?)x.GrandTotal });
         var rides = _db.Rides.Where(x => x.PaymentStatus == "REFUND_PENDING" ||
             (x.Status == RideStatus.Cancelled && x.PaymentStatus == "PAID"))
-            .Select(x => new { module = "Ride", reference = x.RideNumber, paymentStatus = x.PaymentStatus,
+            .Select(x => new { module = "Ride", reference = x.RideNumber, paymentStatus = x.PaymentStatus ?? "UNKNOWN",
                 gross = (decimal?)x.ActualFare });
-        var refunds = await food.Concat(rides).OrderBy(x => x.reference).ToListAsync(ct);
-        return Ok(new { success = true, data = new { ledger, refunds } });
+        var refunds = (await food.ToListAsync(ct)).Concat(await rides.ToListAsync(ct)).OrderBy(x => x.reference);
+        var bazaar = await _db.MarketplaceCommissionLedgers.AsNoTracking()
+            .GroupBy(x => x.Status)
+            .Select(g => new { status = g.Key, listings = g.Count(), gross = g.Sum(x => x.SoldPrice),
+                commissions = g.Sum(x => x.CommissionAmount), sellerNet = g.Sum(x => x.NetSellerProceeds) })
+            .ToListAsync(ct);
+        return Ok(new { success = true, data = new { ledger, bazaar, refunds } });
     }
 
     [HttpGet("dashboard")]
@@ -1143,6 +1148,12 @@ public class AdminController : ControllerBase
         if (listing == null)
             return NotFound(ApiResponse.Fail("Listing not found"));
 
+        if (listing.Status == ListingStatus.Sold)
+            return Conflict(ApiResponse.Fail("Sold listings are retained for accounting"));
+        if (!string.IsNullOrWhiteSpace(request.Status) &&
+            request.Status.Trim().ToUpperInvariant() is not (ListingStatus.Active or ListingStatus.Removed or ListingStatus.Expired or ListingStatus.Flagged))
+            return BadRequest(ApiResponse.Fail("Unsupported moderation status"));
+
         switch (request.Action?.ToUpperInvariant())
         {
             case "STATUS":
@@ -1919,19 +1930,17 @@ public class AdminController : ControllerBase
         if (restaurant == null)
             return NotFound(ApiResponse<HotelSettlementBatch>.Fail("Restaurant not found"));
 
-        var pStart = request.PeriodStart ?? DateTime.UtcNow.AddDays(-7);
+        if (request.ReferenceProof?.Length > 100)
+            return BadRequest(ApiResponse<HotelSettlementBatch>.Fail("Receipt reference is limited to 100 characters"));
+        var pStart = request.PeriodStart ?? DateTime.UnixEpoch;
         var pEnd = request.PeriodEnd ?? DateTime.UtcNow;
+        if (pStart >= pEnd)
+            return BadRequest(ApiResponse<HotelSettlementBatch>.Fail("Invalid settlement period"));
 
         var pendingEntries = await _db.HotelCommissionLedgers
-            .Where(l => l.RestaurantId == request.RestaurantId && l.Status == "PENDING" && l.CreatedAt >= pStart && l.CreatedAt <= pEnd)
+            .Where(l => l.RestaurantId == request.RestaurantId && l.Status == "PENDING" &&
+                l.SettlementBatchId == null && l.CreatedAt >= pStart && l.CreatedAt <= pEnd)
             .ToListAsync();
-
-        if (!pendingEntries.Any())
-        {
-            pendingEntries = await _db.HotelCommissionLedgers
-                .Where(l => l.RestaurantId == request.RestaurantId && l.Status == "PENDING")
-                .ToListAsync();
-        }
 
         if (!pendingEntries.Any())
             return BadRequest(ApiResponse<HotelSettlementBatch>.Fail("No pending ledger entries found for this hotel to batch"));
@@ -1945,20 +1954,20 @@ public class AdminController : ControllerBase
             PeriodEnd = pEnd,
             OrderCount = pendingEntries.Count,
             TotalCommissionAmount = totalCommission,
-            TotalSettledAmount = totalCommission,
+            TotalSettledAmount = 0,
             ReferenceProof = request.ReferenceProof,
             Status = "PENDING_APPROVAL",
             CreatedAt = DateTime.UtcNow
         };
 
+        // Save the batch and all assignments in a single EF transaction.
         _db.HotelSettlementBatches.Add(batch);
-        await _db.SaveChangesAsync();
-
-        foreach (var entry in pendingEntries)
+        foreach (var entry in pendingEntries) entry.SettlementBatch = batch;
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
         {
-            entry.SettlementBatchId = batch.Id;
+            return Conflict(ApiResponse<HotelSettlementBatch>.Fail("Ledger changed. Refresh before creating a batch."));
         }
-        await _db.SaveChangesAsync();
 
         return Ok(ApiResponse<HotelSettlementBatch>.Ok(batch, "Settlement batch created successfully"));
     }
@@ -1983,6 +1992,14 @@ public class AdminController : ControllerBase
         long? adminId = (adminIdClaim != null && long.TryParse(adminIdClaim.Value, out var aid)) ? aid : null;
         var adminName = User.FindFirst(System.Security.Claims.ClaimTypes.Name)?.Value ?? "Admin";
 
+        if (batch.Status != "PENDING_APPROVAL" || adminId == null)
+            return Conflict(ApiResponse<HotelSettlementBatch>.Fail("Batch cannot be approved"));
+        if (request?.ReferenceProof?.Length > 100)
+            return BadRequest(ApiResponse<HotelSettlementBatch>.Fail("Receipt reference is limited to 100 characters"));
+        if (string.IsNullOrWhiteSpace(request?.ReferenceProof) && string.IsNullOrWhiteSpace(batch.ReferenceProof))
+            return BadRequest(ApiResponse<HotelSettlementBatch>.Fail("A collection reference is required for approval"));
+
+        batch.TotalSettledAmount = batch.TotalCommissionAmount;
         batch.Status = "APPROVED";
         batch.ApprovedByAdminId = adminId;
         batch.ApprovedByAdminName = adminName;
@@ -1994,13 +2011,22 @@ public class AdminController : ControllerBase
             .Where(l => l.SettlementBatchId == batch.Id && l.Status == "PENDING")
             .ToListAsync();
 
+        if (entries.Count == 0 || entries.Count != batch.OrderCount ||
+            entries.Any(l => l.RestaurantId != batch.RestaurantId) ||
+            entries.Sum(l => l.CommissionAmount) != batch.TotalCommissionAmount)
+            return Conflict(ApiResponse<HotelSettlementBatch>.Fail("Ledger totals changed. Review this batch."));
+
         foreach (var entry in entries)
         {
             entry.Status = "SETTLED";
             entry.SettledAt = DateTime.UtcNow;
         }
 
-        await _db.SaveChangesAsync();
+        try { await _db.SaveChangesAsync(); }
+        catch (DbUpdateConcurrencyException)
+        {
+            return Conflict(ApiResponse<HotelSettlementBatch>.Fail("Batch changed. Refresh before approving."));
+        }
         return Ok(ApiResponse<HotelSettlementBatch>.Ok(batch, "Settlement batch approved. Pending balances updated."));
     }
 

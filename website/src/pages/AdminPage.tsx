@@ -14,10 +14,11 @@ const views = {
     'rideNumber vehicleType estimatedFare actualFare status paymentStatus',
   ],
   Bazaar: ['admin/marketplace/listings', 'title categoryName price status'],
+  Suppliers: ['water/admin/suppliers?status=PENDING', ''],
   Finance: ['admin/reconciliation', ''],
   Settlements: [
     'admin/settlement-batches',
-    'batchNumber restaurantId orderCount totalCommissionAmount totalSettledAmount',
+    'batchNumber restaurantId orderCount totalCommissionAmount totalSettledAmount status referenceProof',
   ],
   Health: ['monitoring/metrics', 'environment upTime threads workingSetMb'],
   Rooms: ['stays/rooms', ''],
@@ -41,12 +42,21 @@ function Table({
   rows: Record<string, unknown>[];
   columns: string;
 }) {
+  const [search, setSearch] = useState('');
   const keys = columns.split(' ');
   if (!Array.isArray(rows))
     return <p>Unexpected response. Refresh and retry.</p>;
   if (!rows.length) return <p>No records found.</p>;
   return (
     <div className="ops-scroll">
+      <label>
+        Filter {rows.length} records
+        <input
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </label>
       <table>
         <thead>
           <tr>
@@ -56,16 +66,129 @@ function Table({
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, i) => (
-            <tr key={i}>
-              {keys.map((k) => (
-                <td key={k}>{show(k, row[k])}</td>
-              ))}
-            </tr>
-          ))}
+          {rows
+            .filter((row) =>
+              keys.some((k) =>
+                String(row[k] ?? '')
+                  .toLowerCase()
+                  .includes(search.trim().toLowerCase()),
+              ),
+            )
+            .map((row, i) => (
+              <tr key={i}>
+                {keys.map((k) => (
+                  <td key={k}>{show(k, row[k])}</td>
+                ))}
+              </tr>
+            ))}
         </tbody>
       </table>
     </div>
+  );
+}
+type Supplier = {
+  id: number;
+  businessName: string;
+  address: string;
+  city: string;
+  deliveryCities: string;
+  businessDocumentNo: string;
+};
+function SupplierReview({
+  item,
+  token,
+  busy,
+  review,
+}: {
+  item: Supplier;
+  token: string;
+  busy: boolean;
+  review: (id: number, status: string, notes: string) => Promise<void>;
+}) {
+  const [notes, setNotes] = useState('');
+  const [url, setUrl] = useState('');
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl = '';
+    fetch(
+      'https://api.rj09sewasuperapp.in/api/documents/' +
+        encodeURIComponent(item.businessDocumentNo) +
+        '/image',
+      {
+        headers: { Authorization: 'Bearer ' + token },
+        cache: 'no-store',
+        signal: controller.signal,
+      },
+    )
+      .then((response) => {
+        if (!response.ok) throw Error();
+        return response.blob();
+      })
+      .then((file) => {
+        if (controller.signal.aborted) return;
+        objectUrl = URL.createObjectURL(file);
+        setUrl(objectUrl);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => {
+      controller.abort();
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [item.businessDocumentNo, token]);
+  function decide(status: string) {
+    if (
+      window.confirm(
+        (status === 'APPROVED' ? 'Approve ' : 'Reject ') +
+          item.businessName +
+          ' in ' +
+          item.city +
+          '?',
+      )
+    )
+      void review(item.id, status, notes.trim());
+  }
+  return (
+    <article>
+      <strong>{item.businessName}</strong>
+      <p>
+        {item.address} · {item.city}
+      </p>
+      <p>Delivers to {item.deliveryCities}</p>
+      {url && (
+        <img
+          style={{ maxWidth: '100%', maxHeight: 420 }}
+          src={url}
+          alt="Business registration"
+          onLoad={() => setLoaded(true)}
+          onError={() => setError(true)}
+        />
+      )}
+      {error && <p role="alert">Document unavailable. Refresh to retry.</p>}
+      <label>
+        Review notes (required for rejection)
+        <input
+          maxLength={500}
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+        />
+      </label>
+      <button
+        disabled={busy || !loaded || error}
+        onClick={() => decide('APPROVED')}
+      >
+        Approve supplier
+      </button>
+      <button
+        disabled={busy || !notes.trim()}
+        onClick={() => decide('REJECTED')}
+      >
+        Request corrections
+      </button>
+    </article>
   );
 }
 export function AdminPage() {
@@ -92,7 +215,11 @@ export function AdminPage() {
       pending.current?.abort();
     };
   }, [token]);
-  async function call(path: string, body?: object) {
+  async function call(
+    path: string,
+    body?: object,
+    method = body ? 'POST' : 'GET',
+  ) {
     if (busy) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -102,7 +229,7 @@ export function AdminPage() {
     try {
       const res = await fetch('https://api.rj09sewasuperapp.in/api/' + path, {
         signal: controller.signal,
-        method: body ? 'POST' : 'GET',
+        method,
         cache: 'no-store',
         headers: {
           ...(token ? { Authorization: 'Bearer ' + token } : {}),
@@ -284,12 +411,43 @@ export function AdminPage() {
                   </article>
                 ))}
               </div>
+            ) : section === 'Suppliers' ? (
+              Array.isArray(data) && data.length ? (
+                data.map((item: Supplier) => (
+                  <SupplierReview
+                    key={item.id}
+                    item={item}
+                    token={token}
+                    busy={busy}
+                    review={async (id, status, notes) => {
+                      const result = await call(
+                        'water/admin/suppliers/' + id + '/review',
+                        { status, notes },
+                        'PUT',
+                      );
+                      if (result?.success) {
+                        setData((rows: Supplier[]) =>
+                          rows.filter((row) => row.id !== id),
+                        );
+                        setMessage(result.message || 'Review saved');
+                      }
+                    }}
+                  />
+                ))
+              ) : (
+                <p>No pending supplier applications.</p>
+              )
             ) : section === 'Finance' ? (
               <>
                 <h2>Restaurant commissions</h2>
                 <Table
                   rows={data.ledger}
                   columns="status orders commissions vendorNet"
+                />
+                <h2>Bazaar commissions</h2>
+                <Table
+                  rows={data.bazaar}
+                  columns="status listings gross commissions sellerNet"
                 />
                 <h2>Refund review</h2>
                 <p>

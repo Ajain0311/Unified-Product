@@ -92,6 +92,7 @@ export const B2BWaterSuppliesScreen: React.FC = () => {
     });
   };
 
+  const attempt = React.useRef({ payload: '', key: '', busy: false });
   const submitProcurement = async (mode: 'ORDER' | 'QUOTE') => {
     if (!selectedSupplierId || selectedProducts.length === 0) return;
     if (!useAuthStore.getState().isAuthenticated) {
@@ -99,15 +100,22 @@ export const B2BWaterSuppliesScreen: React.FC = () => {
       return;
     }
     if (!deliveryAddress.trim() || !deliveryCity.trim()) { Alert.alert('Delivery details required', 'Enter the business delivery address and city.'); return; }
+    if (attempt.current.busy) return;
     setSubmitting(true);
     try {
-      await apiClient.post(mode === 'ORDER' ? ApiEndpoints.water.orders : ApiEndpoints.water.quotes, {
+      const body = {
         supplierId: selectedSupplierId,
         deliveryAddress: deliveryAddress.trim(),
         deliveryCity: deliveryCity.trim(),
         notes: mode === 'QUOTE' ? 'Please provide a wholesale quotation for these cases.' : undefined,
         lines: selectedProducts.map(product => ({ productId: product.id, cases: quantities[product.id] })),
-      }, { headers: { 'Idempotency-Key': createIdempotencyKey() } });
+      };
+      const payload = JSON.stringify([mode, body]);
+      if (payload !== attempt.current.payload) attempt.current = { payload, key: createIdempotencyKey(), busy: false };
+      attempt.current.busy = true;
+      await apiClient.post(mode === 'ORDER' ? ApiEndpoints.water.orders : ApiEndpoints.water.quotes, body,
+        { headers: { 'Idempotency-Key': attempt.current.key } });
+      attempt.current.payload = '';
       setCheckoutOpen(false); setQuantities({}); setDeliveryAddress('');
       Alert.alert(mode === 'ORDER' ? 'Order submitted' : 'Quote requested', mode === 'ORDER' ? 'The verified supplier must accept the order before it is fulfilled. Invoice status will be shown in order history.' : 'The supplier will return a line-item wholesale offer in your quote history.');
       await load(true);
@@ -122,7 +130,7 @@ export const B2BWaterSuppliesScreen: React.FC = () => {
       }
       Alert.alert('Order not placed', e?.message || 'Please refresh and try again.');
     }
-    finally { setSubmitting(false); }
+    finally { attempt.current.busy = false; setSubmitting(false); }
   };
 
   return (
