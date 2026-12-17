@@ -133,12 +133,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             await storage.setMasterAdminMfaVerified(true);
           }
         }
-        // Register push token with backend after successful authentication
-        notificationService.getExpoPushToken().then((pushToken) => {
-          if (pushToken) {
-            notificationService.registerDeviceTokenWithBackend(pushToken);
-          }
-        }).catch(() => {});
         configService.fetchConfig(true).catch(() => {});
       }
 
@@ -177,11 +171,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
             await storage.setMasterAdminMfaVerified(true);
           }
         }
-        notificationService.getExpoPushToken().then((pushToken) => {
-          if (pushToken) {
-            notificationService.registerDeviceTokenWithBackend(pushToken);
-          }
-        }).catch(() => {});
         configService.fetchConfig(true).catch(() => {});
       }
 

@@ -59,7 +59,7 @@ export const NotificationsScreen: React.FC = () => {
           time: n.createdAt
             ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : 'Just now',
-          icon: (n.iconName as any) || (n.type === 'RIDE' ? 'directions-car' : n.type === 'FOOD_ORDER' ? 'restaurant' : n.type === 'SYSTEM' ? 'campaign' : 'notifications'),
+          icon: (n.iconName as any) || (n.type?.startsWith('RIDE') ? 'directions-car' : n.type?.startsWith('FOOD') ? 'restaurant' : n.type?.startsWith('HOTEL') ? 'hotel' : n.type === 'SYSTEM' ? 'campaign' : 'notifications'),
           color:
             n.type === 'SYSTEM' || n.category === 'SYSTEM'
               ? '#EC4899'
@@ -380,32 +380,9 @@ export const NotificationsScreen: React.FC = () => {
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {
-              if (!item.referenceId) return;
-              const refId = parseInt(item.referenceId, 10);
-              if (isNaN(refId)) return;
-
-              // Chat notifications store conversation id; offer/listing store listing id
-              if (item.type === 'MARKETPLACE_CHAT') {
-                (navigation as any).navigate('MarketplaceChat', {
-                  conversationId: refId,
-                  listingId: '0',
-                  sellerId: 0,
-                  sellerName: 'Chat',
-                  listingTitle: 'Marketplace Item',
-                  listingPrice: 0,
-                });
-                return;
-              }
-
-              if (
-                item.type === 'MARKETPLACE_OFFER' ||
-                item.type === 'MARKETPLACE' ||
-                item.type?.startsWith('MARKETPLACE')
-              ) {
-                (navigation as any).navigate('ListingDetail', {
-                  listingId: String(refId),
-                });
-              }
+              notificationService.navigateToNotification({
+                module: item.type, referenceId: item.referenceId,
+              }, navigation as any);
             }}
             style={[
               styles.card,

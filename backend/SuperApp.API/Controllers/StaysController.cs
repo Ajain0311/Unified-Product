@@ -11,7 +11,7 @@ using SuperApp.API.Services;
 namespace SuperApp.API.Controllers;
 
 [ApiController, Authorize, Route("api/stays")]
-public class StaysController(AppDbContext db, PlatformConfigService platform) : ControllerBase
+public class StaysController(AppDbContext db, PlatformConfigService platform, INotificationService? notifications = null) : ControllerBase
 {
     private long UserId => long.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : 0;
     private static DateOnly Today => DateOnly.FromDateTime(DateTime.UtcNow.AddMinutes(330));
@@ -120,8 +120,10 @@ public class StaysController(AppDbContext db, PlatformConfigService platform) : 
         if (input.Arrival < Today || nights is < 1 or > 30 || input.RequestId == Guid.Empty)
             return BadRequest(new { message = "Select 1 to 30 nights starting today or later." });
 
-        return await db.Database.CreateExecutionStrategy().ExecuteAsync<IActionResult>(async () =>
+        var pendingAlerts = new List<Notification>();
+        var result = await db.Database.CreateExecutionStrategy().ExecuteAsync<IActionResult>(async () =>
         {
+            pendingAlerts.Clear();
             db.ChangeTracker.Clear();
             await using var tx = await db.Database.BeginTransactionAsync();
             // The lock serializes capacity checks for this room type across API instances.
@@ -150,9 +152,20 @@ public class StaysController(AppDbContext db, PlatformConfigService platform) : 
                 GuestName = input.GuestName.Trim(), Total = room.NightlyRate * nights };
             db.StayBookings.Add(stay);
             await db.SaveChangesAsync();
+            pendingAlerts.Add(new Notification { UserId = room.OwnerId, Title = "New hotel booking — please check!",
+                Body = $"A new reservation for {room.HotelName} is confirmed.", Type = "HOTEL_REQUEST", ReferenceId = stay.Id.ToString() });
+            pendingAlerts.Add(new Notification { UserId = stay.UserId, Title = "Hotel booking confirmed",
+                Body = $"Your booking at {room.HotelName} is confirmed.", Type = "HOTEL_BOOKING", ReferenceId = stay.Id.ToString() });
+            db.Notifications.AddRange(pendingAlerts);
+            await db.SaveChangesAsync();
             await tx.CommitAsync();
             return Ok(stay);
         });
+        if (result is OkObjectResult && notifications != null)
+            foreach (var alert in pendingAlerts)
+                try { await notifications.SendSavedNotificationAsync(alert); }
+                catch { /* Booking remains confirmed. */ }
+        return result;
     }
 
     [HttpGet("bookings")]
@@ -186,6 +199,19 @@ public class StaysController(AppDbContext db, PlatformConfigService platform) : 
         var status = actionName switch { "cancel" => "CANCELLED", "check-in" => "CHECKED_IN", _ => "COMPLETED" };
         var changed = await stays.ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, status));
         if (changed == 0) return Conflict(new { message = "Action unavailable. Refresh your stays." });
+        if (notifications != null)
+        {
+            try
+            {
+                var booking = await (from b in db.StayBookings join r in db.StayRooms on b.RoomId equals r.Id
+                    where b.Id == id select new { b.UserId, r.OwnerId, r.HotelName }).SingleAsync();
+                var recipient = status == "CANCELLED" ? booking.OwnerId : booking.UserId;
+                await notifications.SendPushNotificationAsync(recipient, "Hotel booking updated",
+                    $"Booking at {booking.HotelName}: {status.Replace('_', ' ').ToLowerInvariant()}.",
+                    status == "CANCELLED" ? "HOTEL_REQUEST" : "HOTEL_BOOKING", id.ToString());
+            }
+            catch { /* Stay update remains committed. */ }
+        }
         return Ok(new { status });
     }
 }

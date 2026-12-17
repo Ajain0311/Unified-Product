@@ -106,5 +106,21 @@ jobs:
             echo "🚀 Connecting to $SSH_USER@$HOST to trigger $ACTION ($TAG)..."
             echo "=========================================================="
             ssh -o StrictHostKeyChecking=no -o ConnectTimeout=20 -i ~/.ssh/deploy_key "$SSH_USER@$HOST" \
-              "set -e; chown -R deploy:deploy /opt/zupify/Unified-Product/.git; su - deploy -c 'cd /opt/zupify/Unified-Product && git fetch origin main && git reset --hard origin/main'; cd /opt/zupify/Unified-Product && docker build -t zupify-api:latest . && docker rm -f zupify-api 2>/dev/null || true && docker run -d --name zupify-api --restart unless-stopped --network host --env-file /etc/zupify/backend.env -e ASPNETCORE_URLS=http://127.0.0.1:8080 zupify-api:latest"
+              'bash -se' <<'DEPLOY_REMOTE'
+          set -e
+          chown -R deploy:deploy /opt/zupify/Unified-Product/.git
+          su - deploy -c 'cd /opt/zupify/Unified-Product && git fetch origin main && git reset --hard origin/main'
+          cd /opt/zupify/Unified-Product
+          docker build -t zupify-api:latest .
+          fcm_args=()
+          # Optional service account stays outside the repository and is mounted read-only.
+          if [ -f /etc/zupify/firebase-service-account.json ]; then
+            fcm_args+=(--mount type=bind,source=/etc/zupify/firebase-service-account.json,target=/run/secrets/zupify-firebase.json,readonly)
+            fcm_args+=(-e FIREBASE_SERVICE_ACCOUNT_JSON=/run/secrets/zupify-firebase.json)
+          fi
+          docker rm -f zupify-api 2>/dev/null || true
+          docker run -d --name zupify-api --restart unless-stopped --network host \
+            --env-file /etc/zupify/backend.env -e ASPNETCORE_URLS=http://127.0.0.1:8080 \
+            "${fcm_args[@]}" zupify-api:latest
+          DEPLOY_REMOTE
           done

@@ -28,45 +28,31 @@ public class PushNotificationDispatcherService : INotificationService
         _configuration = configuration;
     }
 
-    /// <summary>
-    /// Checks whether credentials (Firebase / Expo Access Token) are available.
-    /// Returns true if configured, false if missing.
-    /// </summary>
-    public (bool isConfigured, string reason) CheckCredentials()
+    private static string? ServiceAccount(IConfiguration config) =>
+        Environment.GetEnvironmentVariable("FIREBASE_SERVICE_ACCOUNT_JSON")
+        ?? Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
+        ?? config["Firebase:ServiceAccountJson"];
+
+    public static bool HasFcmCredentials(IConfiguration config)
     {
-        var fcmKey = Environment.GetEnvironmentVariable("FCM_SERVER_KEY")
-            ?? Environment.GetEnvironmentVariable("FIREBASE_SERVER_KEY")
-            ?? _configuration["Firebase:ServerKey"];
+        var value = ServiceAccount(config);
+        return !string.IsNullOrWhiteSpace(value) &&
+            (value.TrimStart().StartsWith("{") || File.Exists(value));
+    }
 
-        var fcmServiceAccount = Environment.GetEnvironmentVariable("FIREBASE_SERVICE_ACCOUNT_JSON")
-            ?? Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
-            ?? _configuration["Firebase:ServiceAccountJson"];
-
-        var expoAccessToken = Environment.GetEnvironmentVariable("EXPO_ACCESS_TOKEN")
-            ?? _configuration["Expo:AccessToken"];
-
-        var provider = Environment.GetEnvironmentVariable("NOTIFICATION_PROVIDER")
-            ?? _configuration["Notification:Provider"]
-            ?? "Expo";
-
-        // Expo push service accepts public delivery requests without requiring an access token,
-        // although setting EXPO_ACCESS_TOKEN is recommended for higher throughput and enhanced security.
-        if (string.Equals(provider, "Expo", StringComparison.OrdinalIgnoreCase))
+    private static (string Channel, bool Urgent, int Ttl) DeliveryPolicy(object payload)
+    {
+        var data = GetProperty(payload, "data");
+        var module = data == null ? "" : GetProperty(data, "module")?.ToString();
+        return module switch
         {
-            return (true, string.IsNullOrWhiteSpace(expoAccessToken)
-                ? "Expo push service active (standard public tier)"
-                : "Expo push service active with EXPO_ACCESS_TOKEN");
-        }
-
-        // Check if any valid push gateway credential is configured
-        if (!string.IsNullOrWhiteSpace(fcmKey) ||
-            !string.IsNullOrWhiteSpace(fcmServiceAccount) ||
-            !string.IsNullOrWhiteSpace(expoAccessToken))
-        {
-            return (true, "Push gateway credentials present");
-        }
-
-        return (false, "Missing FCM_SERVER_KEY, FIREBASE_SERVICE_ACCOUNT_JSON, or EXPO_ACCESS_TOKEN.");
+            "RIDE_REQUEST" => ("ride-requests-v2", true, 300),
+            "FOOD_REQUEST" => ("kitchen-orders-v2", true, 900),
+            "HOTEL_REQUEST" => ("hotel-bookings-v2", true, 3600),
+            "FOOD_DELIVERY_REQUEST" => ("kitchen-orders-v2", true, 300),
+            "MARKETPLACE" or "MARKETPLACE_NEW_LISTING" => ("marketplace-updates", false, 86400),
+            _ => ("default", false, 86400)
+        };
     }
 
     public async Task<bool> SendPushNotificationAsync(long userId, string title, string body, string type, string? referenceId = null)
@@ -75,8 +61,8 @@ public class PushNotificationDispatcherService : INotificationService
         var notification = new Notification
         {
             UserId = userId,
-            Title = title,
-            Body = body,
+            Title = title.Length > 200 ? title[..200] : title,
+            Body = body.Length > 1000 ? body[..1000] : body,
             Type = type.ToUpperInvariant(),
             ReferenceId = referenceId,
             IsRead = false,
@@ -85,85 +71,86 @@ public class PushNotificationDispatcherService : INotificationService
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync();
 
-        // 2. Fetch user's active device tokens
-        var tokens = await _db.UserDeviceTokens
-            .Where(t => t.UserId == userId && t.IsActive && !string.IsNullOrEmpty(t.DeviceToken))
-            .ToListAsync();
-
-        if (!tokens.Any())
-        {
-            return true;
-        }
-
-        var (isConfigured, reason) = CheckCredentials();
-        if (!isConfigured)
-        {
-            _logger.LogWarning("[PushDispatch] Push delivery BLOCKED for User #{UserId}: {Reason}", userId, reason);
-            return false;
-        }
-
-        var payload = new
-        {
-            title,
-            body,
-            data = new
-            {
-                module = type.ToUpperInvariant(),
-                referenceId,
-                timestamp = DateTime.UtcNow.ToString("o")
-            }
-        };
-
-        await SendToTokensAsync(tokens, payload);
-        return true;
+        return await SendSavedNotificationAsync(notification);
     }
 
-    public async Task<bool> SendBroadcastNotificationAsync(string title, string body, string module, bool persistInApp = true)
+    public async Task<bool> SendSavedNotificationAsync(Notification notification)
     {
-        var activeUserIds = await _db.Users.Where(u => u.IsActive).OrderBy(u => u.Id).Select(u => u.Id).Take(2000).ToListAsync();
-        if (persistInApp)
-        {
-            foreach (var id in activeUserIds)
-            {
-                _db.Notifications.Add(new Notification
-                {
-                    UserId = id,
-                    Title = title,
-                    Body = body,
-                    Type = module.ToUpperInvariant(),
-                    IsRead = false,
-                    CreatedAt = DateTime.UtcNow
-                });
-            }
-            await _db.SaveChangesAsync();
-        }
-
         var tokens = await _db.UserDeviceTokens
-            .Where(t => t.IsActive && activeUserIds.Contains(t.UserId) && !string.IsNullOrEmpty(t.DeviceToken))
+            .Where(t => t.UserId == notification.UserId && t.IsActive &&
+                t.User.IsActive && t.User.NotificationsEnabled && !string.IsNullOrEmpty(t.DeviceToken))
             .ToListAsync();
-
-        if (!tokens.Any()) return true;
-
-        var (isConfigured, reason) = CheckCredentials();
-        if (!isConfigured)
-        {
-            _logger.LogWarning("[PushDispatch] Broadcast push BLOCKED: {Reason}", reason);
-            return false;
-        }
+        if (tokens.Count == 0) return true;
 
         var payload = new
         {
-            title,
-            body,
+            title = notification.Title,
+            body = notification.Body ?? "",
             data = new
             {
-                module = module.ToUpperInvariant(),
-                timestamp = DateTime.UtcNow.ToString("o")
+                module = notification.Type?.ToUpperInvariant() ?? "GENERAL",
+                referenceId = notification.ReferenceId,
+                notificationId = notification.Id.ToString(),
+                timestamp = notification.CreatedAt.ToString("o")
             }
         };
 
-        await SendToTokensAsync(tokens, payload);
-        return true;
+        var (succeeded, failed, _) = await SendToTokensAsync(tokens, payload);
+        return succeeded > 0 && failed == 0;
+    }
+
+    public async Task<bool> SendBroadcastNotificationAsync(string title, string body, string module, bool persistInApp = true, string? referenceId = null, long? excludeUserId = null, string? targetRole = null)
+    {
+        var users = _db.Users.Where(u => u.IsActive && u.Id != excludeUserId);
+        if (!string.IsNullOrWhiteSpace(targetRole))
+        {
+            var role = targetRole.Trim().ToUpperInvariant();
+            users = users.Where(u => u.UserRoles.Any(ur => ur.Role.Name == role));
+        }
+        var activeUserIds = await users.OrderBy(u => u.Id).Select(u => u.Id).ToListAsync();
+        bool allSucceeded = true;
+        foreach (var batch in activeUserIds.Chunk(500))
+        {
+            if (persistInApp)
+            {
+                foreach (var id in batch)
+                {
+                    _db.Notifications.Add(new Notification
+                    {
+                        UserId = id,
+                        Title = title,
+                        Body = body,
+                        Type = module.ToUpperInvariant(),
+                        ReferenceId = referenceId,
+                        IsRead = false,
+                        CreatedAt = DateTime.UtcNow
+                    });
+                }
+                await _db.SaveChangesAsync();
+            }
+
+            var tokens = await _db.UserDeviceTokens
+                .Where(t => t.IsActive && batch.Contains(t.UserId) && t.User.IsActive && t.User.NotificationsEnabled && !string.IsNullOrEmpty(t.DeviceToken))
+                .ToListAsync();
+
+            if (!tokens.Any()) continue;
+
+            var payload = new
+            {
+                title,
+                body,
+                data = new
+                {
+                    module = module.ToUpperInvariant(),
+                    referenceId,
+                    timestamp = DateTime.UtcNow.ToString("o")
+                }
+            };
+
+            var (_, failed, _) = await SendToTokensAsync(tokens, payload);
+            allSucceeded &= failed == 0;
+        }
+        return allSucceeded;
     }
 
     public async Task<PushDispatchResult> BroadcastRideToAllCaptainsAsync(Ride ride)
@@ -171,7 +158,7 @@ public class PushNotificationDispatcherService : INotificationService
         _logger.LogInformation("[PushDispatch] Broadcasting ride #{RideNumber} (ID {RideId}) to ALL registered captains", ride.RideNumber, ride.Id);
 
         // REQUIREMENT: Notify registered captains matching the vehicle type (or all if not specified)
-        var query = _db.Drivers.Where(d => d.IsActive);
+        var query = _db.Drivers.Where(d => d.IsActive && d.User.IsActive && d.UserId != ride.UserId);
         if (!string.IsNullOrWhiteSpace(ride.VehicleType))
         {
             var targetType = ride.VehicleType.Trim().ToUpper();
@@ -207,7 +194,7 @@ public class PushNotificationDispatcherService : INotificationService
 
         // Get all active device tokens for all registered captains (supports multiple devices per captain)
         var tokens = await _db.UserDeviceTokens
-            .Where(t => t.IsActive && captainUserIds.Contains(t.UserId) && !string.IsNullOrEmpty(t.DeviceToken))
+            .Where(t => t.IsActive && captainUserIds.Contains(t.UserId) && t.User.IsActive && t.User.NotificationsEnabled && !string.IsNullOrEmpty(t.DeviceToken))
             .ToListAsync();
 
         if (!tokens.Any())
@@ -216,25 +203,12 @@ public class PushNotificationDispatcherService : INotificationService
             return PushDispatchResult.Success(captainUserIds.Count, 0, 0, 0, 0, "No device tokens registered for captains");
         }
 
-        // Check credentials
-        var (isConfigured, reason) = CheckCredentials();
-        if (!isConfigured)
-        {
-            _logger.LogWarning("[PushDispatch] Push delivery BLOCKED — credentials required for all {TokenCount} captain device tokens: {Reason}", tokens.Count, reason);
-            return PushDispatchResult.Blocked(
-                reason: $"BLOCKED — credentials required. {reason}",
-                captainsFound: captainUserIds.Count,
-                tokensAttempted: tokens.Count);
-        }
-
         // Prepare push payload with essential identifiers only (no sensitive passenger PII)
         var pushData = new
         {
             module = "RIDE_REQUEST",
             rideId = ride.RideNumber,
             rideNumericId = ride.Id,
-            pickupAddress = ride.PickupAddress,
-            dropoffAddress = ride.DropoffAddress,
             fare = ride.EstimatedFare,
             vehicleType = ride.VehicleType,
             timestamp = DateTime.UtcNow.ToString("o")
@@ -242,8 +216,8 @@ public class PushNotificationDispatcherService : INotificationService
 
         var pushPayload = new
         {
-            title = "🚖 New Ride Request Available!",
-            body = $"Pickup: {ride.PickupAddress} -> ₹{ride.EstimatedFare:F0}",
+            title = "New ride request!",
+            body = $"Please check and accept if available. Estimated fare ₹{ride.EstimatedFare:F0}.",
             data = pushData
         };
 
@@ -267,8 +241,10 @@ public class PushNotificationDispatcherService : INotificationService
         var expoAccessToken = Environment.GetEnvironmentVariable("EXPO_ACCESS_TOKEN")
             ?? _configuration["Expo:AccessToken"];
 
-        var expoTokens = tokens.Where(t => t.DeviceToken.StartsWith("ExponentPushToken", StringComparison.OrdinalIgnoreCase) || t.Platform.Equals("expo", StringComparison.OrdinalIgnoreCase)).ToList();
-        var fcmTokens = tokens.Except(expoTokens).ToList();
+        var expoTokens = tokens.Where(t => t.DeviceToken.StartsWith("ExponentPushToken[", StringComparison.OrdinalIgnoreCase) || t.DeviceToken.StartsWith("ExpoPushToken[", StringComparison.OrdinalIgnoreCase)).ToList();
+        var fcmTokens = tokens.Except(expoTokens)
+            .Where(t => t.Platform.Equals("android", StringComparison.OrdinalIgnoreCase)).ToList();
+        failed += tokens.Count - expoTokens.Count - fcmTokens.Count;
 
         // 1. Dispatch Expo tokens
         if (expoTokens.Any())
@@ -297,6 +273,7 @@ public class PushNotificationDispatcherService : INotificationService
         int failed = 0;
         int pruned = 0;
 
+        var policy = DeliveryPolicy(payload);
         // Group into batches of 100 for Expo
         var batches = tokens.Chunk(100).ToList();
         foreach (var batch in batches)
@@ -318,12 +295,14 @@ public class PushNotificationDispatcherService : INotificationService
                 messages.Add(new
                 {
                     to = token.DeviceToken,
-                    title = GetProperty(payload, "title") ?? "New Ride Request",
-                    body = GetProperty(payload, "body") ?? "Tap to view ride",
+                    title = GetProperty(payload, "title") ?? "Zupify",
+                    body = GetProperty(payload, "body") ?? "Tap to view",
                     data = GetProperty(payload, "data"),
-                    sound = "default",
-                    priority = "high",
-                    channelId = "ride-requests"
+                    sound = policy.Urgent && token.Platform.Equals("android", StringComparison.OrdinalIgnoreCase)
+                        ? "request_alert.wav" : "default",
+                    priority = policy.Urgent ? "high" : "normal",
+                    channelId = policy.Channel,
+                    ttl = policy.Ttl
                 });
                 tokenMap.Add(token);
             }
@@ -341,7 +320,7 @@ public class PushNotificationDispatcherService : INotificationService
                 var json = JsonSerializer.Serialize(messages);
                 request.Content = new StringContent(json, Encoding.UTF8, "application/json");
 
-                var response = await _httpClient.SendAsync(request);
+                using var response = await _httpClient.SendAsync(request);
                 if (response.IsSuccessStatusCode)
                 {
                     var responseBody = await response.Content.ReadAsStringAsync();
@@ -375,10 +354,11 @@ public class PushNotificationDispatcherService : INotificationService
                             }
                             index++;
                         }
+                        failed += Math.Max(0, tokenMap.Count - index);
                     }
                     else
                     {
-                        succeeded += tokenMap.Count;
+                        failed += tokenMap.Count;
                     }
                 }
                 else
@@ -423,34 +403,12 @@ public class PushNotificationDispatcherService : INotificationService
                 return (_cachedAccessToken, _fcmProjectId);
             }
 
-            var serviceAccountPath = Environment.GetEnvironmentVariable("FIREBASE_SERVICE_ACCOUNT_JSON")
-                ?? Environment.GetEnvironmentVariable("GOOGLE_APPLICATION_CREDENTIALS")
-                ?? _configuration["Firebase:ServiceAccountJson"];
-
-            if (string.IsNullOrWhiteSpace(serviceAccountPath) || !File.Exists(serviceAccountPath))
-            {
-                return (null, null);
-            }
-
-            // Extract project_id from service account file
-            if (string.IsNullOrEmpty(_fcmProjectId))
-            {
-                try
-                {
-                    using var stream = File.OpenRead(serviceAccountPath);
-                    using var doc = JsonDocument.Parse(stream);
-                    if (doc.RootElement.TryGetProperty("project_id", out var projProp))
-                    {
-                        _fcmProjectId = projProp.GetString();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "[PushDispatch] Failed to parse project_id from service account file: {Path}", serviceAccountPath);
-                }
-            }
-
-            _cachedCredential ??= GoogleCredential.FromFile(serviceAccountPath)
+            var account = ServiceAccount(_configuration);
+            if (!HasFcmCredentials(_configuration) || account == null) return (null, null);
+            var json = account.TrimStart().StartsWith("{") ? account : await File.ReadAllTextAsync(account);
+            using var doc = JsonDocument.Parse(json);
+            _fcmProjectId = doc.RootElement.GetProperty("project_id").GetString();
+            _cachedCredential ??= CredentialFactory.FromJson<ServiceAccountCredential>(json).ToGoogleCredential()
                 .CreateScoped("https://www.googleapis.com/auth/firebase.messaging");
 
             var token = await _cachedCredential.UnderlyingCredential.GetAccessTokenForRequestAsync();
@@ -477,18 +435,13 @@ public class PushNotificationDispatcherService : INotificationService
         int pruned = 0;
 
         var (v1Token, projectId) = await GetFcmV1TokenAsync();
-        var fcmLegacyKey = Environment.GetEnvironmentVariable("FCM_SERVER_KEY")
-            ?? Environment.GetEnvironmentVariable("FIREBASE_SERVER_KEY")
-            ?? _configuration["Firebase:ServerKey"];
-
-        var useV1 = !string.IsNullOrEmpty(v1Token) && !string.IsNullOrEmpty(projectId);
-
-        if (!useV1 && string.IsNullOrWhiteSpace(fcmLegacyKey))
+        if (string.IsNullOrWhiteSpace(v1Token) || string.IsNullOrWhiteSpace(projectId))
         {
-            _logger.LogWarning("[PushDispatch] Direct FCM dispatch attempted but neither FCM HTTP v1 (FIREBASE_SERVICE_ACCOUNT_JSON) nor Legacy (FCM_SERVER_KEY) is configured.");
+            _logger.LogWarning("[PushDispatch] Native FCM HTTP v1 credentials unavailable.");
             return (0, tokens.Count, 0);
         }
 
+        var policy = DeliveryPolicy(payload);
         var title = GetProperty(payload, "title");
         var body = GetProperty(payload, "body");
         var dataObj = GetProperty(payload, "data");
@@ -503,95 +456,69 @@ public class PushNotificationDispatcherService : INotificationService
                 using var doc = JsonDocument.Parse(json);
                 foreach (var prop in doc.RootElement.EnumerateObject())
                 {
-                    stringData[prop.Name] = prop.Value.ToString();
+                    if (prop.Value.ValueKind != JsonValueKind.Null) stringData[prop.Name] = prop.Value.ToString();
                 }
             }
             catch {}
         }
 
-        foreach (var token in tokens)
+        var unregistered = new System.Collections.Concurrent.ConcurrentBag<UserDeviceToken>();
+        await Parallel.ForEachAsync(tokens, new ParallelOptions { MaxDegreeOfParallelism = 8 }, async (token, cancellationToken) =>
         {
             try
             {
-                HttpResponseMessage response;
-
-                if (useV1)
+                using var request = new HttpRequestMessage(HttpMethod.Post, $"https://fcm.googleapis.com/v1/projects/{projectId}/messages:send");
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", v1Token);
+                var v1Body = new
                 {
-                    // HTTP v1 endpoint: https://fcm.googleapis.com/v1/projects/{project-id}/messages:send
-                    using var request = new HttpRequestMessage(HttpMethod.Post, $"https://fcm.googleapis.com/v1/projects/{projectId}/messages:send");
-                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", v1Token);
-
-                    var v1Body = new
+                    message = new
                     {
-                        message = new
+                        token = token.DeviceToken,
+                        notification = new { title, body },
+                        data = stringData,
+                        android = new
                         {
-                            token = token.DeviceToken,
+                            priority = policy.Urgent ? "HIGH" : "NORMAL",
+                            ttl = $"{policy.Ttl}s",
                             notification = new
                             {
-                                title = title,
-                                body = body
-                            },
-                            data = stringData.Count > 0 ? stringData : null,
-                            android = new
-                            {
-                                priority = "HIGH",
-                                notification = new
-                                {
-                                    sound = "default",
-                                    channel_id = "ride-requests"
-                                }
+                                sound = policy.Urgent ? "request_alert" : "default",
+                                channel_id = policy.Channel,
+                                visibility = "PRIVATE"
                             }
                         }
-                    };
-
-                    request.Content = new StringContent(JsonSerializer.Serialize(v1Body), Encoding.UTF8, "application/json");
-                    response = await _httpClient.SendAsync(request);
-                }
-                else
-                {
-                    // Legacy HTTP endpoint fallback
-                    using var request = new HttpRequestMessage(HttpMethod.Post, "https://fcm.googleapis.com/fcm/send");
-                    request.Headers.TryAddWithoutValidation("Authorization", $"key={fcmLegacyKey}");
-
-                    var legacyBody = new
-                    {
-                        to = token.DeviceToken,
-                        notification = new
-                        {
-                            title = title,
-                            body = body,
-                            sound = "default"
-                        },
-                        data = dataObj,
-                        priority = "high"
-                    };
-
-                    request.Content = new StringContent(JsonSerializer.Serialize(legacyBody), Encoding.UTF8, "application/json");
-                    response = await _httpClient.SendAsync(request);
-                }
+                    }
+                };
+                request.Content = new StringContent(JsonSerializer.Serialize(v1Body), Encoding.UTF8, "application/json");
+                using var response = await _httpClient.SendAsync(request, cancellationToken);
 
                 if (response.IsSuccessStatusCode)
                 {
-                    succeeded++;
+                    Interlocked.Increment(ref succeeded);
                 }
                 else
                 {
                     var resJson = await response.Content.ReadAsStringAsync();
                     // Prune unregistered / not registered / invalid tokens
-                    if (resJson.Contains("UNREGISTERED") || resJson.Contains("NotRegistered") || resJson.Contains("InvalidRegistration") || response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                    if (IsUnregisteredFcmToken(resJson))
                     {
-                        token.IsActive = false;
-                        token.UpdatedAt = DateTime.UtcNow;
-                        pruned++;
+                        unregistered.Add(token);
                     }
-                    failed++;
+                    Interlocked.Increment(ref failed);
+                    _logger.LogWarning("[PushDispatch] FCM request failed with status {StatusCode} for device #{TokenId}", response.StatusCode, token.Id);
                 }
             }
             catch (Exception ex)
             {
-                failed++;
+                Interlocked.Increment(ref failed);
                 _logger.LogError(ex, "[PushDispatch] FCM push dispatch error for token #{TokenId}", token.Id);
             }
+        });
+        foreach (var token in unregistered)
+        {
+            token.IsActive = false;
+            token.UpdatedAt = DateTime.UtcNow;
+            pruned++;
         }
 
         if (pruned > 0)
@@ -600,6 +527,20 @@ public class PushNotificationDispatcherService : INotificationService
         }
 
         return (succeeded, failed, pruned);
+    }
+
+    private static bool IsUnregisteredFcmToken(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            return doc.RootElement.TryGetProperty("error", out var error)
+                && error.TryGetProperty("details", out var details)
+                && details.ValueKind == JsonValueKind.Array
+                && details.EnumerateArray().Any(d => d.TryGetProperty("errorCode", out var code)
+                    && code.GetString() == "UNREGISTERED");
+        }
+        catch (JsonException) { return false; }
     }
 
     public async Task<NotificationCampaignDto> ExecuteCampaignAsync(long campaignId)
@@ -661,7 +602,7 @@ public class PushNotificationDispatcherService : INotificationService
 
             // Fetch active device tokens
             var tokens = await _db.UserDeviceTokens
-                .Where(t => t.IsActive && targetUserIds.Contains(t.UserId) && !string.IsNullOrEmpty(t.DeviceToken))
+                .Where(t => t.IsActive && targetUserIds.Contains(t.UserId) && t.User.IsActive && t.User.NotificationsEnabled && !string.IsNullOrEmpty(t.DeviceToken))
                 .ToListAsync();
 
             if (!tokens.Any())
@@ -680,6 +621,7 @@ public class PushNotificationDispatcherService : INotificationService
                 imageUrl = campaign.ImageUrl,
                 data = new
                 {
+                    module = "CAMPAIGN",
                     campaignId = campaign.Id,
                     deepLink = campaign.DeepLink,
                     imageUrl = campaign.ImageUrl,

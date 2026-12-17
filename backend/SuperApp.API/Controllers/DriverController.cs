@@ -1271,7 +1271,7 @@ public class DriverController : ControllerBase
         var body = status == OrderStatus.Delivered
             ? $"Order {order.OrderNumber} has been delivered."
             : $"Captain picked up order {order.OrderNumber}.";
-        _db.Notifications.Add(new Notification
+        var notification = new Notification
         {
             UserId = order.UserId,
             Title = title,
@@ -1280,10 +1280,12 @@ public class DriverController : ControllerBase
             ReferenceId = order.OrderNumber,
             IsRead = false,
             CreatedAt = DateTime.UtcNow
-        });
+        };
+        _db.Notifications.Add(notification);
         await _db.SaveChangesAsync();
         if (_notificationService != null)
-            await _notificationService.SendPushNotificationAsync(order.UserId, title, body, "FOOD_ORDER", order.OrderNumber);
+            try { await _notificationService.SendSavedNotificationAsync(notification); }
+            catch { /* Keep the committed delivery status and inbox record. */ }
     }
 
     private static FoodOrderDto MapFood(FoodOrder o, User? customer = null)

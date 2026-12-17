@@ -406,7 +406,7 @@ public class MarketplaceController : ControllerBase
                 try
                 {
                     var witty = WittyNotificationCatalog.GetRandomSellerLine();
-                    _db.Notifications.Add(new Notification
+                    var notification = new Notification
                     {
                         UserId = userId,
                         Title = witty.Title,
@@ -415,30 +415,19 @@ public class MarketplaceController : ControllerBase
                         ReferenceId = newListing.Id.ToString(),
                         IsRead = false,
                         CreatedAt = DateTime.UtcNow
-                    });
+                    };
+                    _db.Notifications.Add(notification);
                     await _db.SaveChangesAsync();
+                    if (_notificationService != null) await _notificationService.SendSavedNotificationAsync(notification);
 
-                    // Broadcast notification to ALL active users across the platform
-                    if (_notificationService != null)
+                    // Await the scoped notifier; fire-and-forget used a disposed DbContext.
+                    // Only the seller receives the seller confirmation; everyone else receives the listing.
+                    if (_notificationService != null && newListing.Status == ListingStatus.Active && newListing.IsActive)
                     {
-                        var broadcastTitle = "🛍️ Naya Bazaar Item Live!";
-                        var broadcastBody = $"{newListing.Title} abhi live hua hai sirf ₹{newListing.Price} me! Jaldi check karein.";
-                        _ = Task.Run(async () =>
-                        {
-                            try
-                            {
-                                await _notificationService.SendBroadcastNotificationAsync(
-                                    broadcastTitle,
-                                    broadcastBody,
-                                    "MARKETPLACE",
-                                    persistInApp: true
-                                );
-                            }
-                            catch (Exception bEx)
-                            {
-                                Console.WriteLine($"[Marketplace Broadcast Error] {bEx.Message}");
-                            }
-                        });
+                        await _notificationService.SendBroadcastNotificationAsync(
+                            "New Bazaar listing!",
+                            $"{newListing.Title} is now available for ₹{newListing.Price:F0}. Tap to view.",
+                            "MARKETPLACE_NEW_LISTING", referenceId: newListing.Id.ToString(), excludeUserId: userId);
                     }
                 }
                 catch { }
@@ -869,7 +858,7 @@ public class MarketplaceController : ControllerBase
         // Notify seller
         try
         {
-            _db.Notifications.Add(new Notification
+            var notification = new Notification
             {
                 UserId = listing.UserId,
                 Title = $"New Offer on {listing.Title}!",
@@ -879,8 +868,10 @@ public class MarketplaceController : ControllerBase
                 ReferenceId = listing.Id.ToString(),
                 IsRead = false,
                 CreatedAt = DateTime.UtcNow
-            });
+            };
+            _db.Notifications.Add(notification);
             await _db.SaveChangesAsync();
+            if (_notificationService != null) await _notificationService.SendSavedNotificationAsync(notification);
         }
         catch { }
 
@@ -1023,7 +1014,7 @@ public class MarketplaceController : ControllerBase
             // Notify buyer
             try
             {
-                _db.Notifications.Add(new Notification
+                var notification = new Notification
                 {
                     UserId = offer.BuyerId,
                     Title = status == OfferStatus.Accepted ? "Offer Accepted! 🎉" : "Offer Declined",
@@ -1033,8 +1024,10 @@ public class MarketplaceController : ControllerBase
                     ReferenceId = offer.ListingId.ToString(),
                     IsRead = false,
                     CreatedAt = DateTime.UtcNow
-                });
+                };
+                _db.Notifications.Add(notification);
                 await _db.SaveChangesAsync();
+                if (_notificationService != null) await _notificationService.SendSavedNotificationAsync(notification);
             }
             catch { }
         }

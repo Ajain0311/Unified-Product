@@ -47,4 +47,5 @@ public class RegisterDeviceTokenRequest
     public string? Platform { get; set; }
     public string? DeviceType { get; set; }
     public string? RegisteredAt { get; set; }
+    public string? PreviousToken { get; set; }
 }

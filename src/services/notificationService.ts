@@ -2,6 +2,8 @@ import type * as ExpoNotifications from 'expo-notifications';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Platform } from 'react-native';
 import { apiClient } from './apiClient';
+import { storage } from './storage';
+import * as SecureStore from 'expo-secure-store';
 import { useRoleStore } from '../store/roleStore';
 
 export type NotificationPermissionStatus = 'granted' | 'denied' | 'undetermined';
@@ -89,7 +91,7 @@ if (Notifications?.setNotificationHandler) {
         shouldPlaySound: true,
         shouldSetBadge: false,
         shouldShowBanner: true,
-        shouldSetAlert: true,
+        shouldShowList: true,
       } as any),
     });
   } catch (e) {
@@ -131,19 +133,34 @@ export class NotificationService {
       return;
     }
     try {
-      await Notifications.setNotificationChannelAsync('ride-requests', {
-        name: 'Ride Requests',
-        importance: (Notifications.AndroidImportance?.MAX ?? 5) as any,
-        vibrationPattern: [0, 250, 250, 250],
-        lightColor: '#FF6B00',
+      const urgentChannels = [
+        ['ride-requests-v2', 'New ride requests'],
+        ['kitchen-orders-v2', 'New kitchen orders'],
+        ['hotel-bookings-v2', 'New hotel bookings'],
+      ] as const;
+      for (const [id, name] of urgentChannels) {
+        await Notifications.setNotificationChannelAsync(id, {
+          name,
+          importance: Notifications.AndroidImportance.MAX,
+          sound: 'request_alert.wav',
+          vibrationPattern: [0, 500, 200, 500, 200, 700],
+          lightColor: '#FF6B00',
+          enableVibrate: true,
+          showBadge: true,
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+        });
+      }
+      await Notifications.setNotificationChannelAsync('default', {
+        name: 'General Notifications',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        sound: 'default',
         enableVibrate: true,
         showBadge: true,
       });
-
-      await Notifications.setNotificationChannelAsync('default', {
-        name: 'General Notifications',
-        importance: (Notifications.AndroidImportance?.DEFAULT ?? 3) as any,
-        enableVibrate: true,
+      await Notifications.setNotificationChannelAsync('marketplace-updates', {
+        name: 'New Bazaar Listings',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        sound: 'default',
         showBadge: true,
       });
     } catch (error) {
@@ -160,6 +177,9 @@ export class NotificationService {
       return 'granted';
     }
     try {
+      const current = await Notifications.getPermissionsAsync();
+      if (current.granted || current.status === 'granted') return 'granted';
+      if (current.status === 'denied') return 'denied';
       const settings = await Notifications.requestPermissionsAsync({
         ios: {
           allowAlert: true,
@@ -214,8 +234,18 @@ export class NotificationService {
     }
 
     try {
-      // 1. Try direct native FCM / APNs device token first
-      if (Notifications?.getDevicePushTokenAsync) {
+      const identity = await storage.getToken();
+      if (!identity) return null;
+      // Android uses native FCM when configured. Expo is the gateway fallback
+      // (also delivers Android notifications through FCM); iOS uses Expo/APNs.
+      let nativeFcm = Platform.OS === 'android';
+      if (nativeFcm) {
+        try {
+          const diagnostics = await apiClient.get<any>('/notifications/diagnostics', { suppressAuthPrompt: true });
+          nativeFcm = diagnostics?.data?.fcmConfigured !== false;
+        } catch { /* retain native FCM on transient diagnostic errors */ }
+      }
+      if (nativeFcm && Notifications?.getDevicePushTokenAsync) {
         try {
           const deviceTokenResponse = await Notifications.getDevicePushTokenAsync();
           if (deviceTokenResponse?.data) {
@@ -268,7 +298,18 @@ export class NotificationService {
       };
 
       // Attempt to register with backend notifications/device endpoint
-      await apiClient.post('/notifications/device-token', payload);
+      const identity = await storage.getToken();
+      if (!identity) return false;
+      const previous = await SecureStore.getItemAsync('zupify_registered_push_token').catch(() => null);
+      // A previous native token may exist on installations updated from earlier builds.
+      const native = Platform.OS === 'android' && trimmedToken.startsWith('Expo')
+        ? await Notifications?.getDevicePushTokenAsync().catch(() => null) : null;
+      await apiClient.post('/notifications/device-token', {
+        ...payload,
+        previousToken: previous && previous !== trimmedToken ? previous :
+          native?.data && String(native.data) !== trimmedToken ? String(native.data) : undefined,
+      }, { requestIdentity: identity, suppressAuthPrompt: true });
+      await SecureStore.setItemAsync('zupify_registered_push_token', trimmedToken).catch(() => {});
       return true;
     } catch (error: any) {
       if (error?.status === 404 || error?.response?.status === 404) {
@@ -287,7 +328,8 @@ export class NotificationService {
    */
   async unregisterDeviceToken(token?: string): Promise<boolean> {
     try {
-      const targetToken = token || this.cachedPushToken;
+      const targetToken = token || this.cachedPushToken ||
+        (Platform.OS !== 'web' ? await SecureStore.getItemAsync('zupify_registered_push_token').catch(() => null) : null);
       if (!targetToken) {
         return true;
       }
@@ -297,6 +339,7 @@ export class NotificationService {
       if (this.cachedPushToken === targetToken) {
         this.cachedPushToken = null;
       }
+      await SecureStore.deleteItemAsync('zupify_registered_push_token').catch(() => {});
       return true;
     } catch (error: any) {
       console.warn('[NotificationService] Failed to unregister device token on logout:', error);
@@ -305,6 +348,21 @@ export class NotificationService {
       }
       return false;
     }
+  }
+
+  /** Refresh registration on every authenticated app resume and native token rotation. */
+  async refreshDeviceRegistration(): Promise<void> {
+    const identity = await storage.getToken();
+    if (!identity) return;
+    this.cachedPushToken = null;
+    const token = await this.getExpoPushToken();
+    if (token && identity === await storage.getToken()) await this.registerDeviceTokenWithBackend(token);
+  }
+
+  addPushTokenChangedListener(listener: () => void): () => void {
+    if (!Notifications?.addPushTokenListener) return () => {};
+    const subscription = Notifications.addPushTokenListener(listener);
+    return () => subscription.remove();
   }
 
   /**
@@ -410,7 +468,11 @@ export class NotificationService {
   ): void {
     if (!navigation || !response?.notification?.request?.content) return;
 
-    const data = (response.notification.request.content.data || {}) as PushNotificationPayload;
+    this.navigateToNotification(response.notification.request.content.data as PushNotificationPayload, navigation);
+  }
+
+  navigateToNotification(data: PushNotificationPayload, navigation: { navigate: (screen: string, params?: any) => void }): void {
+    data = data || {};
     const module = String(data.module || 'GENERAL').toUpperCase();
     const role = useRoleStore.getState().activeRole;
     const positiveId = (value: unknown): number | undefined => {
@@ -419,6 +481,15 @@ export class NotificationService {
     };
 
     switch (module) {
+      case 'FOOD_REQUEST':
+        navigation.navigate('KitchenOrders');
+        break;
+      case 'HOTEL_REQUEST':
+        navigation.navigate('HotelOwnerDashboard');
+        break;
+      case 'HOTEL_BOOKING':
+        navigation.navigate('HotelMyBookings');
+        break;
       case 'FOOD_ORDER':
       case 'FOOD':
         if (data.orderId || data.referenceId || positiveId(data.orderNumericId)) {
@@ -430,14 +501,18 @@ export class NotificationService {
         break;
 
       case 'RIDE_REQUEST':
-        if (role !== 'DRIVER') { navigation.navigate('Notifications'); break; }
-        // Captain incoming ride alert deep-link
-        navigation.navigate('MainTabs', {
+        // A driver may have closed the app with the customer role selected.
+        const openRide = () => navigation.navigate('MainTabs', {
           screen: 'DriverHome',
           params: {
             focusRideId: positiveId(data.rideNumericId || data.referenceId),
             rideNumber: data.rideId,
           },
+        });
+        if (role === 'DRIVER') openRide();
+        else void useRoleStore.getState().switchRole('DRIVER').then(switched => {
+          if (switched) requestAnimationFrame(openRide);
+          else navigation.navigate('Notifications');
         });
         break;
 
@@ -471,6 +546,7 @@ export class NotificationService {
         }
         break;
 
+      case 'MARKETPLACE_NEW_LISTING':
       case 'MARKETPLACE_OFFER':
       case 'MARKETPLACE':
       case 'BAZAAR':

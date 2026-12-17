@@ -14,6 +14,7 @@ namespace SuperApp.API.Controllers;
 public class PaymentsController : ControllerBase
 {
     private readonly IPaymentService _paymentService;
+    private readonly INotificationService? _notifications;
     private readonly AppDbContext _db;
     private readonly IConfiguration _configuration;
     private readonly ILogger<PaymentsController> _logger;
@@ -24,13 +25,14 @@ public class PaymentsController : ControllerBase
         AppDbContext db,
         IConfiguration configuration,
         ILogger<PaymentsController> logger,
-        Microsoft.AspNetCore.SignalR.IHubContext<SuperApp.API.Hubs.OrderStatusHub>? orderHub = null)
+        Microsoft.AspNetCore.SignalR.IHubContext<SuperApp.API.Hubs.OrderStatusHub>? orderHub = null, INotificationService? notifications = null)
     {
         _paymentService = paymentService;
         _db = db;
         _configuration = configuration;
         _logger = logger;
         _orderHub = orderHub;
+        _notifications = notifications;
     }
 
     private long? GetCurrentUserId()
@@ -189,7 +191,7 @@ public class PaymentsController : ControllerBase
 
         if (result.IsVerified)
         {
-            await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, true, _orderHub);
+            await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, true, _orderHub, _notifications);
             return Ok(ApiResponse<PaymentVerificationResult>.Ok(result));
         }
         else
@@ -239,7 +241,7 @@ public class PaymentsController : ControllerBase
 
         if (string.Equals(payment.Status, "PAID", StringComparison.OrdinalIgnoreCase))
         {
-            await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, true, _orderHub);
+            await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, true, _orderHub, _notifications);
             return Ok(ApiResponse<PaymentVerificationResult>.Ok(new PaymentVerificationResult
             {
                 IsVerified = true,
@@ -252,7 +254,7 @@ public class PaymentsController : ControllerBase
         payment.Status = request.Success ? "PAID" : "FAILED";
         payment.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
-        await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, request.Success, _orderHub);
+        await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, request.Success, _orderHub, _notifications);
 
         var result = new PaymentVerificationResult
         {
@@ -316,7 +318,7 @@ public class PaymentsController : ControllerBase
                                 return BadRequest();
                             if (payment.Status == "PAID")
                             {
-                                await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub);
+                                await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub, _notifications);
                                 return Ok(new { received = true });
                             }
                             var now = DateTime.UtcNow;
@@ -331,7 +333,7 @@ public class PaymentsController : ControllerBase
                                 payment.UpdatedAt = now;
                                 await _db.SaveChangesAsync();
                             }
-                            await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub);
+                            await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub, _notifications);
                         }
                         else if (payment.Status != "PAID" && eventType == "payment.failed" && status == "failed")
                         {
@@ -347,7 +349,7 @@ public class PaymentsController : ControllerBase
                                 payment.UpdatedAt = now;
                                 await _db.SaveChangesAsync();
                             }
-                            await FoodPaymentSync.ApplyAsync(_db, orderId, false, _orderHub);
+                            await FoodPaymentSync.ApplyAsync(_db, orderId, false, _orderHub, _notifications);
                         }
                     }
                 }

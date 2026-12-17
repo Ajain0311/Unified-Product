@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
@@ -34,6 +34,25 @@ import { useAuthStore } from './src/store/authStore';
 export default function App() {
   const { theme, isDark } = useAppTheme();
   useAppUpdateChecker();
+  const sessionToken = useAuthStore(state => state.token);
+  useEffect(() => {
+    if (Platform.OS === 'web' || !sessionToken) return;
+    let inFlight = false;
+    const refresh = async () => {
+      if (inFlight || useAuthStore.getState().token !== sessionToken) return;
+      inFlight = true;
+      try { await notificationService.refreshDeviceRegistration(); }
+      finally { inFlight = false; }
+    };
+    void refresh().catch(() => {});
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') void refresh().catch(() => {});
+    });
+    const removeTokenListener = notificationService.addPushTokenChangedListener(() => {
+      void refresh().catch(() => {});
+    });
+    return () => { appState.remove(); removeTokenListener(); };
+  }, [sessionToken]);
   const pendingNotification = React.useRef<Parameters<typeof notificationService.handleNotificationResponse>[0] | null>(null);
   const handledNotification = React.useRef<string | null>(null);
   const flushNotification = React.useCallback(() => {
@@ -98,12 +117,6 @@ export default function App() {
     if (Platform.OS === 'web') {
       return;
     }
-
-    notificationService.getExpoPushToken().then((token) => {
-      if (token) {
-        notificationService.registerDeviceTokenWithBackend(token);
-      }
-    });
 
     const removeReceived = notificationService.addNotificationReceivedListener((notification) => {
       console.log('[Notification Received Foreground]', notification.request.content.title);

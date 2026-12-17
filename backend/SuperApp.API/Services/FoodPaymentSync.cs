@@ -28,7 +28,7 @@ public static class FoodPaymentSync
         return total < 1 ? (0, "Order amount must be at least ₹1") : (total, null);
     }
 
-    public static async Task ApplyAsync(AppDbContext db, string? transactionId, bool verified, IHubContext<OrderStatusHub>? orderHub = null)
+    public static async Task ApplyAsync(AppDbContext db, string? transactionId, bool verified, IHubContext<OrderStatusHub>? orderHub = null, INotificationService? notifications = null)
     {
         if (string.IsNullOrWhiteSpace(transactionId))
             return;
@@ -103,7 +103,7 @@ public static class FoodPaymentSync
                 if (!captured) continue;
             }
 
-            if (orderHub == null) continue;
+            if (orderHub == null && notifications == null) continue;
             try
             {
                 var fullOrder = await db.FoodOrders.AsNoTracking()
@@ -113,7 +113,29 @@ public static class FoodPaymentSync
                 if (fullOrder?.Restaurant != null && fullOrder.Status != OrderStatus.Cancelled && fullOrder.PaymentStatus == "PAID")
                 {
                     var dto = FoodOrdersController.MapToOrderDto(fullOrder, fullOrder.Restaurant, fullOrder.Address, fullOrder.User);
-                    await orderHub.Clients.Group($"restaurant-{fullOrder.RestaurantId}").SendAsync("NewIncomingOrder", dto);
+                    if (orderHub != null)
+                    {
+                        try { await orderHub.Clients.Group($"restaurant-{fullOrder.RestaurantId}").SendAsync("NewIncomingOrder", dto); }
+                        catch { /* push delivery is independent of SignalR */ }
+                    }
+                    if (notifications != null)
+                    {
+                        var kitchenUserIds = await db.RestaurantUsers
+                            .Where(x => x.RestaurantId == fullOrder.RestaurantId && x.IsActive && x.User.IsActive)
+                            .Select(x => x.UserId).Distinct().ToListAsync();
+                        foreach (var id in kitchenUserIds)
+                        {
+                            try
+                            {
+                                await notifications.SendPushNotificationAsync(id, "New paid food order — please check!",
+                                    $"Order #{fullOrder.OrderNumber} is paid. Open kitchen orders to review.",
+                                    "FOOD_REQUEST", fullOrder.OrderNumber);
+                            }
+                            catch { /* Do not fail confirmed payment or skip other staff. */ }
+                        }
+                        await notifications.SendPushNotificationAsync(fullOrder.UserId, "Food payment confirmed",
+                            $"Payment for order #{fullOrder.OrderNumber} is confirmed.", "FOOD_ORDER", fullOrder.OrderNumber);
+                    }
                 }
             }
             catch { /* payment remains settled even if realtime delivery fails */ }

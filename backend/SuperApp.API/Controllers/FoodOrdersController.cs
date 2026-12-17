@@ -277,7 +277,7 @@ public class FoodOrdersController : ControllerBase
         try
         {
             var witty = WittyNotificationCatalog.GetRandomLateNightLine();
-            _db.Notifications.Add(new Notification
+            var notification = new Notification
             {
                 UserId = userId.Value,
                 Title = witty.Title,
@@ -286,8 +286,11 @@ public class FoodOrdersController : ControllerBase
                 ReferenceId = order.OrderNumber,
                 IsRead = false,
                 CreatedAt = DateTime.UtcNow
-            });
+            };
+            _db.Notifications.Add(notification);
             await _db.SaveChangesAsync();
+            if (_notifications != null)
+                IdempotencyActionFilter.EnqueueAfterCommit(HttpContext, () => _notifications.SendSavedNotificationAsync(notification));
         }
         catch { }
 
@@ -314,7 +317,7 @@ public class FoodOrdersController : ControllerBase
                 try
                 {
                     var kitchenUserIds = await _db.RestaurantUsers
-                        .Where(ru => ru.RestaurantId == restaurant.Id && ru.IsActive)
+                        .Where(ru => ru.RestaurantId == restaurant.Id && ru.IsActive && ru.User.IsActive)
                         .Select(ru => ru.UserId)
                         .Distinct()
                         .ToListAsync();
@@ -323,9 +326,9 @@ public class FoodOrdersController : ControllerBase
                     {
                         await _notifications.SendPushNotificationAsync(
                             staffUserId,
-                            "New Kitchen Order!",
+                            "New food order — please check!",
                             $"Order #{order.OrderNumber} received from customer (₹{order.GrandTotal:F0}).",
-                            "FOOD_ORDER",
+                            "FOOD_REQUEST",
                             order.OrderNumber);
                     }
                 }
@@ -640,6 +643,9 @@ public class FoodOrdersController : ControllerBase
         {
             var dto = MapToOrderDto(order, restaurant, validatedAddress, ownerPhone: ownerPhones.GetValueOrDefault(restaurant.Id));
             dtos.Add(dto);
+            if (_notifications != null)
+                IdempotencyActionFilter.EnqueueAfterCommit(HttpContext, () => _notifications.SendPushNotificationAsync(
+                    order.UserId, "Food order placed", $"Order #{order.OrderNumber} has been placed.", "FOOD_ORDER", order.OrderNumber));
             // Notify hotel kitchen immediately if COD or auto-accepted
             if (paymentMethod == "COD")
             {
@@ -656,7 +662,7 @@ public class FoodOrdersController : ControllerBase
                     try
                     {
                         var kitchenUserIds = await _db.RestaurantUsers
-                            .Where(ru => ru.RestaurantId == restaurant.Id && ru.IsActive)
+                            .Where(ru => ru.RestaurantId == restaurant.Id && ru.IsActive && ru.User.IsActive)
                             .Select(ru => ru.UserId)
                             .Distinct()
                             .ToListAsync();
@@ -665,9 +671,9 @@ public class FoodOrdersController : ControllerBase
                         {
                             await _notifications.SendPushNotificationAsync(
                                 staffUserId,
-                                "New Kitchen Order!",
+                                "New food order — please check!",
                                 $"Order #{order.OrderNumber} received from customer (₹{order.GrandTotal:F0}).",
-                                "FOOD_ORDER",
+                                "FOOD_REQUEST",
                                 order.OrderNumber);
                         }
                     }

@@ -24,7 +24,6 @@ import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { notificationService } from '../../services/notificationService';
 import { documentService } from '../../services/documentService';
 import { LocationService } from '../../services/locationService';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
@@ -280,16 +279,6 @@ export const AddListingScreen: React.FC = () => {
 
     addListing(newListing);
 
-    try {
-      notificationService.scheduleLocalNotification({
-        title: 'Dhamaka! 🎉 Aapka ad live ho gaya!',
-        body: `Puraani cheezon ko kaho bye-bye, jeb me aayegi nayi kamai! 💰📦 (${title.trim()} for ₹${price.trim()})`,
-        data: {
-          module: 'MARKETPLACE',
-          listingId: serverListing.id.toString(),
-        },
-      });
-    } catch {}
 
     Alert.alert('Success 🎉', 'Your Ad has been published to Community Bazaar!');
     navigation.goBack();

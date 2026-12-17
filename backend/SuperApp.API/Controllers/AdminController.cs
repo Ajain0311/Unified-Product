@@ -1643,7 +1643,7 @@ public class AdminController : ControllerBase
                     title,
                     body,
                     "SYSTEM",
-                    persistInApp: false);
+                    persistInApp: false, targetRole: request.TargetRole);
             }
             catch
             {

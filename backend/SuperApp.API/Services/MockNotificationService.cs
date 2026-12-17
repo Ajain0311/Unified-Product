@@ -36,14 +36,22 @@ public class MockNotificationService : INotificationService
         return true;
     }
 
-    public async Task<bool> SendBroadcastNotificationAsync(string title, string body, string module, bool persistInApp = true)
+    public Task<bool> SendSavedNotificationAsync(Notification notification) => Task.FromResult(true);
+
+    public async Task<bool> SendBroadcastNotificationAsync(string title, string body, string module, bool persistInApp = true, string? referenceId = null, long? excludeUserId = null, string? targetRole = null)
     {
         _logger.LogInformation("[BroadcastPush] Module: {Module}: {Title} - {Body} persist={Persist}", module, title, body, persistInApp);
 
         if (!persistInApp)
             return true;
 
-        var activeUserIds = await _db.Users.Where(u => u.IsActive).OrderBy(u => u.Id).Select(u => u.Id).Take(2000).ToListAsync();
+        var users = _db.Users.Where(u => u.IsActive && u.Id != excludeUserId);
+        if (!string.IsNullOrWhiteSpace(targetRole))
+        {
+            var role = targetRole.Trim().ToUpperInvariant();
+            users = users.Where(u => u.UserRoles.Any(ur => ur.Role.Name == role));
+        }
+        var activeUserIds = await users.OrderBy(u => u.Id).Select(u => u.Id).ToListAsync();
 
         foreach (var id in activeUserIds)
         {
@@ -53,6 +61,7 @@ public class MockNotificationService : INotificationService
                 Title = title,
                 Body = body,
                 Type = module.ToUpperInvariant(),
+                ReferenceId = referenceId,
                 IsRead = false,
                 CreatedAt = DateTime.UtcNow
             });

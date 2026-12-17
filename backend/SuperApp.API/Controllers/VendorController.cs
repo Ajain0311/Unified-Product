@@ -467,7 +467,7 @@ public class VendorController : ControllerBase
                 _ => $"Aapka order #{order.OrderNumber} ab {targetStatus} hai."
             };
 
-            _db.Notifications.Add(new Notification
+            var notification = new Notification
             {
                 UserId = order.UserId,
                 Title = notifTitle,
@@ -476,8 +476,10 @@ public class VendorController : ControllerBase
                 ReferenceId = order.OrderNumber,
                 IsRead = false,
                 CreatedAt = DateTime.UtcNow
-            });
+            };
+            _db.Notifications.Add(notification);
             await _db.SaveChangesAsync();
+            if (_notifications != null) await _notifications.SendSavedNotificationAsync(notification);
         }
         catch { }
 

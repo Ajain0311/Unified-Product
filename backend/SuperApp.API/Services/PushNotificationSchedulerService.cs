@@ -1,16 +1,6 @@
-using System;
-using System.Net.Http;
-using System.Text;
-using System.Text.Json;
-using System.Threading;
-using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using SuperApp.API.Data;
-using Microsoft.EntityFrameworkCore;
-using System.Collections.Generic;
-using System.Linq;
 
 namespace SuperApp.API.Services;
 
@@ -18,13 +8,11 @@ public class PushNotificationSchedulerService : BackgroundService
 {
     private readonly ILogger<PushNotificationSchedulerService> _logger;
     private readonly IServiceProvider _serviceProvider;
-    private readonly HttpClient _httpClient;
 
     public PushNotificationSchedulerService(ILogger<PushNotificationSchedulerService> logger, IServiceProvider serviceProvider)
     {
         _logger = logger;
         _serviceProvider = serviceProvider;
-        _httpClient = new HttpClient();
     }
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -73,48 +61,9 @@ public class PushNotificationSchedulerService : BackgroundService
         {
             _logger.LogInformation($"Sending broadcast: {title} - {body}");
             using var scope = _serviceProvider.CreateScope();
-            var dbContext = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            // Get valid device tokens where user has notifications enabled
-            var tokens = await dbContext.UserDeviceTokens
-                .Include(t => t.User)
-                .Where(t => t.IsActive && t.User.NotificationsEnabled && !string.IsNullOrEmpty(t.DeviceToken))
-                .Select(t => t.DeviceToken)
-                .Distinct()
-                .ToListAsync(stoppingToken);
-
-            if (!tokens.Any())
-            {
-                _logger.LogInformation("No active device tokens found for broadcast.");
-                return;
-            }
-
-            var payloads = new List<object>();
-            foreach (var token in tokens)
-            {
-                payloads.Add(new
-                {
-                    to = token,
-                    title = title,
-                    body = body,
-                    sound = "default"
-                });
-            }
-
-            var json = JsonSerializer.Serialize(payloads);
-            var content = new StringContent(json, Encoding.UTF8, "application/json");
-
-            var response = await _httpClient.PostAsync("https://exp.host/--/api/v2/push/send", content, stoppingToken);
-
-            if (response.IsSuccessStatusCode)
-            {
-                _logger.LogInformation($"Successfully sent broadcast to {tokens.Count} devices.");
-            }
-            else
-            {
-                var errorMsg = await response.Content.ReadAsStringAsync(stoppingToken);
-                _logger.LogError($"Failed to send broadcast. Status Code: {response.StatusCode}. Error: {errorMsg}");
-            }
+            var notifications = scope.ServiceProvider.GetRequiredService<INotificationService>();
+            var delivered = await notifications.SendBroadcastNotificationAsync(title, body, "PROMO", persistInApp: false);
+            if (!delivered) _logger.LogWarning("Some scheduled promotion pushes were not accepted by a gateway.");
         }
         catch (Exception ex)
         {

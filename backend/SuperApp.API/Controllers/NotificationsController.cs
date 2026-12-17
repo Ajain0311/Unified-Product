@@ -52,7 +52,7 @@ public class NotificationsController : ControllerBase
     /// Trigger an instant witty notification (e.g. for testing Zomato pickup lines)
     /// </summary>
     [HttpPost("witty-alert")]
-    public async Task<ActionResult<ApiResponse<Notification>>> TriggerWittyAlert([FromQuery] string? type)
+    public async Task<ActionResult<ApiResponse<Notification>>> TriggerWittyAlert([FromQuery] string? type, [FromServices] INotificationService notificationService)
     {
         var userId = GetCurrentUserId();
         if (!userId.HasValue)
@@ -78,6 +78,8 @@ public class NotificationsController : ControllerBase
         _db.Notifications.Add(notification);
         await _db.SaveChangesAsync();
 
+        try { await notificationService.SendSavedNotificationAsync(notification); }
+        catch { /* In-app record remains available if the gateway is unavailable. */ }
         return Ok(ApiResponse<Notification>.Ok(notification, "Witty alert generated successfully"));
     }
 
@@ -186,6 +188,17 @@ public class NotificationsController : ControllerBase
                 existing.UpdatedAt = DateTime.UtcNow;
             }
 
+            var previousToken = request.PreviousToken?.Trim();
+            if (!string.IsNullOrEmpty(previousToken) && previousToken != cleanToken && previousToken.Length <= 500)
+            {
+                var previous = await _db.UserDeviceTokens.FirstOrDefaultAsync(t =>
+                    t.UserId == userId.Value && t.DeviceToken == previousToken);
+                if (previous != null)
+                {
+                    previous.IsActive = false;
+                    previous.UpdatedAt = DateTime.UtcNow;
+                }
+            }
             await _db.SaveChangesAsync();
             return Ok(ApiResponse.Ok("Device token registered successfully"));
         }
@@ -236,11 +249,8 @@ public class NotificationsController : ControllerBase
             ?? config["Notification:Provider"]
             ?? "Expo";
 
-        var fcmConfigured = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FCM_SERVER_KEY") ?? config["Firebase:ServerKey"])
-            || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("FIREBASE_SERVICE_ACCOUNT_JSON") ?? config["Firebase:ServiceAccountJson"]);
-
-        var expoConfigured = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("EXPO_ACCESS_TOKEN") ?? config["Expo:AccessToken"])
-            || string.Equals(provider, "Expo", StringComparison.OrdinalIgnoreCase);
+        var fcmConfigured = PushNotificationDispatcherService.HasFcmCredentials(config);
+        var expoConfigured = notificationService is PushNotificationDispatcherService;
 
         var activeTokensCount = await _db.UserDeviceTokens.CountAsync(t => t.IsActive && !string.IsNullOrEmpty(t.DeviceToken));
         var activeCaptainsTokensCount = await _db.UserDeviceTokens
@@ -254,7 +264,7 @@ public class NotificationsController : ControllerBase
             fcmConfigured,
             activeTokensCount,
             activeCaptainsTokensCount,
-            status = "Ready"
+            status = fcmConfigured ? "FCM credentials configured" : "Native FCM not configured; Expo tokens supported"
         }));
     }
 }
