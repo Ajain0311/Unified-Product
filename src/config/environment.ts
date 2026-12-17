@@ -33,7 +33,7 @@ export class AppEnvironment {
     }
 
     // 2. Default to production Render / Supabase hosted domain
-    return 'https://zupify-api.onrender.com/api';
+    return 'https://api.rj09sewasuperapp.in/api';
   }
 
   /**
