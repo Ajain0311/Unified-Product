@@ -1,82 +1,133 @@
-import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, StatusBar } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
-import { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import React, { useRef, useState } from 'react';
+import { Text, TextInput, View, Alert } from 'react-native';
+import { useRoute, RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
-import { useAppTheme } from '../../theme/themeStore';
+import { hotelService } from '../../services/hotelService';
+import { createIdempotencyKey } from '../../services/apiClient';
+import { useAuthStore } from '../../store/authStore';
+import { useAuthModalStore } from '../../store/authModalStore';
+import { Frame, Action, useFeed, useStayUI } from './StayUI';
 
-export const HotelCheckoutScreen: React.FC = () => {
-  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const { theme, isDark } = useAppTheme();
-
+const day = 86400000;
+const indiaDate = (offset: number) =>
+  new Date(Date.now() + 19800000 + day * offset).toISOString().slice(0, 10);
+const validDate = (s: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+  Number.isFinite(Date.parse(s)) &&
+  new Date(s).toISOString().slice(0, 10) === s;
+export function HotelCheckoutScreen() {
+  const { roomId } =
+    useRoute<RouteProp<RootStackParamList, 'HotelCheckout'>>().params;
+  const { nav, t, field, card, text } = useStayUI();
+  const { rows, error, busy, refresh } = useFeed(hotelService.rooms);
+  const room = rows.find((r) => String(r.id) === roomId);
+  const [form, set] = useState({
+    arrival: indiaDate(0),
+    departure: indiaDate(1),
+    guestName: '',
+    guests: '1',
+  });
+  const [saving, save] = useState(false);
+  const request = useRef({ fingerprint: '', key: '' });
+  const nights = (Date.parse(form.departure) - Date.parse(form.arrival)) / day;
+  const valid =
+    room &&
+    validDate(form.arrival) &&
+    validDate(form.departure) &&
+    form.arrival >= indiaDate(0) &&
+    nights > 0 &&
+    nights <= 30 &&
+    /^[1-9]\d?$/.test(form.guests) &&
+    Number(form.guests) <= room.capacity;
+  async function submit() {
+    if (!valid || !room || saving || !form.guestName.trim()) return;
+    if (!useAuthStore.getState().isAuthenticated) {
+      useAuthModalStore
+        .getState()
+        .openAuthModal({
+          title: t('Sign in to reserve', 'लॉग इन करें'),
+          subtitle: room.hotelName,
+          onSuccess: () => {},
+        });
+      return;
+    }
+    const payload = {
+      ...form,
+      guestName: form.guestName.trim(),
+      roomId: room.id,
+      expectedTotal: Number((room.nightlyRate * nights).toFixed(2)),
+      guests: Number(form.guests),
+    };
+    const fingerprint = JSON.stringify(payload);
+    if (request.current.fingerprint !== fingerprint)
+      request.current = { fingerprint, key: createIdempotencyKey() };
+    save(true);
+    try {
+      await hotelService.reserve({
+        ...payload,
+        requestId: request.current.key,
+      });
+      nav.replace('HotelMyBookings');
+    } catch (e: any) {
+      Alert.alert(
+        t('Check your bookings before retrying', 'दोबारा प्रयास से पहले बुकिंग देखें'),
+        e.message,
+      );
+    } finally {
+      save(false);
+    }
+  }
+  const labels = {
+    arrival: t('Arrival · YYYY-MM-DD', 'आगमन · YYYY-MM-DD'),
+    departure: t('Departure · YYYY-MM-DD', 'प्रस्थान · YYYY-MM-DD'),
+    guests: t('Guests', 'अतिथि') + ' (1–' + room?.capacity + ')',
+    guestName: t('Guest name', 'अतिथि का नाम'),
+  };
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <TouchableOpacity
-          onPress={() => navigation.goBack()}
-          style={[styles.backBtn, { backgroundColor: theme.surfaceHover }]}
-        >
-          <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
-        </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Reservation</Text>
-      </View>
-
-      <View style={styles.content}>
-        <View style={[styles.card, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-          <Ionicons name="information-circle-outline" size={44} color={theme.primary} />
-          <Text style={[styles.title, { color: theme.textPrimary }]}>
-            Online hotel booking is not available yet
+    <Frame
+      title={room?.hotelName || t('Reserve', 'बुकिंग')}
+      reload={refresh}
+      busy={busy}
+    >
+      {room ? (
+        <View style={card}>
+          <Text style={text}>{room.roomName}</Text>
+          {(Object.keys(labels) as (keyof typeof labels)[]).map((k) => (
+            <View key={k}>
+              <Text style={text}>{labels[k]}</Text>
+              <TextInput
+                accessibilityLabel={labels[k]}
+                style={field}
+                value={form[k]}
+                editable={!saving}
+                maxLength={k === 'guestName' ? 100 : 10}
+                keyboardType={k === 'guests' ? 'number-pad' : 'default'}
+                onChangeText={(v) => set((old) => ({ ...old, [k]: v }))}
+              />
+            </View>
+          ))}
+          <Text style={text}>
+            {valid
+              ? nights +
+                t(' nights · Pay at hotel ', ' रात · होटल पर भुगतान ') +
+                '₹' +
+                room.nightlyRate * nights
+              : t(
+                  'Check dates (1–30 nights) and guest count.',
+                  'तारीख (1–30 रात) और अतिथि संख्या जाँचें।',
+                )}
           </Text>
-          <Text style={[styles.body, { color: theme.textSecondary }]}>
-            No payment has been taken. Please contact the hotel directly to reserve a room.
-          </Text>
-          <TouchableOpacity
-            onPress={() => navigation.goBack()}
-            style={[styles.actionBtn, { backgroundColor: theme.primary }]}
-          >
-            <Text style={styles.actionText}>Back to hotel</Text>
-          </TouchableOpacity>
+          <Action
+            label={saving ? '…' : t('Confirm one room', 'एक कमरा बुक करें')}
+            disabled={saving || !valid || !form.guestName.trim()}
+            onPress={submit}
+          />
         </View>
-      </View>
-    </SafeAreaView>
+      ) : !busy ? (
+        <Text style={text}>
+          {error || t('Room unavailable', 'कमरा उपलब्ध नहीं है')}
+        </Text>
+      ) : null}
+    </Frame>
   );
-};
-
-const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-  },
-  backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  headerTitle: { fontSize: 17, fontWeight: '700' },
-  content: { flex: 1, padding: 16, justifyContent: 'center' },
-  card: {
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
-    alignItems: 'center',
-  },
-  title: { fontSize: 18, fontWeight: '800', marginTop: 14, textAlign: 'center' },
-  body: { fontSize: 13, lineHeight: 20, marginTop: 8, textAlign: 'center' },
-  actionBtn: {
-    marginTop: 20,
-    borderRadius: 12,
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-  },
-  actionText: { color: '#FFFFFF', fontSize: 14, fontWeight: '800' },
-});
+}

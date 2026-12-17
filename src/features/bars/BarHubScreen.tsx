@@ -24,7 +24,7 @@ const parseLocalDateTime = (value: string): Date | null => {
   if (!match) return null;
   const [, y, m, d, h, min] = match.map(Number);
   const date = new Date(y, m - 1, d, h, min);
-  return Number.isNaN(date.getTime()) ? null : date;
+  return Number.isNaN(date.getTime()) || localDateTime(date) !== value.trim() ? null : date;
 };
 
 export const BarHubScreen: React.FC = () => {
@@ -168,6 +168,14 @@ export const BarHubScreen: React.FC = () => {
           <Text style={[styles.label, { color: theme.textSecondary }]}>Local date and time (YYYY-MM-DDTHH:mm)</Text>
           <TextInput value={reservationAt} onChangeText={setReservationAt} autoCapitalize="none" placeholder="2026-11-09T19:00" placeholderTextColor={theme.textTertiary} style={[styles.input, { color: theme.textPrimary, borderColor: theme.cardBorder }]} />
           <Text style={[styles.label, { color: theme.textSecondary }]}>Party size</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            {[2, 4, 6, 8].map(size => <TouchableOpacity key={size} accessibilityRole="button"
+              accessibilityLabel={size + ' guests'} accessibilityState={{ selected: partySize === String(size) }}
+              onPress={() => setPartySize(String(size))}
+              style={{ padding: 14, borderWidth: 1, borderRadius: 12, borderColor: partySize === String(size) ? theme.primary : theme.cardBorder }}>
+              <Text style={{ color: theme.textPrimary }}>{size}</Text>
+            </TouchableOpacity>)}
+          </View>
           <TextInput value={partySize} onChangeText={setPartySize} keyboardType="number-pad" style={[styles.input, { color: theme.textPrimary, borderColor: theme.cardBorder }]} />
           <View style={styles.actions}><TouchableOpacity onPress={() => setSelected(null)} style={[styles.secondaryButton, { borderColor: theme.cardBorder }]}><Text style={[styles.secondaryText, { color: theme.textPrimary }]}>Close</Text></TouchableOpacity><TouchableOpacity disabled={submitting} onPress={() => selected && reserve(selected)} style={[styles.primaryButton, { backgroundColor: theme.primary, opacity: submitting ? 0.7 : 1 }]}>{submitting ? <ActivityIndicator color="#FFF" /> : <Text style={styles.primaryText}>Check and request</Text>}</TouchableOpacity></View>
         </View></View>

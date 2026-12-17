@@ -4,7 +4,7 @@ export type MainTabParamList = {
   // Customer tabs
   Home: undefined;
   Food: undefined;
-  Rides: undefined;
+  Rides: { destinationQuery?: string } | undefined;
   Bazaar: undefined;
   // Shared profile tab
   ProfileTab: undefined;

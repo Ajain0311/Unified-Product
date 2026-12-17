@@ -1,0 +1,94 @@
+.ops {
+  max-width: 1160px;
+  margin: auto;
+  padding: clamp(16px, 4vw, 56px);
+  color: #182a2b;
+  background: #f7f9f7;
+  min-height: 100vh;
+  font: 16px/1.5 system-ui;
+}
+.ops header,
+.ops nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+  position: static;
+  background: transparent;
+}
+.ops header {
+  justify-content: space-between;
+}
+.ops button,
+.ops input {
+  font: inherit;
+  padding: 10px 15px;
+  border-radius: 10px;
+  border: 1px solid #bccdc9;
+  background: white;
+  color: #14463d;
+}
+.ops button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.ops button[aria-pressed='true'],
+.ops form button:last-child {
+  background: #13584d;
+  color: white;
+}
+.ops button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+.ops form,
+.ops article,
+.ops-scroll {
+  background: white;
+  border: 1px solid #dce5df;
+  border-radius: 18px;
+  padding: 20px;
+  overflow: auto;
+}
+.ops form {
+  display: grid;
+  gap: 16px;
+  max-width: 460px;
+  margin: auto;
+}
+.ops input {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ops-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+.ops article strong {
+  display: block;
+  font-size: 25px;
+  overflow-wrap: anywhere;
+}
+.ops table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.ops td,
+.ops th {
+  padding: 12px;
+  border-bottom: 1px solid #e4ece9;
+  white-space: nowrap;
+}
+.ops h2,
+.ops p {
+  margin: 20px 0 12px;
+}
+.ops [role='status'] {
+  text-align: center;
+  color: #74360d;
+}

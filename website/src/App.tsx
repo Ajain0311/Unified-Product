@@ -1,3 +1,4 @@
+import { AdminPage } from './pages/AdminPage';
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -13,13 +14,15 @@ export const App: React.FC = () => {
   useEffect(() => {
     const syncTab = () => {
       const hash = window.location.hash.slice(1);
-      setCurrentTab(['privacy', 'terms', 'deletion', 'contact'].includes(hash) ? hash : 'home');
+      setCurrentTab(['admin', 'privacy', 'terms', 'deletion', 'contact'].includes(hash) ? hash : 'home');
       window.scrollTo(0, 0);
     };
     syncTab();
     window.addEventListener('hashchange', syncTab);
     return () => window.removeEventListener('hashchange', syncTab);
   }, []);
+
+  if (currentTab === 'admin') return <AdminPage />;
 
   const handleTabChange = (tab: string) => {
     setCurrentTab(tab);

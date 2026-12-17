@@ -566,7 +566,10 @@ export const DriverHomeScreen: React.FC = () => {
     }
   };
 
+  const acceptingRide = useRef(false);
   const handleAcceptRide = async (rideId: number) => {
+    if (acceptingRide.current || activeRide) return;
+    acceptingRide.current = true;
     try {
       const updatedRide = await driverService.acceptRide(rideId);
       setActiveRide(updatedRide);
@@ -578,7 +581,9 @@ export const DriverHomeScreen: React.FC = () => {
         'Ride Unavailable',
         e.message || 'This ride has already been accepted by another driver.'
       );
-      loadDriverData();
+      await loadDriverData();
+    } finally {
+      acceptingRide.current = false;
     }
   };
 
@@ -594,7 +599,7 @@ export const DriverHomeScreen: React.FC = () => {
 
   const handleStartRide = async () => {
     if (!activeRide) return;
-    if (startOtpInput.length !== 4) {
+    if (!/^\d{4}$/.test(startOtpInput)) {
       Alert.alert('Invalid OTP', 'Please ask the passenger for their 4-digit ride OTP');
       return;
     }

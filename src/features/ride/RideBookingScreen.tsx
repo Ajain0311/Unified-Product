@@ -14,7 +14,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors } from '../../theme/colors';
@@ -461,7 +461,12 @@ export const RideBookingScreen: React.FC = () => {
     }
   }, [selectedOptions.join('|')]);
 
+  const route = useRoute();
+  const destination = (route.params as { destinationQuery?: string } | undefined)?.destinationQuery;
+  const queryVersion = useRef(0);
   const searchPlaces = (text: string, point: 'pickup' | 'dropoff') => {
+    const version = ++queryVersion.current;
+    setPlaceHits([]);
     setActiveInput(point);
     setActivePoint(point);
 
@@ -491,23 +496,30 @@ export const RideBookingScreen: React.FC = () => {
     searchDebounceRef.current = setTimeout(async () => {
       try {
         const hits = await mapboxService.searchPlaces(text.trim(), pickupCoords || undefined);
-        if (isMountedRef.current) {
+        if (isMountedRef.current && version === queryVersion.current) {
           setPlaceHits(hits.map((hit) => ({ label: hit.address || hit.name, latitude: hit.latitude, longitude: hit.longitude })));
         }
       } catch {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && version === queryVersion.current) {
           setSearchError('Address search failed. Use map pin or try again.');
           setPlaceHits([]);
         }
       } finally {
-        if (isMountedRef.current) {
+        if (isMountedRef.current && version === queryVersion.current) {
           setIsSearchingPlaces(false);
         }
       }
     }, 250);
   };
 
+  useEffect(() => {
+    if (!destination) return;
+    searchPlaces(destination, 'dropoff');
+    navigation.setParams({ destinationQuery: undefined } as never);
+  }, [destination]);
+
   const handleClearField = (point: 'pickup' | 'dropoff') => {
+    queryVersion.current++;
     if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     setPlaceHits([]);
     setSearchError(null);

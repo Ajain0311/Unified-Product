@@ -64,11 +64,8 @@ export const MarketplaceHomeScreen: React.FC = () => {
 
   useFocusEffect(
     useCallback(() => {
-      // Fast cached navigation: only fetch if not yet loaded or when manually requested
-      if (serverListings.length === 0) {
-        loadListings();
-      }
-    }, [loadListings, serverListings.length])
+      loadListings();
+    }, [loadListings])
   );
 
   const allListings = useMemo(() => {
@@ -99,9 +96,20 @@ export const MarketplaceHomeScreen: React.FC = () => {
     });
   }, [allListings, searchQuery, selectedCategoryId, selectedFilter]);
 
-  const handleToggleFavorite = (id: number) => {
-    toggleFavorite(id);
-    apiClient.post(ApiEndpoints.marketplace.toggleFavorite(id)).catch(() => {});
+  const pendingFavorites = React.useRef(new Set<number>());
+  const handleToggleFavorite = async (id: number) => {
+    if (pendingFavorites.current.has(id)) return;
+    pendingFavorites.current.add(id);
+    try {
+      const result = await apiClient.post(ApiEndpoints.marketplace.toggleFavorite(id));
+      if (typeof result.data !== 'boolean') throw new Error('Refresh and try again.');
+      if (useMarketplaceStore.getState().isFavorite(id) !== result.data) toggleFavorite(id);
+      setServerListings(items => items.map(l => l.id === id ? { ...l, isFavorite: result.data } : l));
+    } catch (error: any) {
+      Alert.alert('Could not update favourite', error.message);
+    } finally {
+      pendingFavorites.current.delete(id);
+    }
   };
 
   const getCategoryIcon = (name: string): keyof typeof MaterialIcons.glyphMap => {
@@ -137,7 +145,7 @@ export const MarketplaceHomeScreen: React.FC = () => {
   };
 
   const renderProductCard = ({ item }: { item: ListingSummary }) => {
-    const isFav = favorites.includes(item.id) || item.isFavorite;
+    const isFav = serverListings.includes(item) ? item.isFavorite : favorites.includes(item.id);
     const condColor = getConditionColor(item.condition);
 
     return (

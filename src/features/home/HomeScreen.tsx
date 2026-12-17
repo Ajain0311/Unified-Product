@@ -44,9 +44,7 @@ const { width: SCREEN_WIDTH } = Dimensions.get('window');
 const TRENDING_SEARCHES = [
   { label: 'Pizza', icon: 'pizza-outline' },
   { label: 'Biryani', icon: 'restaurant-outline' },
-  { label: 'Bike Taxi', icon: 'bicycle-outline' },
   { label: 'Used Mobiles', icon: 'phone-portrait-outline' },
-  { label: 'Hotel near Sanwariya Seth', icon: 'bed-outline' },
   { label: 'Pure Veg Thali', icon: 'leaf-outline' },
 ];
 
@@ -319,27 +317,39 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       .catch(() => {});
   }, [isAuthenticated]);
 
-  const openSearch = async () => {
-    setIsSearchOpen(true);
-    if (foodPool.length === 0 || bazaarPool.length === 0) {
-      setSearchLoading(true);
-      try {
-        const [rRes, lRes] = await Promise.allSettled([
-          apiClient.get<any>(ApiEndpoints.food.restaurants),
-          apiClient.get<any>(ApiEndpoints.marketplace.listings),
-        ]);
-        if (rRes.status === 'fulfilled') {
-          const raw = rRes.value?.data?.data || rRes.value?.data;
-          setFoodPool(Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : []);
-        }
-        if (lRes.status === 'fulfilled') {
-          const raw = lRes.value?.data?.data || lRes.value?.data;
-          setBazaarPool(Array.isArray(raw?.items) ? raw.items : Array.isArray(raw) ? raw : []);
-        }
-      } finally {
+  const openSearch = () => setIsSearchOpen(true);
+  const [searchWarning, setSearchWarning] = useState('');
+  useEffect(() => {
+    const search = searchQuery.trim();
+    setFoodPool([]);
+    setBazaarPool([]);
+    setSearchWarning('');
+    if (!isSearchOpen || !search) {
+      setSearchLoading(false);
+      return;
+    }
+    let current = true;
+    setSearchLoading(true);
+    const timer = setTimeout(async () => {
+      const lookup = async (url: string, update: (items: any[]) => void) => {
+        const response = await apiClient.get<any>(url, { params: { search, pageSize: 10 } });
+        const payload = response?.data?.data ?? response?.data ?? response;
+        if (current) update(Array.isArray(payload) ? payload : payload?.items ?? []);
+      };
+      const results = await Promise.allSettled([
+        isFoodActive && searchFilter !== 'BAZAAR' && lookup(ApiEndpoints.food.restaurants, setFoodPool),
+        isBazaarActive && searchFilter !== 'FOOD' && lookup(ApiEndpoints.marketplace.listings, setBazaarPool),
+      ]);
+      if (current) {
+        if (results.some(r => r.status === 'rejected')) setSearchWarning('Some results could not load. Try searching again.');
         setSearchLoading(false);
       }
-    }
+    }, 300);
+    return () => { current = false; clearTimeout(timer); };
+  }, [isSearchOpen, searchQuery, searchFilter, isFoodActive, isBazaarActive]);
+  const resetSearch = () => {
+    setSearchFilter('ALL');
+    setIsSearchOpen(false);
   };
 
   const openBanner = async (banner: any) => {
@@ -418,41 +428,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return [];
     const results: any[] = [];
-    if (searchFilter === 'ALL' || searchFilter === 'FOOD') {
-      for (const r of foodPool) {
-        if (
-          r.name?.toLowerCase().includes(q) ||
-          r.cuisines?.toLowerCase().includes(q) ||
-          r.description?.toLowerCase().includes(q)
-        ) {
-          results.push({
-            type: 'FOOD',
-            id: String(r.id),
-            title: r.name,
-            subtitle: r.cuisines || r.description || 'Restaurant & Fast Food',
-          });
-        }
-      }
+    if (isRidesActive && searchFilter === 'ALL' && q.length >= 2) {
+      results.push({ type: 'RIDE', id: 'destination', title: searchQuery.trim(), subtitle: 'Find this destination on the map' });
     }
-    if (searchFilter === 'ALL' || searchFilter === 'BAZAAR') {
-      for (const b of bazaarPool) {
-        if (
-          b.title?.toLowerCase().includes(q) ||
-          b.categoryName?.toLowerCase().includes(q) ||
-          b.description?.toLowerCase().includes(q)
-        ) {
-          results.push({
-            type: 'BAZAAR',
-            id: String(b.id),
-            title: b.title,
-            subtitle: `${b.categoryName || 'General'} • ${b.location || 'Local'}`,
-            price: b.price,
-          });
-        }
-      }
+    if (isFoodActive && searchFilter !== 'BAZAAR') {
+      for (const r of foodPool) results.push({ type: 'FOOD', id: String(r.id), title: r.name, subtitle: r.cuisines || r.description || 'View menu' });
     }
-    return results.slice(0, 20);
-  }, [searchQuery, searchFilter, foodPool, bazaarPool]);
+    if (isBazaarActive && searchFilter !== 'FOOD') {
+      for (const b of bazaarPool) results.push({ type: 'BAZAAR', id: String(b.id), title: b.title, subtitle: b.location, price: b.price });
+    }
+    return results;
+  }, [searchQuery, searchFilter, foodPool, bazaarPool, isFoodActive, isBazaarActive, isRidesActive]);
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
@@ -480,7 +466,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             placeholder={
               language === 'hi'
                 ? 'होटल, खाना, कैब एवं बाज़ार सर्च करें...'
-                : 'Search stays, food dishes, rides & bazaar...'
+                : 'Search dishes, destinations & products...'
             }
             editable={false}
             onPress={openSearch}
@@ -884,16 +870,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       <Modal
         visible={isSearchOpen}
         animationType="slide"
-        onRequestClose={() => setIsSearchOpen(false)}
+        onRequestClose={resetSearch}
       >
         <SafeAreaView style={[styles.searchModalContainer, { backgroundColor: theme.background }]}>
           <View style={[styles.searchModalHeader, { borderBottomColor: theme.cardBorder }]}>
-            <TouchableOpacity onPress={() => setIsSearchOpen(false)} style={styles.searchBackBtn}>
+            <TouchableOpacity onPress={resetSearch} style={styles.searchBackBtn}>
               <Ionicons name="arrow-back" size={22} color={theme.textPrimary} />
             </TouchableOpacity>
             <View style={styles.searchModalInputWrapper}>
               <AppSearchBar
-                placeholder="Search food, stays, products..."
+                placeholder="Search dishes, destinations & products..."
                 value={searchQuery}
                 onChangeText={setSearchQuery}
                 onClear={() => setSearchQuery('')}
@@ -903,7 +889,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
           </View>
 
           <View style={[styles.searchFilterRow, { borderBottomColor: theme.cardBorder }]}>
-            {(['ALL', 'FOOD', 'BAZAAR'] as const).map((filter) => {
+            {(['ALL', 'FOOD', 'BAZAAR'] as const).filter(f => f === 'ALL' || (f === 'FOOD' ? isFoodActive : isBazaarActive)).map((filter) => {
               const active = searchFilter === filter;
               return (
                 <TouchableOpacity
@@ -935,6 +921,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
             })}
           </View>
 
+          {searchWarning ? <Text style={{ color: theme.error, padding: 12 }}>{searchWarning}</Text> : null}
           {searchLoading ? (
             <View style={styles.searchLoaderContainer}>
               <ActivityIndicator size="large" color={theme.primary} />
@@ -960,8 +947,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   ]}
                   activeOpacity={0.7}
                   onPress={() => {
-                    setIsSearchOpen(false);
-                    if (item.type === 'FOOD') {
+                    resetSearch();
+                    if (item.type === 'RIDE') {
+                      navigation.navigate('Rides', { destinationQuery: item.title });
+                    } else if (item.type === 'FOOD') {
                       navigation.navigate('RestaurantDetail', { restaurantId: item.id });
                     } else if (item.type === 'BAZAAR') {
                       navigation.navigate('ListingDetail', { listingId: String(item.id) });
@@ -970,7 +959,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                 >
                   <View style={styles.searchResultBadge}>
                     <Ionicons
-                      name={item.type === 'FOOD' ? 'restaurant' : 'pricetag'}
+                      name={item.type === 'RIDE' ? 'car' : item.type === 'FOOD' ? 'restaurant' : 'pricetag'}
                       size={12}
                       color={item.type === 'FOOD' ? '#FF5A1F' : '#2563EB'}
                     />
@@ -980,7 +969,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                         { color: item.type === 'FOOD' ? '#FF5A1F' : '#2563EB' },
                       ]}
                     >
-                      {item.type === 'FOOD' ? 'RESTAURANT' : 'MARKETPLACE'}
+                      {item.type === 'RIDE' ? 'RIDE' : item.type === 'FOOD' ? 'RESTAURANT' : 'MARKETPLACE'}
                     </Text>
                   </View>
                   <Text style={[styles.searchResultTitle, { color: theme.textPrimary }]}>
@@ -1018,7 +1007,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       </Text>
                     </View>
                     <View style={styles.trendingChipsWrap}>
-                      {TRENDING_SEARCHES.map((item, idx) => (
+                      {TRENDING_SEARCHES.filter(item => item.icon === "phone-portrait-outline" ? isBazaarActive : isFoodActive).map((item, idx) => (
                         <TouchableOpacity
                           key={idx}
                           style={[
@@ -1059,7 +1048,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       <Text style={[styles.searchTipsText, { color: theme.textSecondary }]}>
                         {language === 'hi'
                           ? 'ज़ुपिफाई पर आप खाना, राइड, होटल और बाज़ार के उत्पाद एक ही जगह खोज सकते हैं।'
-                          : 'Search across food dishes, cab/bike rides, hotel stays, and community marketplace in one place.'}
+                          : 'Search across food dishes, rides and community marketplace in one place.'}
                       </Text>
                     </View>
                   </View>

@@ -205,8 +205,8 @@ export const AddListingScreen: React.FC = () => {
       Alert.alert('Title Required', 'Please enter a clear title for your item.');
       return;
     }
-    if (!price.trim() || isNaN(parseFloat(price.trim())) || parseFloat(price.trim()) <= 0) {
-      Alert.alert('Valid Price Required', 'Please enter a valid selling price greater than ₹0.');
+    if (!price.trim() || !/^\d{1,9}(\.\d{1,2})?$/.test(price.trim()) || parseFloat(price.trim()) <= 0) {
+      Alert.alert('Valid Price Required', 'Please enter a positive price with up to 9 digits and 2 decimal places.');
       return;
     }
     setCurrentStep(3);

@@ -1,4 +1,6 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using SuperApp.API.Models;
 using SuperApp.API.Data;
 using SuperApp.API.Services;
 
@@ -39,9 +41,9 @@ public class MonitoringController : ControllerBase
             _logger.LogWarning("Monitoring ping DB check warning: {Message}", ex.Message);
         }
 
-        return Ok(new
+        return StatusCode(dbOk ? 200 : 503, new
         {
-            status = "online",
+            status = dbOk ? "online" : "degraded",
             system = "SuperApp V2 Production",
             database = dbOk ? "connected" : "degraded",
             timestamp = DateTime.UtcNow,
@@ -52,6 +54,7 @@ public class MonitoringController : ControllerBase
     /// <summary>
     /// Lightweight diagnostics report for administrators.
     /// </summary>
+    [Authorize(Roles = $"{RoleNames.Admin},{RoleNames.MasterAdmin}")]
     [HttpGet("metrics")]
     public IActionResult Metrics()
     {

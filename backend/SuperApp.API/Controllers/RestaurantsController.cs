@@ -56,10 +56,10 @@ public class RestaurantsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(r => r.Name.Contains(term) ||
-                                     (r.Description != null && r.Description.Contains(term)) ||
-                                     r.FoodItems.Any(f => f.Name.Contains(term)));
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(r => r.Name.ToLower().Contains(term) ||
+                                     (r.Description != null && r.Description.ToLower().Contains(term)) ||
+                                     r.FoodItems.Any(f => f.IsActive && f.IsAvailable && f.Name.ToLower().Contains(term)));
         }
 
         var totalCount = await query.CountAsync();
@@ -154,12 +154,12 @@ public class RestaurantsController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
+            var term = search.Trim().ToLowerInvariant();
             query = query.Where(f =>
-                f.Name.Contains(term) ||
-                (f.Description != null && f.Description.Contains(term)) ||
-                f.Restaurant!.Name.Contains(term) ||
-                (f.RestaurantCategory != null && f.RestaurantCategory.Name.Contains(term)));
+                f.Name.ToLower().Contains(term) ||
+                (f.Description != null && f.Description.ToLower().Contains(term)) ||
+                f.Restaurant!.Name.ToLower().Contains(term) ||
+                (f.RestaurantCategory != null && f.RestaurantCategory.Name.ToLower().Contains(term)));
         }
 
         var totalCount = await query.CountAsync();

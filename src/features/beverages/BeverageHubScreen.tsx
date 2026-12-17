@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Image, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { TextInput, ActivityIndicator, Image, RefreshControl, ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -21,26 +21,32 @@ export const BeverageHubScreen: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [query, setQuery] = useState('');
+  const version = React.useRef(0);
   const loadCafes = useCallback(async (pull = false) => {
+    const current = ++version.current;
     if (pull) setRefreshing(true); else setLoading(true);
     setError(null);
     try {
       const response: any = await apiClient.get(ApiEndpoints.food.restaurants, {
-        params: { businessType: 'CAFE', page: 1, pageSize: 30 },
+        headers: pull ? { 'Cache-Control': 'no-cache' } : undefined,
+        params: { search: query.trim(), businessType: 'CAFE', page: 1, pageSize: 30 },
       });
       const payload = response?.data ?? response;
       const items = payload?.items ?? payload?.data?.items ?? [];
       if (!Array.isArray(items)) throw new Error('Cafe catalogue response was invalid');
-      setCafes(items);
+      if (version.current === current) setCafes(items);
     } catch (e: any) {
-      setError(e?.message || 'Could not load cafes. Please try again.');
+      if (version.current === current) setError(e?.message || 'Could not load cafes. Please try again.');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (current === version.current) { setLoading(false); setRefreshing(false); }
     }
-  }, []);
+  }, [query]);
 
-  useFocusEffect(useCallback(() => { void loadCafes(); }, [loadCafes]));
+  useFocusEffect(useCallback(() => {
+    const timer = setTimeout(() => void loadCafes(), 300);
+    return () => { version.current++; clearTimeout(timer); };
+  }, [loadCafes]));
 
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]}>
@@ -55,6 +61,8 @@ export const BeverageHubScreen: React.FC = () => {
         </View>
       </View>
       <ScrollView contentContainerStyle={styles.content} refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => loadCafes(true)} />}>
+        <TextInput value={query} onChangeText={setQuery} placeholder="Search cafes or menu items"
+          placeholderTextColor={theme.textSecondary} style={{ color: theme.textPrimary, padding: 14, borderWidth: 1, borderColor: theme.cardBorder, borderRadius: 14 }} />
         {loading ? <ActivityIndicator style={styles.state} color={theme.primary} /> : null}
         {!loading && error ? (
           <View style={styles.state}>
@@ -63,9 +71,9 @@ export const BeverageHubScreen: React.FC = () => {
           </View>
         ) : null}
         {!loading && !error && cafes.length === 0 ? (
-          <View style={styles.state}><Ionicons name="cafe-outline" size={34} color={theme.textTertiary} /><Text style={[styles.message, { color: theme.textSecondary }]}>{language === 'hi' ? 'अभी कोई स्वीकृत कैफ़े उपलब्ध नहीं है।' : 'No approved cafes are available yet.'}</Text></View>
+          <View style={styles.state}><Ionicons name="cafe-outline" size={34} color={theme.textTertiary} /><Text style={[styles.message, { color: theme.textSecondary }]}>{query.trim() ? 'No matching cafes' : language === 'hi' ? 'अभी कोई स्वीकृत कैफ़े उपलब्ध नहीं है।' : 'No approved cafes are available yet.'}</Text></View>
         ) : null}
-        {cafes.map((cafe) => (
+        {!loading && !error && cafes.map((cafe) => (
           <TouchableOpacity
             key={cafe.id}
             accessibilityRole="button"

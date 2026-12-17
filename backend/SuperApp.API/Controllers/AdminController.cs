@@ -29,6 +29,26 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Global Platform Overview KPIs and real-time statistics
     /// </summary>
+    [HttpGet("reconciliation")]
+    public async Task<IActionResult> Reconciliation(CancellationToken ct)
+    {
+        var ledger = await _db.HotelCommissionLedgers.AsNoTracking()
+            .GroupBy(x => x.Status)
+            .Select(g => new { status = g.Key, orders = g.Count(),
+                commissions = g.Sum(x => x.CommissionAmount), vendorNet = g.Sum(x => x.NetHotelProceeds) })
+            .ToListAsync(ct);
+        var food = _db.FoodOrders.Where(x => x.PaymentStatus == "REFUND_PENDING" ||
+            (x.Status == OrderStatus.Cancelled && x.PaymentStatus == "PAID"))
+            .Select(x => new { module = "Food", reference = x.OrderNumber, paymentStatus = x.PaymentStatus,
+                gross = (decimal?)x.GrandTotal });
+        var rides = _db.Rides.Where(x => x.PaymentStatus == "REFUND_PENDING" ||
+            (x.Status == RideStatus.Cancelled && x.PaymentStatus == "PAID"))
+            .Select(x => new { module = "Ride", reference = x.RideNumber, paymentStatus = x.PaymentStatus,
+                gross = (decimal?)x.ActualFare });
+        var refunds = await food.Concat(rides).OrderBy(x => x.reference).ToListAsync(ct);
+        return Ok(new { success = true, data = new { ledger, refunds } });
+    }
+
     [HttpGet("dashboard")]
     public async Task<ActionResult<ApiResponse<AdminDashboardDto>>> GetDashboard()
     {

@@ -65,6 +65,8 @@ class ApiClient {
   private client: AxiosInstance;
   private onUnauthorizedCallback: (() => void) | null = null;
   private isDeviceOnline: boolean = true;
+  private generation = 0;
+  private cacheIdentity: string | null = null;
   private cache = new Map<string, CacheEntry>();
   private inFlightRequests = new Map<string, Promise<any>>();
 
@@ -133,7 +135,7 @@ class ApiClient {
         }
 
         if (AppEnvironment.enableLogging) {
-          console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`, config.data || '');
+          console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
         }
 
         return config;
@@ -145,7 +147,7 @@ class ApiClient {
     this.client.interceptors.response.use(
       (response: AxiosResponse) => {
         if (AppEnvironment.enableLogging) {
-          console.log(`[API Response] ${response.status} ${response.config.url}`, response.data);
+          console.log(`[API Response] ${response.status} ${response.config.url}`);
         }
         return response;
       },
@@ -251,6 +253,8 @@ class ApiClient {
   }
 
   public clearCache(keyword?: string) {
+    this.generation++;
+    this.inFlightRequests.clear();
     if (!keyword) {
       this.cache.clear();
       return;
@@ -262,19 +266,18 @@ class ApiClient {
     }
   }
 
-  private invalidateCacheOnMutation(url: string) {
-    for (const prefix of Object.keys(CACHEABLE_PREFIXES)) {
-      if (url.includes(prefix)) {
-        this.clearCache(prefix);
-      }
-    }
-  }
-
   async get<T = any>(url: string, config?: AppRequestConfig): Promise<T> {
+    const identity = await storage.getToken();
+    if (identity !== this.cacheIdentity) {
+      this.clearCache();
+      this.cacheIdentity = identity;
+    }
+    const generation = this.generation;
     const cacheKey = this.getCacheKey(url, config);
     const isNoCache = config?.headers?.['Cache-Control'] === 'no-cache';
 
     // 1. Instant cache hit check (0ms memory lookup)
+    if (isNoCache) this.clearCache(url);
     if (!isNoCache) {
       const cached = this.cache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < cached.ttlMs) {
@@ -294,7 +297,8 @@ class ApiClient {
 
         // Auto-cache common read feeds
         for (const [prefix, ttl] of Object.entries(CACHEABLE_PREFIXES)) {
-          if (url.includes(prefix)) {
+          if (generation === this.generation && url.includes(prefix)) {
+            if (this.cache.size >= 100) this.cache.delete(this.cache.keys().next().value!);
             this.cache.set(cacheKey, { data, timestamp: Date.now(), ttlMs: ttl });
             break;
           }
@@ -302,29 +306,29 @@ class ApiClient {
 
         return data;
       } finally {
-        this.inFlightRequests.delete(cacheKey);
+        if (generation === this.generation) this.inFlightRequests.delete(cacheKey);
       }
     })();
 
-    this.inFlightRequests.set(cacheKey, promise);
+    if (!isNoCache) this.inFlightRequests.set(cacheKey, promise);
     return promise;
   }
 
   async post<T = any>(url: string, data?: any, config?: AppRequestConfig): Promise<T> {
-    this.invalidateCacheOnMutation(url);
     const response = await this.client.post<T>(url, data, config);
+    this.clearCache();
     return response.data;
   }
 
   async put<T = any>(url: string, data?: any, config?: AppRequestConfig): Promise<T> {
-    this.invalidateCacheOnMutation(url);
     const response = await this.client.put<T>(url, data, config);
+    this.clearCache();
     return response.data;
   }
 
   async delete<T = any>(url: string, config?: AppRequestConfig): Promise<T> {
-    this.invalidateCacheOnMutation(url);
     const response = await this.client.delete<T>(url, config);
+    this.clearCache();
     return response.data;
   }
 }

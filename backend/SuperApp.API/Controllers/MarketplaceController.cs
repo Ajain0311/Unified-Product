@@ -109,8 +109,8 @@ public class MarketplaceController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(search))
         {
-            var term = search.Trim();
-            query = query.Where(l => l.Title.Contains(term) || (l.Description != null && l.Description.Contains(term)) || (l.Location != null && l.Location.Contains(term)));
+            var term = search.Trim().ToLowerInvariant();
+            query = query.Where(l => l.Title.ToLower().Contains(term) || (l.Description != null && l.Description.ToLower().Contains(term)) || (l.Location != null && l.Location.ToLower().Contains(term)));
         }
 
         if (minPrice.HasValue)

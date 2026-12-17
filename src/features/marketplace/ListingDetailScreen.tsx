@@ -110,7 +110,7 @@ export const ListingDetailScreen: React.FC = () => {
   );
 
   const idNum = listingId != null && listingId !== '' ? parseInt(String(listingId), 10) : NaN;
-  const isFav = Number.isFinite(idNum) ? favorites.includes(idNum) : false;
+  const savingFavorite = React.useRef(false);
 
   const [detail, setDetail] = useState<ListingDetail | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -154,7 +154,7 @@ export const ListingDetailScreen: React.FC = () => {
           sellerName: data.sellerName ?? '',
           sellerPhone: data.sellerPhone ?? null,
           sellerJoinedAt: data.sellerJoinedAt ?? null,
-          isFavorite: favorites.includes(Number.isFinite(resolvedId) ? resolvedId : idNum),
+          isFavorite: Boolean(data.isFavorite),
         });
         const listed = Number(data.price);
         if (Number.isFinite(listed) && listed > 0) {
@@ -198,11 +198,27 @@ export const ListingDetailScreen: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [listingId, idNum, favorites]);
+  }, [listingId, idNum]);
 
   useEffect(() => {
     fetchListing();
   }, [fetchListing]);
+
+  const isFav = detail?.isFavorite;
+  const saveFavorite = async () => {
+    if (!detail || savingFavorite.current) return;
+    savingFavorite.current = true;
+    try {
+      const result = await apiClient.post(ApiEndpoints.marketplace.toggleFavorite(detail.id));
+      if (typeof result.data !== 'boolean') throw new Error('Refresh and try again.');
+      if (useMarketplaceStore.getState().isFavorite(detail.id) !== result.data) toggleFavorite(detail.id);
+      setDetail({ ...detail, isFavorite: result.data });
+    } catch (e: any) {
+      Alert.alert('Could not update favourite', e.message);
+    } finally {
+      savingFavorite.current = false;
+    }
+  };
 
   const isOwner =
     detail != null &&
@@ -432,7 +448,7 @@ export const ListingDetailScreen: React.FC = () => {
 
               <TouchableOpacity
                 style={styles.roundIconButton}
-                onPress={() => toggleFavorite(detail.id)}
+                onPress={saveFavorite}
               >
                 <MaterialIcons
                   name={isFav ? 'favorite' : 'favorite-border'}
