@@ -112,11 +112,35 @@ public class GrowController : ControllerBase
     }
 
     /// <summary>
-    /// Get requests submitted by the authenticated user.
+    /// Submit a support issue using the existing request review queue.
     /// </summary>
+    [Authorize]
+    [HttpPost("support")]
+    [ServiceFilter(typeof(IdempotencyActionFilter))]
+    public async Task<ActionResult<ApiResponse<BusinessRequestDto>>> SubmitSupport([FromBody] SubmitSupportRequestDto dto)
+    {
+        var userId = GetUserId();
+        if (!userId.HasValue) return Unauthorized();
+        var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
+        if (user == null) return Unauthorized();
+        if (string.IsNullOrWhiteSpace(dto.Subject) || string.IsNullOrWhiteSpace(dto.Description))
+            return BadRequest(ApiResponse<BusinessRequestDto>.Fail("Subject and description are required"));
+        var request = new BusinessRequest
+        {
+            UserId = user.Id, RequestType = BusinessRequestTypes.CustomerSupport,
+            Title = dto.Subject.Trim(), Description = dto.Description.Trim(),
+            BusinessName = "Customer support", ContactPhone = user.MobileNumber,
+            ContactEmail = user.Email, Status = BusinessRequestStatuses.Submitted
+        };
+        _db.BusinessRequests.Add(request);
+        await _db.SaveChangesAsync();
+        return Ok(ApiResponse<BusinessRequestDto>.Ok(MapToDto(request, user), "Support request submitted"));
+    }
+
+    /// <summary>Get the authenticated user’s own requests.</summary>
     [HttpGet("my-requests")]
     [Authorize]
-    public async Task<ActionResult<ApiResponse<List<BusinessRequestDto>>>> GetMyRequests()
+    public async Task<ActionResult<ApiResponse<List<BusinessRequestDto>>>> GetMyRequests([FromQuery] string? type = null)
     {
         var userId = GetUserId();
         if (userId == null)
@@ -126,7 +150,7 @@ public class GrowController : ControllerBase
 
         var requests = await _db.BusinessRequests
             .AsNoTracking()
-            .Where(r => r.UserId == userId.Value)
+            .Where(r => r.UserId == userId.Value && (type == null ? r.RequestType != BusinessRequestTypes.CustomerSupport : r.RequestType == type))
             .OrderByDescending(r => r.CreatedAt)
             .ToListAsync();
 

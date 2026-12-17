@@ -41,30 +41,32 @@ public static class CouponEngine
             foreach (var b in restaurantBaskets) result[b.RestaurantId] = 0;
             return result;
         }
-        decimal allocatedSoFar = 0;
-        for (int i = 0; i < restaurantBaskets.Count; i++)
+        // Floor each proportional share to paise, then assign the small
+        // remainder without ever exceeding an individual basket or total.
+        var target = Math.Floor(Math.Min(totalDiscount, totalBasket) * 100m) / 100m;
+        foreach (var basket in restaurantBaskets)
+            result[basket.RestaurantId] = Math.Floor(target * basket.SubTotal / totalBasket * 100m) / 100m;
+        var remaining = target - result.Values.Sum();
+        foreach (var basket in restaurantBaskets)
         {
-            var b = restaurantBaskets[i];
-            if (i == restaurantBaskets.Count - 1)
-            {
-                var remainder = Math.Max(0, totalDiscount - allocatedSoFar);
-                result[b.RestaurantId] = Math.Min(remainder, b.SubTotal);
-            }
-            else
-            {
-                var share = Math.Round(totalDiscount * (b.SubTotal / totalBasket), 2, MidpointRounding.AwayFromZero);
-                share = Math.Min(share, b.SubTotal);
-                result[b.RestaurantId] = share;
-                allocatedSoFar += share;
-            }
+            if (remaining <= 0) break;
+            var capacity = Math.Floor((basket.SubTotal - result[basket.RestaurantId]) * 100m) / 100m;
+            var extra = Math.Min(remaining, Math.Max(0, capacity));
+            result[basket.RestaurantId] += extra;
+            remaining -= extra;
         }
         return result;
     }
 
     public static CouponQuote Evaluate(Coupon? coupon, string? module, decimal orderAmount, long? restaurantId, int userUseCount, DateTime now)
     {
+        if (orderAmount <= 0) return Invalid("Order amount must be positive");
         if (coupon == null || !coupon.IsActive)
             return Invalid("Invalid coupon code");
+        if (coupon.DiscountType.ToUpperInvariant() is not ("PERCENTAGE" or "FLAT") ||
+            coupon.DiscountValue <= 0 || (coupon.DiscountType.Equals("PERCENTAGE", StringComparison.OrdinalIgnoreCase) && coupon.DiscountValue > 100) ||
+            coupon.MinOrderAmount < 0 || coupon.MaxDiscount is <= 0)
+            return Invalid("Coupon configuration is invalid");
         if (now < coupon.StartDate || now > coupon.ExpiryDate)
             return Invalid("Coupon has expired or is not yet active");
 

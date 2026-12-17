@@ -3,6 +3,7 @@ import React, { useCallback, useState } from 'react';
 import {
   View,
   Text,
+  TextInput,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
@@ -21,6 +22,10 @@ import { typography } from '../../theme/typography';
 import { spacing, AppRadius, AppShadows } from '../../theme/spacing';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
+import { useAuthStore } from '../../store/authStore';
+import { useAuthModalStore } from '../../store/authModalStore';
+
+type SupportRequest = { id: number; title: string; status: string; adminNotes?: string; createdAt: string };
 
 type SupportConfig = {
   phone: string;
@@ -58,6 +63,46 @@ export const HelpSupportScreen: React.FC = () => {
   const navigation = useNavigation();
   const { theme, isDark } = useAppTheme();
   const { language } = useLanguageStore();
+  const authenticated = useAuthStore(s => s.isAuthenticated);
+  const token = useAuthStore(s => s.token);
+  const openAuthModal = useAuthModalStore(s => s.openAuthModal);
+  const [subject, setSubject] = useState('');
+  const [description, setDescription] = useState('');
+  const [requests, setRequests] = useState<SupportRequest[]>([]);
+  const [ticketError, setTicketError] = useState('');
+  const [sending, setSending] = useState(false);
+  const loadTickets = useCallback(async () => {
+    try {
+      const result = await apiClient.get<any>('/grow/my-requests', { params: { type: 'CUSTOMER_SUPPORT' } });
+      if (useAuthStore.getState().token !== token) return;
+      if (!result.success || !Array.isArray(result.data)) throw new Error(result.message || 'Could not load requests');
+      setRequests(result.data);
+      setTicketError('');
+    } catch (error: any) {
+      if (useAuthStore.getState().token === token) setTicketError(error?.message || 'Could not load requests');
+    }
+  }, [token]);
+  React.useEffect(() => {
+    setRequests([]);
+    setSubject('');
+    setDescription('');
+    setTicketError('');
+  }, [token]);
+  const submit = async () => {
+    if (sending || !subject.trim() || !description.trim()) return;
+    setSending(true);
+    try {
+      const result = await apiClient.post<any>('/grow/support', { subject: subject.trim(), description: description.trim() });
+      if (!result.success) throw new Error(result.message || 'Submission failed');
+      if (useAuthStore.getState().token !== token) return;
+      setSubject('');
+      setDescription('');
+      Alert.alert('Request submitted', 'Your reference is #' + result.data.id);
+      await loadTickets();
+    } catch (error: any) {
+      Alert.alert('Unable to submit', error?.message || 'Please try again.');
+    } finally { setSending(false); }
+  };
   const [config, setConfig] = useState<SupportConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -86,7 +131,8 @@ export const HelpSupportScreen: React.FC = () => {
     useCallback(() => {
       setLoading(true);
       void load();
-    }, [load])
+      if (authenticated) void loadTickets();
+    }, [load, loadTickets, authenticated])
   );
 
   const openTel = async () => {
@@ -164,11 +210,41 @@ export const HelpSupportScreen: React.FC = () => {
               onRefresh={() => {
                 setRefreshing(true);
                 void load();
+                if (authenticated) void loadTickets();
               }}
               tintColor={theme.primary}
             />
           }
         >
+          <View style={[styles.faqCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+            <Text style={[styles.faqQ, { color: theme.textPrimary }]}>Submit a support request</Text>
+            {authenticated ? <>
+              <TextInput value={subject} onChangeText={setSubject} maxLength={150}
+                placeholder="Subject or order reference" accessibilityLabel="Support subject"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.ticketInput, { color: theme.textPrimary, borderColor: theme.cardBorder }]} />
+              <TextInput value={description} onChangeText={setDescription} maxLength={2000} multiline
+                placeholder="Describe your issue (do not include OTPs or passwords)" accessibilityLabel="Issue description"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.ticketInput, { minHeight: 88, textAlignVertical: 'top', color: theme.textPrimary, borderColor: theme.cardBorder }]} />
+              <TouchableOpacity accessibilityRole="button" accessibilityState={{ disabled: sending || !subject.trim() || !description.trim() }}
+                disabled={sending || !subject.trim() || !description.trim()} onPress={submit}
+                style={[styles.ticketButton, { backgroundColor: theme.primary, opacity: sending || !subject.trim() || !description.trim() ? 0.5 : 1 }]}>
+                <Text style={{ color: '#fff', fontWeight: '700' }}>{sending ? 'Submitting…' : 'Submit request'}</Text>
+              </TouchableOpacity>
+              <Text style={[styles.faqQ, { color: theme.textPrimary, marginTop: 16 }]}>My requests</Text>
+              {ticketError ? <TouchableOpacity onPress={loadTickets} accessibilityRole="button"><Text style={{ color: theme.textSecondary }}>{ticketError} · Tap to retry</Text></TouchableOpacity> :
+                requests.length === 0 ? <Text style={{ color: theme.textSecondary }}>No support requests yet.</Text> :
+                requests.map(request => <View key={request.id} style={{ borderTopWidth: 1, borderColor: theme.cardBorder, paddingVertical: 12 }}>
+                  <Text style={{ color: theme.textPrimary, fontWeight: '700' }}>#{request.id} · {request.title}</Text>
+                  <Text style={{ color: theme.textSecondary }}>{request.status.replace(/_/g, ' ')} · {new Date(request.createdAt).toLocaleDateString()}</Text>
+                  {!!request.adminNotes && <Text style={{ color: theme.textPrimary, marginTop: 6 }}>{request.adminNotes}</Text>}
+                </View>)}
+            </> : <TouchableOpacity accessibilityRole="button" onPress={() => openAuthModal({ title: 'Sign in for support', subtitle: 'Track your requests and responses.' })}>
+              <Text style={{ color: theme.primary, paddingVertical: 12 }}>Sign in to submit or track a request</Text>
+            </TouchableOpacity>}
+          </View>
+
           {/* Operating Hours Card */}
           <View style={[styles.hoursCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
             <MaterialIcons name="schedule" size={20} color={theme.primary} />
@@ -203,7 +279,7 @@ export const HelpSupportScreen: React.FC = () => {
             </View>
             <View style={styles.whatsAppCardContent}>
               <View style={styles.whatsAppCardTagRow}>
-                <Text style={styles.whatsAppCardTag}>FASTEST RESPONSE</Text>
+                <Text style={[styles.whatsAppCardTag, { color: isDark ? '#86EFAC' : '#166534' }]}>WHATSAPP</Text>
               </View>
               <Text style={[styles.whatsAppCardTitle, { color: theme.textPrimary }]}>
                 {language === 'hi' ? 'व्हाट्सएप सहायता' : 'Chat on WhatsApp'}
@@ -375,6 +451,8 @@ export const HelpSupportScreen: React.FC = () => {
 };
 
 const styles = StyleSheet.create({
+  ticketInput: { borderWidth: 1, borderRadius: 10, padding: 12, marginVertical: 6 },
+  ticketButton: { minHeight: 48, borderRadius: 10, alignItems: 'center', justifyContent: 'center', marginTop: 8 },
   safe: { flex: 1 },
   header: {
     flexDirection: 'row',

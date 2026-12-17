@@ -85,6 +85,9 @@ public class PaymentsController : ControllerBase
             return Unauthorized(ApiResponse<PaymentOrderResult>.Fail("Authentication required"));
         var userId = authenticatedUserId.Value;
 
+        if (!string.Equals(request.Currency, "INR", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ApiResponse<PaymentOrderResult>.Fail("Only INR payments are supported"));
+
         decimal authoritativeAmount = request.Amount;
         if (string.Equals(request.Module, "FOOD", StringComparison.OrdinalIgnoreCase) && long.TryParse(request.ReceiptId, out var foodOrderId))
         {
@@ -105,7 +108,10 @@ public class PaymentsController : ControllerBase
             {
                 return Conflict(ApiResponse<PaymentOrderResult>.Fail("Food order is already paid"));
             }
-            authoritativeAmount = foodOrder.GrandTotal;
+            if (foodOrder.UserId != userId) return Forbid();
+            var payable = await FoodPaymentSync.GetPayableAmountAsync(_db, foodOrder);
+            if (payable.Error != null) return BadRequest(ApiResponse<PaymentOrderResult>.Fail(payable.Error));
+            authoritativeAmount = payable.Amount;
         }
         else if (string.Equals(request.Module, "RIDE", StringComparison.OrdinalIgnoreCase) && long.TryParse(request.ReceiptId, out var rideId))
         {

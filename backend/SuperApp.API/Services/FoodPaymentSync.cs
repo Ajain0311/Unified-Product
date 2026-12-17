@@ -14,6 +14,20 @@ namespace SuperApp.API.Services;
 /// </summary>
 public static class FoodPaymentSync
 {
+    // All orders in a checkout group share one payment. A retry must never
+    // charge only the selected child or mix users, COD orders or terminal orders.
+    public static async Task<(decimal Amount, string? Error)> GetPayableAmountAsync(AppDbContext db, FoodOrder order)
+    {
+        var orders = string.IsNullOrEmpty(order.CheckoutGroupId)
+            ? new List<FoodOrder> { order }
+            : await db.FoodOrders.Where(o => o.CheckoutGroupId == order.CheckoutGroupId && o.UserId == order.UserId).ToListAsync();
+        if (orders.Count == 0 || orders.Any(o => o.PaymentMethod != "ONLINE" ||
+            o.Status == OrderStatus.Cancelled || o.PaymentStatus is "PAID" or "REFUNDED" or "REFUND_DUE"))
+            return (0, "This checkout contains a cancelled, settled or non-online order. Contact support.");
+        var total = orders.Sum(o => o.GrandTotal);
+        return total < 1 ? (0, "Order amount must be at least ₹1") : (total, null);
+    }
+
     public static async Task ApplyAsync(AppDbContext db, string? transactionId, bool verified, IHubContext<OrderStatusHub>? orderHub = null)
     {
         if (string.IsNullOrWhiteSpace(transactionId))
@@ -24,20 +38,24 @@ public static class FoodPaymentSync
             return;
 
         var primaryOrder = await db.FoodOrders.FirstOrDefaultAsync(o => o.Id == payment.OrderId);
-        if (primaryOrder == null || !string.Equals(primaryOrder.PaymentMethod, "ONLINE", StringComparison.OrdinalIgnoreCase))
+        if (primaryOrder == null || primaryOrder.UserId != payment.UserId || !string.Equals(primaryOrder.PaymentMethod, "ONLINE", StringComparison.OrdinalIgnoreCase))
             return;
 
         List<FoodOrder> affectedOrders;
         if (!string.IsNullOrEmpty(primaryOrder.CheckoutGroupId))
         {
             affectedOrders = await db.FoodOrders
-                .Where(o => o.CheckoutGroupId == primaryOrder.CheckoutGroupId)
+                .Where(o => o.CheckoutGroupId == primaryOrder.CheckoutGroupId && o.UserId == payment.UserId)
                 .ToListAsync();
         }
         else
         {
             affectedOrders = new List<FoodOrder> { primaryOrder };
         }
+
+        if (affectedOrders.Any(o => o.PaymentMethod != "ONLINE") ||
+            Math.Round(affectedOrders.Sum(o => o.GrandTotal), 2) != Math.Round(payment.Amount, 2))
+            return; // A child-only or mismatched gateway payment must not settle a group.
 
         // Callback and webhook can both confirm a payment. A failed retry must
         // never undo settlement, and a replay must not notify the kitchen twice.

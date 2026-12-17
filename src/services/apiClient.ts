@@ -15,6 +15,7 @@ export interface AppError {
 
 export interface AppRequestConfig extends AxiosRequestConfig {
   suppressAuthPrompt?: boolean;
+  requestIdentity?: string | null;
 }
 
 export const createIdempotencyKey = (): string =>
@@ -129,7 +130,12 @@ class ApiClient {
           config.headers['Idempotency-Key'] = createIdempotencyKey();
         }
 
+        const request = config as AppRequestConfig;
         const token = await storage.getToken();
+        if (request.requestIdentity !== undefined && request.requestIdentity !== token) {
+          throw new ApiError('Session changed. Please retry.');
+        }
+        request.requestIdentity = token;
         if (token) {
           config.headers.Authorization = `Bearer ${token}`;
         }
@@ -151,12 +157,13 @@ class ApiClient {
         }
         return response;
       },
-      (error: AxiosError) => {
+      async (error: AxiosError) => {
         const normalized = this.normalizeError(error);
 
         // Ordinary network errors should NEVER trigger logout
         const requestConfig = error.config as AppRequestConfig | undefined;
-        if (normalized.isUnauthorized && !requestConfig?.suppressAuthPrompt) {
+        if (normalized.isUnauthorized && !requestConfig?.suppressAuthPrompt &&
+            requestConfig?.requestIdentity === await storage.getToken()) {
           if (this.onUnauthorizedCallback) {
             this.onUnauthorizedCallback();
           }
@@ -272,12 +279,12 @@ class ApiClient {
       this.clearCache();
       this.cacheIdentity = identity;
     }
-    const generation = this.generation;
     const cacheKey = this.getCacheKey(url, config);
     const isNoCache = config?.headers?.['Cache-Control'] === 'no-cache';
 
     // 1. Instant cache hit check (0ms memory lookup)
     if (isNoCache) this.clearCache(url);
+    const generation = this.generation;
     if (!isNoCache) {
       const cached = this.cache.get(cacheKey);
       if (cached && Date.now() - cached.timestamp < cached.ttlMs) {
@@ -286,18 +293,19 @@ class ApiClient {
     }
 
     // 2. In-flight promise reuse to prevent duplicate concurrent network requests
-    if (this.inFlightRequests.has(cacheKey)) {
+    if (!isNoCache && this.inFlightRequests.has(cacheKey)) {
       return this.inFlightRequests.get(cacheKey)!;
     }
 
     const promise = (async () => {
       try {
-        const response = await this.client.get<T>(url, config);
+        const response = await this.client.get<T>(url, { ...config, requestIdentity: identity } as AppRequestConfig);
+        if (identity !== await storage.getToken()) throw new ApiError('Session changed. Please retry.');
         const data = response.data;
 
         // Auto-cache common read feeds
         for (const [prefix, ttl] of Object.entries(CACHEABLE_PREFIXES)) {
-          if (generation === this.generation && url.includes(prefix)) {
+          if (!isNoCache && generation === this.generation && url.replace(/^\/api\//, '/').split('?')[0].split('/').filter(Boolean)[0] === prefix) {
             if (this.cache.size >= 100) this.cache.delete(this.cache.keys().next().value!);
             this.cache.set(cacheKey, { data, timestamp: Date.now(), ttlMs: ttl });
             break;
@@ -306,7 +314,7 @@ class ApiClient {
 
         return data;
       } finally {
-        if (generation === this.generation) this.inFlightRequests.delete(cacheKey);
+        if (!isNoCache && generation === this.generation) this.inFlightRequests.delete(cacheKey);
       }
     })();
 

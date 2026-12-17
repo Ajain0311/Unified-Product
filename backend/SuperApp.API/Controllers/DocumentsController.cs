@@ -107,11 +107,15 @@ public class DocumentsController : ControllerBase
     {
         var restricted = await _db.Documents.AsNoTracking().AnyAsync(d => d.DocumentNo == documentNo &&
             (d.DocumentName == "water-supplier-business-document.jpg" ||
+             d.DocumentName == "driving-license.jpg" ||
+             d.DocumentName == "hotel-ownership-doc.jpg" ||
+             d.DocumentName == "business-fssai-document.jpg" ||
+             _db.RoleApplications.Any(a => a.LicenseDocumentNo == d.DocumentNo || a.BusinessDocumentNo == d.DocumentNo) ||
              _db.WaterSuppliers.Any(s => s.BusinessDocumentNo == d.DocumentNo)));
         if (!restricted) return true;
         Response.Headers.CacheControl = "private,no-store";
         var userId = CurrentUserId();
-        return userId.HasValue && (User.IsInRole(RoleNames.Admin) ||
+        return userId.HasValue && (User.IsInRole(RoleNames.Admin) || User.IsInRole(RoleNames.MasterAdmin) ||
             await _db.Documents.AnyAsync(d => d.DocumentNo == documentNo && d.OwnerUserId == userId.Value));
     }
 

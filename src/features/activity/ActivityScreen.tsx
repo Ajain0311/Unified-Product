@@ -1,5 +1,5 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -7,12 +7,14 @@ import {
   FlatList,
   TouchableOpacity,
   StatusBar,
+  ActivityIndicator,
+  RefreshControl,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
+import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
 import { StatusBadge } from '../../components/common/StatusBadge';
-import { colors } from '../../theme/colors';
+import { useAuthStore } from '../../store/authStore';
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { useAppTheme, ThemePalette } from '../../theme/themeStore';
@@ -20,7 +22,8 @@ import { useLanguageStore } from '../../store/languageStore';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 
-const TABS = ['Food Orders', 'Rides', 'Marketplace'];
+const TABS = ['Food Orders', 'Rides', 'Marketplace', 'Payments'];
+type PaymentRow = { id: number; module: string; amount: number; status: string; orderId: number; transactionId?: string; createdAt: string };
 
 export const ActivityScreen: React.FC = () => {
   const navigation = useNavigation();
@@ -34,14 +37,40 @@ export const ActivityScreen: React.FC = () => {
   const [foodOrders, setFoodOrders] = useState<any[]>([]);
   const [ridesList, setRidesList] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
+  const token = useAuthStore(s => s.token);
+  const [payments, setPayments] = useState<PaymentRow[]>([]);
+  const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
+  const loadPayments = useCallback(async () => {
+    setPaymentLoading(true);
+    setPaymentError('');
+    try {
+      const result = await apiClient.get<any>(ApiEndpoints.common.paymentsMine, { headers: { 'Cache-Control': 'no-cache' } });
+      if (token !== useAuthStore.getState().token) return;
+      if (!result.success || !Array.isArray(result.data)) throw new Error(result.message || 'Could not load payments');
+      setPayments(result.data);
+    } catch (error: any) {
+      if (token === useAuthStore.getState().token) setPaymentError(error?.message || 'Could not load payments');
+    } finally { setPaymentLoading(false); }
+  }, [token]);
+  useEffect(() => { setPayments([]); }, [token]);
+  useFocusEffect(useCallback(() => { if (activeTab === 3) void loadPayments(); }, [activeTab, loadPayments]));
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
-  useEffect(() => {
+  const [historyErrors, setHistoryErrors] = useState<Record<number, string>>({});
+  useFocusEffect(useCallback(() => {
+    let active = true;
     setIsLoading(true);
+    setHistoryErrors({});
+    setFoodOrders([]);
+    setRidesList([]);
+    setListings([]);
     // Fetch user food orders
     const fetchOrders = apiClient
       .get<any>(ApiEndpoints.food.orders)
       .then((res) => {
+        if (!active || token !== useAuthStore.getState().token) return;
+        if (!res.success) throw new Error(res.message || "Unable to load history");
         const data = res.data?.data || res.data;
         if (Array.isArray(data)) {
           const mapped = data.map((o: any) => ({
@@ -59,14 +88,16 @@ export const ActivityScreen: React.FC = () => {
           setFoodOrders([]);
         }
       })
-      .catch(() => {
-        setFoodOrders([]);
+      .catch((error: any) => {
+        if (active && token === useAuthStore.getState().token) setHistoryErrors(old => ({ ...old, 0: error?.message || 'Unable to load history' }));
       });
 
     // Fetch user rides history
     const fetchRides = apiClient
       .get<any>(ApiEndpoints.ride.myRides)
       .then((res) => {
+        if (!active || token !== useAuthStore.getState().token) return;
+        if (!res.success) throw new Error(res.message || "Unable to load history");
         const data = res.data?.data || res.data;
         if (Array.isArray(data)) {
           const mapped = data.map((r: any) => ({
@@ -84,14 +115,16 @@ export const ActivityScreen: React.FC = () => {
           setRidesList([]);
         }
       })
-      .catch(() => {
-        setRidesList([]);
+      .catch((error: any) => {
+        if (active && token === useAuthStore.getState().token) setHistoryErrors(old => ({ ...old, 1: error?.message || 'Unable to load history' }));
       });
 
     // Fetch user marketplace listings
     const fetchListings = apiClient
       .get<any>(ApiEndpoints.marketplace.myListings)
       .then((res) => {
+        if (!active || token !== useAuthStore.getState().token) return;
+        if (!res.success) throw new Error(res.message || "Unable to load history");
         const data = res.data?.data || res.data;
         if (Array.isArray(data)) {
           const mapped = data.map((l: any) => ({
@@ -107,14 +140,15 @@ export const ActivityScreen: React.FC = () => {
           setListings([]);
         }
       })
-      .catch(() => {
-        setListings([]);
+      .catch((error: any) => {
+        if (active && token === useAuthStore.getState().token) setHistoryErrors(old => ({ ...old, 2: error?.message || 'Unable to load history' }));
       });
 
     Promise.allSettled([fetchOrders, fetchRides, fetchListings]).finally(() => {
-      setIsLoading(false);
+      if (active) setIsLoading(false);
     });
-  }, []);
+    return () => { active = false; };
+  }, [token]));
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -141,13 +175,15 @@ export const ActivityScreen: React.FC = () => {
                 ? 'फूड ऑर्डर्स'
                 : idx === 1
                 ? 'राइड्स'
-                : 'मार्केटप्लेस'
+                : idx === 2 ? 'मार्केटप्लेस' : 'भुगतान'
               : tab;
           return (
             <TouchableOpacity
               key={tab}
               style={[styles.tabButton, isActive && styles.tabButtonActive]}
               onPress={() => setActiveTab(idx)}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
             >
               <Text style={[styles.tabText, isActive && styles.tabTextActive]}>
                 {tabLabel}
@@ -159,18 +195,37 @@ export const ActivityScreen: React.FC = () => {
 
       {/* Tab Content */}
       <View style={styles.tabContentContainer}>
+        {!!historyErrors[activeTab] && activeTab !== 3 && <Text style={[styles.cardSubtitle, { padding: 16 }]}>{historyErrors[activeTab]} · Reopen Activity to retry.</Text>}
+        {isLoading && activeTab !== 3 && <ActivityIndicator color={theme.primary} style={{ padding: 16 }} />}
+        {activeTab === 3 && <FlatList
+          data={payments} keyExtractor={item => String(item.id)}
+          contentContainerStyle={styles.listContent}
+          refreshControl={<RefreshControl refreshing={paymentLoading} onRefresh={loadPayments} tintColor={theme.primary} />}
+          ListEmptyComponent={paymentLoading ? <ActivityIndicator color={theme.primary} /> :
+            <Text style={styles.cardSubtitle}>{paymentError || 'No gateway payments yet.'}</Text>}
+          ListHeaderComponent={paymentError && payments.length > 0 ? <Text style={styles.cardSubtitle}>{paymentError}</Text> : null}
+          renderItem={({ item }) => <View style={styles.card}>
+            <View style={styles.cardHeader}>
+              <Text style={styles.cardTitle}>{item.module} · #{item.orderId || item.id}</Text>
+              <StatusBadge status={item.status} />
+            </View>
+            <Text style={styles.cardDate}>{new Date(item.createdAt).toLocaleString('en-IN')}</Text>
+            {!!item.transactionId && <Text selectable style={styles.cardSubtitle}>Reference: {item.transactionId}</Text>}
+            <Text style={styles.cardAmount}>₹{Number(item.amount).toFixed(2)}</Text>
+          </View>}
+        />}
         {activeTab === 0 && (
           <FlatList
             data={foodOrders}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
-              !isLoading ? (
+              !isLoading && !historyErrors[activeTab] ? (
                 <View style={styles.emptyContainer}>
-                  <MaterialIcons name="fastfood" size={56} color={colors.textTertiary} />
+                  <MaterialIcons name="fastfood" size={56} color={theme.textTertiary} />
                   <Text style={styles.emptyTitle}>No Food Orders Yet</Text>
                   <Text style={styles.emptySubtitle}>
-                    Craving something tasty? Explore verified restaurants and place your order!
+                    Explore restaurants and place your order.
                   </Text>
                   <TouchableOpacity
                     style={styles.emptyButton}
@@ -215,12 +270,12 @@ export const ActivityScreen: React.FC = () => {
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
-              !isLoading ? (
+              !isLoading && !historyErrors[activeTab] ? (
                 <View style={styles.emptyContainer}>
-                  <MaterialIcons name="directions-car" size={56} color={colors.textTertiary} />
+                  <MaterialIcons name="directions-car" size={56} color={theme.textTertiary} />
                   <Text style={styles.emptyTitle}>No Rides Yet</Text>
                   <Text style={styles.emptySubtitle}>
-                    Need to go somewhere? Book bike, auto, or cab with instant OTP security!
+                    Book a bike, auto, or cab.
                   </Text>
                   <TouchableOpacity
                     style={styles.emptyButton}
@@ -263,12 +318,12 @@ export const ActivityScreen: React.FC = () => {
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
-              !isLoading ? (
+              !isLoading && !historyErrors[activeTab] ? (
                 <View style={styles.emptyContainer}>
-                  <MaterialIcons name="storefront" size={56} color={colors.textTertiary} />
+                  <MaterialIcons name="storefront" size={56} color={theme.textTertiary} />
                   <Text style={styles.emptyTitle}>No Listings Yet</Text>
                   <Text style={styles.emptySubtitle}>
-                    Sell your unused electronics, gadgets, and essentials to nearby buyers!
+                    Browse or create a listing in Bazaar.
                   </Text>
                   <TouchableOpacity
                     style={styles.emptyButton}

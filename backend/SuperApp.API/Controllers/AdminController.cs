@@ -735,6 +735,23 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Coupon Action Endpoint: ADD, EDIT, DELETE, STATUS
     /// </summary>
+    private static string? ValidateCouponConfiguration(Coupon coupon)
+    {
+        coupon.DiscountType = coupon.DiscountType.Trim().ToUpperInvariant();
+        if (coupon.Code.Length is < 1 or > 20 || coupon.Title?.Length > 120 || coupon.Description?.Length > 255)
+            return "Coupon code, title or description is too long";
+        if (coupon.DiscountType is not ("PERCENTAGE" or "FLAT") ||
+            coupon.DiscountValue <= 0 || (coupon.DiscountType == "PERCENTAGE" && coupon.DiscountValue > 100) ||
+            coupon.MinOrderAmount < 0 || coupon.MaxDiscount is <= 0)
+            return "Invalid discount or order amount";
+        if (coupon.ApplicableModule is not ("FOOD" or "RIDE" or "MARKETPLACE" or "ALL") ||
+            (coupon.ApplicableRestaurantId.HasValue && coupon.ApplicableModule != "FOOD"))
+            return "Invalid coupon module or restaurant scope";
+        if (coupon.ExpiryDate <= coupon.StartDate || coupon.TotalUsageLimit is <= 0 || coupon.PerUserLimit <= 0)
+            return "Invalid validity dates or usage limits";
+        return null;
+    }
+
     [HttpPost("coupons")]
     public async Task<ActionResult<ApiResponse<Coupon>>> ManageCoupon([FromBody] AdminCouponActionRequest request)
     {
@@ -771,6 +788,8 @@ public class AdminController : ControllerBase
                     ExpiryDate = request.ExpiryDate ?? DateTime.UtcNow.AddMonths(1),
                     CreatedAt = DateTime.UtcNow
                 };
+                var addError = ValidateCouponConfiguration(coupon);
+                if (addError != null) return BadRequest(ApiResponse<Coupon>.Fail(addError));
                 _db.Coupons.Add(coupon);
                 await _db.SaveChangesAsync();
                 return Ok(ApiResponse<Coupon>.Ok(coupon, "Coupon created successfully"));
@@ -801,6 +820,8 @@ public class AdminController : ControllerBase
                 if (request.ApplicableRestaurantId.HasValue) cEdit.ApplicableRestaurantId = request.ApplicableRestaurantId;
                 if (request.IsActive.HasValue) cEdit.IsActive = request.IsActive.Value;
                 cEdit.UpdatedAt = DateTime.UtcNow;
+                var editError = ValidateCouponConfiguration(cEdit);
+                if (editError != null) return BadRequest(ApiResponse<Coupon>.Fail(editError));
                 await _db.SaveChangesAsync();
                 return Ok(ApiResponse<Coupon>.Ok(cEdit, "Coupon updated successfully"));
 

@@ -76,7 +76,7 @@ public sealed class IdempotencyActionFilter(
         if (retentionDays <= 0)
             throw new InvalidOperationException("Idempotency:RetentionDays must be positive.");
 
-        var atomic = context.Controller is SuperApp.API.Controllers.WaterSupplyController && db.Database.IsRelational();
+        var atomic = (context.Controller is SuperApp.API.Controllers.WaterSupplyController or SuperApp.API.Controllers.GrowController) && db.Database.IsRelational();
         var invoked = false;
         async Task ExecuteOnce()
         {

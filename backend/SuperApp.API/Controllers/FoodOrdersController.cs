@@ -924,10 +924,11 @@ public class FoodOrdersController : ControllerBase
             return Conflict(ApiResponse<PaymentOrderResult>.Fail("This order is already paid"));
         if (order.Status == OrderStatus.Cancelled)
             return BadRequest(ApiResponse<PaymentOrderResult>.Fail("Cancelled orders cannot be paid"));
-        if (order.GrandTotal < 1)
-            return BadRequest(ApiResponse<PaymentOrderResult>.Fail("Order amount must be at least ₹1"));
-
-        var result = await _payments.CreatePaymentOrderAsync(order.GrandTotal, "INR", order.Id.ToString(), "FOOD", userId.Value);
+        var payable = await FoodPaymentSync.GetPayableAmountAsync(_db, order);
+        if (payable.Error != null)
+            return BadRequest(ApiResponse<PaymentOrderResult>.Fail(payable.Error));
+
+        var result = await _payments.CreatePaymentOrderAsync(payable.Amount, "INR", order.Id.ToString(), "FOOD", userId.Value);
         if (!result.Success)
             return BadRequest(ApiResponse<PaymentOrderResult>.Fail(result.ErrorMessage ?? "Could not start payment"));
 

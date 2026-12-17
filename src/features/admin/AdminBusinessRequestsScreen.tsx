@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -50,6 +50,8 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
+  const [error, setError] = useState('');
+  const requestVersion = useRef(0);
 
   // Status Update Modal State
   const [selectedRequest, setSelectedRequest] = useState<AdminBusinessRequest | null>(null);
@@ -58,6 +60,8 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
   const [updating, setUpdating] = useState(false);
 
   const fetchRequests = async () => {
+    const version = ++requestVersion.current;
+    setError('');
     try {
       const params = new URLSearchParams();
       if (statusFilter) params.append('status', statusFilter);
@@ -66,20 +70,23 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
 
       const query = params.toString() ? `?${params.toString()}` : '';
       const res = await apiClient.get<any>(`/grow/admin/requests${query}`);
-      if (res.success && res.data) {
-        setRequests(res.data);
-      }
-    } catch {
-      // Fallback
+      if (version !== requestVersion.current) return;
+      if (!res.success || !Array.isArray(res.data)) throw new Error(res.message || 'Could not load requests');
+      setRequests(res.data);
+    } catch (err: any) {
+      if (version === requestVersion.current) setError(err?.message || 'Could not load requests');
     } finally {
-      setLoading(false);
-      setRefreshing(false);
+      if (version === requestVersion.current) {
+        setLoading(false);
+        setRefreshing(false);
+      }
     }
   };
 
   useEffect(() => {
-    fetchRequests();
-  }, [statusFilter, typeFilter]);
+    const timeout = setTimeout(fetchRequests, 300);
+    return () => { clearTimeout(timeout); requestVersion.current++; };
+  }, [statusFilter, typeFilter, search]);
 
   const handleOpenReview = (item: AdminBusinessRequest) => {
     setSelectedRequest(item);
@@ -138,6 +145,7 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
 
   const types = [
     { key: '', label: 'All Types' },
+    { key: 'CUSTOMER_SUPPORT', label: 'Customer Support' },
     { key: 'NEW_PRODUCT', label: 'Products' },
     { key: 'NEW_CATEGORY', label: 'Categories' },
     { key: 'NEW_MODULE', label: 'Modules' },
@@ -216,13 +224,23 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
           <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Business Request Desk</Text>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Request & Support Desk</Text>
           <Text style={[styles.headerSubtitle, { color: theme.textTertiary }]}>
-            Admin Review & Catalogue Integration
+            Review requests and customer issues
           </Text>
         </View>
       </View>
 
+      <TextInput value={search} onChangeText={setSearch} placeholder="Search requests or phone"
+        accessibilityLabel="Search requests" placeholderTextColor={theme.textTertiary}
+        style={{ color: theme.textPrimary, backgroundColor: theme.surface, borderColor: theme.cardBorder, borderWidth: 1, borderRadius: 10, margin: 12, padding: 12 }} />
+      <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={styles.filterRow} showsHorizontalScrollIndicator={false}>
+        {types.map(t => <TouchableOpacity key={t.key} onPress={() => setTypeFilter(t.key)} accessibilityRole="button"
+          accessibilityState={{ selected: typeFilter === t.key }}
+          style={[styles.filterChip, { backgroundColor: typeFilter === t.key ? theme.accent : theme.surface, borderColor: theme.cardBorder }]}>
+          <Text style={[styles.filterChipText, { color: typeFilter === t.key ? '#fff' : theme.textSecondary }]}>{t.label}</Text>
+        </TouchableOpacity>)}
+      </ScrollView>
       {/* Filter Chips */}
       <View style={styles.filterWrap}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
@@ -250,7 +268,9 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
         </ScrollView>
       </View>
 
-      {loading ? (
+      {error ? <TouchableOpacity onPress={fetchRequests} accessibilityRole="button" style={{ padding: 16 }}>
+        <Text style={{ color: theme.textPrimary }}>{error} · Retry</Text>
+      </TouchableOpacity> : loading ? (
         <View style={styles.centerWrap}>
           <ActivityIndicator size="small" color={theme.accent} />
           <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading incoming requests...</Text>

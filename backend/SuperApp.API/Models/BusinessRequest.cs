@@ -69,6 +69,7 @@ public class BusinessRequest
 
 public static class BusinessRequestTypes
 {
+    public const string CustomerSupport = "CUSTOMER_SUPPORT";
     public const string NewProduct = "NEW_PRODUCT";
     public const string NewCategory = "NEW_CATEGORY";
     public const string NewModule = "NEW_MODULE";

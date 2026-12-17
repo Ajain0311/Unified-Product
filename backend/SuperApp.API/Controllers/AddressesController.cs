@@ -75,16 +75,13 @@ public class AddressesController : ControllerBase
         if (userId == null)
             return Unauthorized(ApiResponse<AddressDto>.Fail("Please log in to save an address"));
 
-        var hasAny = await _db.Addresses.AnyAsync(a => a.UserId == userId && a.IsActive);
-        var makeDefault = request.IsDefault || !hasAny;
-
-        if (makeDefault)
-        {
-            await ClearDefaultsAsync(userId.Value);
-        }
-
         if (!TryNormalizeCoordinates(request.Latitude, request.Longitude, out var lat, out var lng, out var coordError))
             return BadRequest(ApiResponse<AddressDto>.Fail(coordError ?? "Invalid coordinates"));
+
+        var hasAny = await _db.Addresses.AnyAsync(a => a.UserId == userId && a.IsActive);
+        var makeDefault = request.IsDefault || !hasAny;
+        if (makeDefault)
+            await ClearDefaultsAsync(userId.Value);
 
         var address = new Address
         {
@@ -220,28 +217,15 @@ public class AddressesController : ControllerBase
     }
 
     /// <summary>
-    /// Clears other default flags with a column-scoped SQL update so latitude/longitude
-    /// and other address fields cannot be accidentally overwritten by change-tracking.
+    /// Stages changes to other default flags for the same SaveChanges transaction.
     /// </summary>
     private async Task ClearDefaultsAsync(long userId, long? exceptId = null)
     {
-        if (_db.Database.IsInMemory())
-        {
-            var defaults = await _db.Addresses
-                .Where(a => a.UserId == userId && a.IsActive && a.IsDefault && (exceptId == null || a.Id != exceptId))
-                .ToListAsync();
-            foreach (var d in defaults)
-            {
-                d.IsDefault = false;
-            }
-            await _db.SaveChangesAsync();
-        }
-        else
-        {
-            await _db.Addresses
-                .Where(a => a.UserId == userId && a.IsActive && a.IsDefault && (exceptId == null || a.Id != exceptId))
-                .ExecuteUpdateAsync(s => s.SetProperty(a => a.IsDefault, false));
-        }
+        // Stage default changes and the new/edited address in the same SaveChanges transaction.
+        var defaults = await _db.Addresses
+            .Where(a => a.UserId == userId && a.IsActive && a.IsDefault && (exceptId == null || a.Id != exceptId))
+            .ToListAsync();
+        foreach (var row in defaults) row.IsDefault = false;
     }
 
     /// <summary>

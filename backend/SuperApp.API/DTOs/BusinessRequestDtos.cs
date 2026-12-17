@@ -2,6 +2,12 @@ using System.ComponentModel.DataAnnotations;
 
 namespace SuperApp.API.DTOs;
 
+public class SubmitSupportRequestDto
+{
+    [Required, MaxLength(150)] public string Subject { get; set; } = string.Empty;
+    [Required, MaxLength(2000)] public string Description { get; set; } = string.Empty;
+}
+
 public class SubmitBusinessRequestDto
 {
     [Required, MaxLength(40)]

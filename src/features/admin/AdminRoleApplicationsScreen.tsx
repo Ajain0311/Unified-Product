@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   Alert,
   RefreshControl,
-  Linking,
+  Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -18,10 +18,11 @@ import { useAppTheme } from '../../theme/themeStore';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { AppEnvironment } from '../../config/environment';
+import { useAuthStore } from '../../store/authStore';
 
 function absUrl(path?: string | null) {
   if (!path) return null;
-  if (path.startsWith('http')) return path;
+  if (!path.startsWith('/api/documents/')) return null;
   const origin = AppEnvironment.baseUrl.replace(/\/api\/?$/, '');
   return `${origin}${path.startsWith('/') ? path : `/${path}`}`;
 }
@@ -41,6 +42,7 @@ function formatDate(value?: string) {
 
 export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { theme, isDark } = useAppTheme();
+  const token = useAuthStore(s => s.token);
   const [items, setItems] = useState<any[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'ALL'>('PENDING');
@@ -266,9 +268,12 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
                   ) : null}
 
                   {docUrl ? (
-                    <TouchableOpacity onPress={() => Linking.openURL(docUrl)}>
-                      <Text style={[styles.docLink, { color: theme.info }]}>View uploaded document</Text>
-                    </TouchableOpacity>
+                    <Image
+                      source={{ uri: docUrl, headers: { Authorization: `Bearer ${token || ''}` } }}
+                      style={{ width: '100%', height: 240, backgroundColor: theme.surface }}
+                      resizeMode="contain"
+                      accessibilityLabel="Uploaded verification document"
+                    />
                   ) : (
                     <Text style={[styles.meta, { color: theme.textTertiary }]}>No document link available</Text>
                   )}
