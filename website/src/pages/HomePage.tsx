@@ -34,7 +34,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentTab }) => {
             maxWidth: '680px',
             margin: '0 auto 36px'
           }}>
-            From point-to-point ride bookings and kitchen-fresh food ordering to local marketplace peer-to-peer trading and water supply tankers—experience true convenience with Zupify.
+            Book a ride, order food from local kitchens, or buy and sell nearby in City Bazaar.
           </p>
 
           <div style={{ display: 'flex', justifyContent: 'center', gap: '16px', flexWrap: 'wrap' }}>
@@ -45,7 +45,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentTab }) => {
               className="btn btn-primary"
               style={{ padding: '14px 28px', fontSize: '1rem' }}
             >
-              📥 Download Zupify APK ({zupifyConfig.version})
+              Get Zupify on Google Play
             </a>
             <button 
               onClick={() => setCurrentTab('privacy')} 
@@ -57,7 +57,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentTab }) => {
           </div>
 
           <div style={{ marginTop: '30px', fontSize: '0.85rem', color: 'var(--text-dim)' }}>
-            Google Play Package: <code style={{ color: '#93C5FD' }}>{zupifyConfig.packageName}</code> • SHA-256 Verified
+            Google Play Package: <code style={{ color: '#93C5FD' }}>{zupifyConfig.packageName}</code>
           </div>
         </div>
       </section>
@@ -94,12 +94,6 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentTab }) => {
                 desc: 'Community marketplace to sell used vehicles, tech gadgets, furniture, and tools directly to local verified citizens.',
                 color: '#F59E0B'
               },
-              {
-                icon: '💧',
-                title: 'Water Supplies & Logistics',
-                desc: 'Commercial and domestic water delivery matching. Request emergency water tankers or scheduled 20L jar subscriptions.',
-                color: '#06B6D4'
-              }
             ].map((col, idx) => (
               <div key={idx} className="card" style={{ position: 'relative' }}>
                 <div style={{
@@ -147,7 +141,7 @@ export const HomePage: React.FC<HomePageProps> = ({ setCurrentTab }) => {
             <div className="card">
               <h4 style={{ color: '#F472B6', marginBottom: '8px', fontSize: '1.1rem' }}>🗑️ Full Deletion Rights</h4>
               <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
-                Every user retains full autonomy. Request total account purge and historical log deletion directly inside the app or via our 1-click web deletion form.
+                Open Help & Support or use the web form to request account deletion. Support verifies ownership before processing your request.
               </p>
             </div>
           </div>

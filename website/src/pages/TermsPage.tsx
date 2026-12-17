@@ -29,7 +29,7 @@ export const TermsPage: React.FC = () => {
               <li><strong>Hyperlocal Passenger Transport:</strong> Connecting riders with independent verified driver captains.</li>
               <li><strong>Food Ordering & Delivery:</strong> Interfacing customers with independent restaurants, cafes, and delivery agents.</li>
               <li><strong>P2P Bazaar:</strong> Permitting peer-to-peer advertising of lawful secondary merchandise.</li>
-              <li><strong>Water Supply Matching:</strong> Routing water tanker and container logistics to neighborhood suppliers.</li>
+              <li><strong>Water Supply Matching:</strong> Available only where enabled in the app.</li>
             </ul>
           </section>
 

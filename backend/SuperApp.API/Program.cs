@@ -56,6 +56,7 @@ var dbProvider = Environment.GetEnvironmentVariable("DATABASE_PROVIDER")
 
 if (string.Equals(dbProvider, "InMemory", StringComparison.OrdinalIgnoreCase))
 {
+    if (isProduction) throw new InvalidOperationException("Production requires persistent storage.");
     builder.Services.AddDbContext<AppDbContext>(options =>
         options.UseInMemoryDatabase("SuperAppInMemoryDb"));
 }
@@ -71,10 +72,12 @@ else if (string.Equals(dbProvider, "Postgres", StringComparison.OrdinalIgnoreCas
         ?? builder.Configuration.GetConnectionString("PostgresConnection")
         ?? Environment.GetEnvironmentVariable("ConnectionStrings__SupabaseConnection")
         ?? builder.Configuration.GetConnectionString("SupabaseConnection")
-        ?? "Host=localhost;Database=SuperAppDB;Username=postgres;Password=postgres;";
+        ?? (isProduction ? throw new InvalidOperationException("Missing PostgreSQL connection string.")
+            : "Host=localhost;Database=SuperAppDB;Username=postgres;Password=postgres;");
 
     if (pgConnectionString.Contains("<LOCAL_SECRET>") || pgConnectionString.Contains("<SUPABASE_DB_PASSWORD>") || pgConnectionString.Contains("YOUR_DATABASE_PASSWORD_HERE"))
     {
+        if (isProduction) throw new InvalidOperationException("Missing production database credentials.");
         Console.WriteLine("[Database] Database connection string contains placeholder secrets. Falling back to InMemory provider for local development.");
         builder.Services.AddDbContext<AppDbContext>(options =>
             options.UseInMemoryDatabase("SuperAppInMemoryDb"));
@@ -259,17 +262,7 @@ else
 }
 
 // 3. Payment Gateway Provider (Razorpay test/live; Mock fallback)
-var paymentProvider = Environment.GetEnvironmentVariable("PAYMENT_PROVIDER")
-    ?? builder.Configuration["Providers:Payment"]
-    ?? "Razorpay";
-var paymentKey = Environment.GetEnvironmentVariable("RAZORPAY_KEY_ID")
-    ?? Environment.GetEnvironmentVariable("PAYMENT_KEY")
-    ?? builder.Configuration["Razorpay:KeyId"]
-    ?? builder.Configuration["Payment:Key"];
-var paymentSecret = Environment.GetEnvironmentVariable("RAZORPAY_KEY_SECRET")
-    ?? Environment.GetEnvironmentVariable("PAYMENT_SECRET")
-    ?? builder.Configuration["Razorpay:KeySecret"]
-    ?? builder.Configuration["Payment:Secret"];
+var (paymentProvider, paymentKey, paymentSecret) = PaymentSettings.Read(builder.Configuration);
 
 builder.Services.AddScoped<MockPaymentService>();
 builder.Services.AddScoped<RazorpayPaymentService>();
@@ -391,6 +384,8 @@ builder.Services.AddRateLimiter(options =>
         AutoReplenishment = true
     };
 
+    options.AddPolicy("deletion-policy", context =>
+        RateLimitPartition.GetFixedWindowLimiter(RateLimitIp(context), _ => FixedWindow(5, 300)));
     options.AddPolicy("otp-policy", context =>
         RateLimitPartition.GetFixedWindowLimiter(RateLimitIp(context), _ => FixedWindow(otpLimit, otpWindow)));
     options.AddPolicy("search-policy", context =>
@@ -446,7 +441,7 @@ builder.Services.AddCors(options =>
     {
         if (isProduction && configuredOrigins != null && configuredOrigins.Length > 0)
         {
-            policy.WithOrigins(configuredOrigins)
+            policy.WithOrigins(configuredOrigins.Append("https://rj09sewasuperapp.in").ToArray())
                   .AllowAnyMethod()
                   .AllowAnyHeader()
                   .AllowCredentials();
@@ -927,30 +922,23 @@ app.UseAuthorization();
 app.MapControllers();
 
 // --- Health Check Probe (Used by Deployment & Nginx) ---
-app.MapGet("/health", async (AppDbContext db) =>
+static async Task<IResult> Health(AppDbContext db, CancellationToken cancellationToken)
 {
     try
     {
-        var canConnect = await db.Database.CanConnectAsync();
-        if (canConnect)
-        {
-            return Results.Ok(new 
-            { 
-                status = "Healthy", 
-                message = "SuperApp V2 Production Live CI/CD Verified",
-                version = Environment.GetEnvironmentVariable("APP_VERSION") ?? "1.0.1",
-                timestamp = DateTime.UtcNow 
-            });
-        }
-        return Results.Problem(detail: "Database connection unreachable", statusCode: 503);
+        if (await db.Database.CanConnectAsync(cancellationToken))
+            return Results.Ok(new { status = "Healthy", version = Environment.GetEnvironmentVariable("APP_VERSION"), timestamp = DateTime.UtcNow });
     }
-    catch (Exception ex)
+    catch (Exception) when (!cancellationToken.IsCancellationRequested)
     {
-        return Results.Problem(detail: ex.Message, statusCode: 503);
+        // Do not return database connection details in a public probe.
     }
-});
+    return Results.Problem(detail: "Database unavailable", statusCode: 503);
+}
 
-// --- Real-Time SignalR Hub Endpoints ---
+app.MapGet("/health", Health);
+app.MapGet("/api/health", Health);
+
 app.MapHub<RideTrackingHub>("/hubs/ride");
 app.MapHub<OrderStatusHub>("/hubs/order");
 app.MapHub<ChatHub>("/hubs/chat");

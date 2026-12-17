@@ -32,7 +32,7 @@ export class AppEnvironment {
       return explicitUrl.trim();
     }
 
-    // 2. Default to production Render / Supabase hosted domain
+    // 2. Default to the production API
     return 'https://api.rj09sewasuperapp.in/api';
   }
 

@@ -11,11 +11,14 @@ export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<string>('home');
 
   useEffect(() => {
-    // Handle simple hash routing or initial location
-    const hash = window.location.hash.replace('#', '');
-    if (['privacy', 'terms', 'deletion', 'contact'].includes(hash)) {
-      setCurrentTab(hash);
-    }
+    const syncTab = () => {
+      const hash = window.location.hash.slice(1);
+      setCurrentTab(['privacy', 'terms', 'deletion', 'contact'].includes(hash) ? hash : 'home');
+      window.scrollTo(0, 0);
+    };
+    syncTab();
+    window.addEventListener('hashchange', syncTab);
+    return () => window.removeEventListener('hashchange', syncTab);
   }, []);
 
   const handleTabChange = (tab: string) => {

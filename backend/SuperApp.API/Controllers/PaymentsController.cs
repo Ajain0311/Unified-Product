@@ -43,53 +43,7 @@ public class PaymentsController : ControllerBase
 
     private (string configured, string active, string? key, bool hasCredentials, string mode) ResolveKit()
     {
-        var configured = Environment.GetEnvironmentVariable("PAYMENT_PROVIDER")
-            ?? _configuration["Providers:Payment"]
-            ?? "Razorpay";
-
-        var paymentMode = Environment.GetEnvironmentVariable("PAYMENT_MODE")
-            ?? _configuration["Payment:Mode"]
-            ?? _configuration["Payment:Env"]
-            ?? "test";
-
-        var isTestMode = string.Equals(paymentMode, "test", StringComparison.OrdinalIgnoreCase);
-
-        string key;
-        string secret;
-
-        if (isTestMode)
-        {
-            key = Environment.GetEnvironmentVariable("RAZORPAY_TEST_KEY_ID")
-                ?? _configuration["Payment:Test:Key"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_ID")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_KEY")
-                ?? _configuration["Payment:Key"]
-                ?? string.Empty;
-
-            secret = Environment.GetEnvironmentVariable("RAZORPAY_TEST_KEY_SECRET")
-                ?? _configuration["Payment:Test:Secret"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_SECRET")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_SECRET")
-                ?? _configuration["Payment:Secret"]
-                ?? string.Empty;
-        }
-        else
-        {
-            key = Environment.GetEnvironmentVariable("RAZORPAY_LIVE_KEY_ID")
-                ?? _configuration["Payment:Live:Key"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_ID")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_KEY")
-                ?? _configuration["Payment:Key"]
-                ?? string.Empty;
-
-            secret = Environment.GetEnvironmentVariable("RAZORPAY_LIVE_KEY_SECRET")
-                ?? _configuration["Payment:Live:Secret"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_SECRET")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_SECRET")
-                ?? _configuration["Payment:Secret"]
-                ?? string.Empty;
-        }
-
+        var (configured, key, secret) = PaymentSettings.Read(_configuration);
         var hasCredentials = !string.IsNullOrWhiteSpace(key) && !string.IsNullOrWhiteSpace(secret);
         var useRazorpay = (string.Equals(configured, "Razorpay", StringComparison.OrdinalIgnoreCase) ||
                            string.Equals(configured, "Easebuzz", StringComparison.OrdinalIgnoreCase))
@@ -213,10 +167,8 @@ public class PaymentsController : ControllerBase
         if (!userId.HasValue)
             return Unauthorized(ApiResponse<PaymentVerificationResult>.Fail("Authentication required"));
 
-        var payment = await _db.Payments.FirstOrDefaultAsync(p =>
-            p.TransactionId == request.OrderId ||
-            p.TransactionId == request.TransactionId ||
-            (request.OrderId != null && p.TransactionId == request.OrderId));
+        var expectedOrderId = string.IsNullOrWhiteSpace(request.OrderId) ? request.TransactionId : request.OrderId;
+        var payment = await _db.Payments.FirstOrDefaultAsync(p => p.TransactionId == expectedOrderId);
 
         if (payment == null)
             return NotFound(ApiResponse<PaymentVerificationResult>.Fail("Payment order not found"));
@@ -236,7 +188,6 @@ public class PaymentsController : ControllerBase
         }
         else
         {
-            await FoodPaymentSync.ApplyAsync(_db, payment.TransactionId, false, _orderHub);
             return BadRequest(ApiResponse<PaymentVerificationResult>.Fail(result.Message ?? "Payment verification failed"));
         }
     }
@@ -320,22 +271,17 @@ public class PaymentsController : ControllerBase
         }
 
         var webhookSecret = Environment.GetEnvironmentVariable("RAZORPAY_WEBHOOK_SECRET")
-            ?? Environment.GetEnvironmentVariable("PAYMENT_SECRET")
             ?? _configuration["Razorpay:WebhookSecret"]
-            ?? _configuration["Payment:Secret"]
-            ?? string.Empty;
+            ?? _configuration["Payment:WebhookSecret"];
+
+        if (_paymentService is not RazorpayPaymentService rzpService || string.IsNullOrWhiteSpace(webhookSecret))
+            return StatusCode(StatusCodes.Status503ServiceUnavailable);
 
         Request.Headers.TryGetValue("X-Razorpay-Signature", out var signatureHeader);
         var signature = signatureHeader.ToString();
 
-        if (_paymentService is RazorpayPaymentService rzpService)
-        {
-            if (!rzpService.VerifyWebhookSignature(body, signature, webhookSecret))
-            {
-                _logger.LogWarning("Razorpay webhook signature verification failed.");
-                return Unauthorized();
-            }
-        }
+        if (!rzpService.VerifyWebhookSignature(body, signature, webhookSecret))
+            return Unauthorized();
 
         try
         {
@@ -354,16 +300,25 @@ public class PaymentsController : ControllerBase
                 if (!string.IsNullOrWhiteSpace(orderId))
                 {
                     var payment = await _db.Payments.FirstOrDefaultAsync(p => p.TransactionId == orderId);
-                    if (payment != null && !string.Equals(payment.Status, "PAID", StringComparison.OrdinalIgnoreCase))
+                    if (payment != null && payment.Status != "REFUNDED")
                     {
-                        if (eventType == "payment.captured" || string.Equals(status, "captured", StringComparison.OrdinalIgnoreCase))
+                        if (eventType == "payment.captured" && status == "captured")
                         {
+                            if (!entity.TryGetProperty("amount", out var amount) || !amount.TryGetInt64(out var paise) ||
+                                paise != decimal.Round(payment.Amount * 100m) ||
+                                !entity.TryGetProperty("currency", out var currency) || currency.GetString() != "INR")
+                                return BadRequest();
+                            if (payment.Status == "PAID")
+                            {
+                                await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub);
+                                return Ok(new { received = true });
+                            }
                             payment.Status = "PAID";
                             payment.UpdatedAt = DateTime.UtcNow;
                             await _db.SaveChangesAsync();
                             await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub);
                         }
-                        else if (eventType == "payment.failed" || string.Equals(status, "failed", StringComparison.OrdinalIgnoreCase))
+                        else if (payment.Status != "PAID" && eventType == "payment.failed" && status == "failed")
                         {
                             payment.Status = "FAILED";
                             payment.UpdatedAt = DateTime.UtcNow;
@@ -377,6 +332,7 @@ public class PaymentsController : ControllerBase
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error processing Razorpay webhook payload");
+            return StatusCode(StatusCodes.Status500InternalServerError);
         }
 
         return Ok(new { received = true });

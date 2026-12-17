@@ -20,7 +20,7 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
-        height: '76px',
+        minHeight: '76px', flexWrap: 'wrap', gap: '8px', paddingBlock: 10,
       }}>
         <div 
           onClick={() => setCurrentTab('home')} 
@@ -44,22 +44,10 @@ export const Navbar: React.FC<NavbarProps> = ({ currentTab, setCurrentTab }) => 
             <span style={{ fontSize: '1.3rem', fontWeight: 800, letterSpacing: '-0.02em', color: '#FFFFFF' }}>
               {zupifyConfig.appName}
             </span>
-            <span style={{
-              marginLeft: '8px',
-              fontSize: '0.65rem',
-              padding: '2px 8px',
-              borderRadius: '6px',
-              backgroundColor: 'rgba(37, 99, 235, 0.2)',
-              color: '#93C5FD',
-              fontWeight: 700,
-              textTransform: 'uppercase'
-            }}>
-              v{zupifyConfig.version}
-            </span>
           </div>
         </div>
 
-        <nav style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <nav style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
           {[
             { id: 'home', label: 'Ecosystem' },
             { id: 'privacy', label: 'Privacy Policy' },

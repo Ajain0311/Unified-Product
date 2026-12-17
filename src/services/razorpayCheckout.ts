@@ -36,10 +36,6 @@ export async function openRazorpayCheckout(
   order: PaymentOrderResult,
   userDetails?: { name?: string; email?: string; contact?: string }
 ): Promise<RazorpayCheckoutSuccessResult> {
-  if (Platform.OS !== 'web' && typeof window === 'undefined') {
-    throw new Error('Please open SuperApp Web or use web browser for standard web checkout.');
-  }
-
   const key = order.keyId || process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID;
   if (!key) {
     throw new Error('Razorpay Key ID is missing.');
@@ -49,6 +45,31 @@ export async function openRazorpayCheckout(
     throw new Error('Razorpay Order ID is missing.');
   }
 
+  const amount = Math.round(order.amount * 100);
+  if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid payment amount.');
+  const options = {
+    key, amount, currency: order.currency || 'INR', name: 'Zupify',
+    description: 'Order payment', order_id: order.orderId,
+    prefill: userDetails || {}, theme: { color: '#FF6B35' },
+  };
+  const validate = (response: RazorpayCheckoutSuccessResult) => {
+    if (!response?.razorpay_payment_id || !response.razorpay_signature ||
+        response.razorpay_order_id !== order.orderId) {
+      throw new Error('Payment could not be confirmed. Check order status before retrying.');
+    }
+    return response;
+  };
+
+  if (Platform.OS !== 'web') {
+    const native = require('react-native-razorpay').default;
+    try {
+      return validate(await native.open(options));
+    } catch (error: any) {
+      if (error instanceof Error) throw error;
+      throw new Error(error?.description || 'Checkout closed. Check order status before retrying.');
+    }
+  }
+
   await loadRazorpayScript();
   const Razorpay = (window as any).Razorpay;
   if (!Razorpay) {
@@ -56,42 +77,15 @@ export async function openRazorpayCheckout(
   }
 
   return new Promise((resolve, reject) => {
-    const amountInPaise = Math.round(order.amount * 100);
-
-    const options: any = {
-      key,
-      amount: amountInPaise,
-      currency: order.currency || 'INR',
-      name: 'RJ09 Sewa',
-      description: 'Order Payment',
-      order_id: order.orderId,
-      prefill: {
-        name: userDetails?.name || '',
-        email: userDetails?.email || '',
-        contact: userDetails?.contact || '',
+    const webOptions = {
+      ...options,
+      handler: (response: RazorpayCheckoutSuccessResult) => {
+        try { resolve(validate(response)); } catch (error) { reject(error); }
       },
-      theme: {
-        color: '#FF6B35',
-      },
-      handler: function (response: any) {
-        if (response && response.razorpay_payment_id) {
-          resolve({
-            razorpay_payment_id: response.razorpay_payment_id,
-            razorpay_order_id: response.razorpay_order_id || order.orderId,
-            razorpay_signature: response.razorpay_signature || '',
-          });
-        } else {
-          reject(new Error('Razorpay payment response missing payment_id'));
-        }
-      },
-      modal: {
-        ondismiss: function () {
-          reject(new Error('Payment modal closed by user'));
-        },
-      },
+      modal: { ondismiss: () => reject(new Error('Payment modal closed by user')) },
     };
 
-    const rzp = new Razorpay(options);
+    const rzp = new Razorpay(webOptions);
 
     rzp.on('payment.failed', function (response: any) {
       const desc = response?.error?.description || response?.error?.reason || 'Payment failed';

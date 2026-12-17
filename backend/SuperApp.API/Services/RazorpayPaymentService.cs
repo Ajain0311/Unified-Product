@@ -24,45 +24,9 @@ public class RazorpayPaymentService : IPaymentService
         _db = db;
         _logger = logger;
 
-        var mode = Environment.GetEnvironmentVariable("PAYMENT_MODE")
-            ?? configuration["Payment:Mode"]
-            ?? configuration["Payment:Env"]
-            ?? "test";
-
-        var isTestMode = string.Equals(mode, "test", StringComparison.OrdinalIgnoreCase);
-
-        if (isTestMode)
-        {
-            _key = Environment.GetEnvironmentVariable("RAZORPAY_TEST_KEY_ID")
-                ?? configuration["Payment:Test:Key"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_ID")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_KEY")
-                ?? configuration["Payment:Key"]
-                ?? string.Empty;
-
-            _secret = Environment.GetEnvironmentVariable("RAZORPAY_TEST_KEY_SECRET")
-                ?? configuration["Payment:Test:Secret"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_SECRET")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_SECRET")
-                ?? configuration["Payment:Secret"]
-                ?? string.Empty;
-        }
-        else
-        {
-            _key = Environment.GetEnvironmentVariable("RAZORPAY_LIVE_KEY_ID")
-                ?? configuration["Payment:Live:Key"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_ID")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_KEY")
-                ?? configuration["Payment:Key"]
-                ?? string.Empty;
-
-            _secret = Environment.GetEnvironmentVariable("RAZORPAY_LIVE_KEY_SECRET")
-                ?? configuration["Payment:Live:Secret"]
-                ?? Environment.GetEnvironmentVariable("RAZORPAY_KEY_SECRET")
-                ?? Environment.GetEnvironmentVariable("PAYMENT_SECRET")
-                ?? configuration["Payment:Secret"]
-                ?? string.Empty;
-        }
+        var settings = PaymentSettings.Read(configuration);
+        _key = settings.Key;
+        _secret = settings.Secret;
     }
 
     public async Task<PaymentOrderResult> CreatePaymentOrderAsync(
@@ -147,7 +111,7 @@ public class RazorpayPaymentService : IPaymentService
         {
             "FOOD" => "FOOD",
             "RIDE" => "RIDE",
-            _ => "FOOD"
+            _ => module.ToUpperInvariant()
         };
 
         var payment = new SuperApp.API.Models.Payment
@@ -188,7 +152,7 @@ public class RazorpayPaymentService : IPaymentService
         var effectiveOrderId = !string.IsNullOrWhiteSpace(orderId) ? orderId : transactionId;
 
         var payment = await _db.Payments.FirstOrDefaultAsync(p =>
-            p.TransactionId == effectiveOrderId || p.TransactionId == transactionId);
+            p.TransactionId == effectiveOrderId);
 
         if (payment == null)
         {
@@ -222,9 +186,7 @@ public class RazorpayPaymentService : IPaymentService
         if (!isSignatureValid)
         {
             _logger.LogWarning("Razorpay signature verification failed for OrderId {OrderId}, PaymentId {PaymentId}", rzpOrderId, paymentId);
-            payment.Status = "FAILED";
-            payment.UpdatedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
+            // A bad client response cannot change a previously confirmed order.
 
             return new PaymentVerificationResult
             {

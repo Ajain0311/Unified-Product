@@ -3,7 +3,6 @@ export interface ZupifyConfig {
   tagline: string;
   legalEntityName: string;
   packageName: string;
-  version: string;
   supportEmail: string;
   supportPhone: string;
   businessAddress: string;
@@ -17,10 +16,9 @@ export interface ZupifyConfig {
 
 export const zupifyConfig: ZupifyConfig = {
   appName: 'Zupify',
-  tagline: 'Your Unified Hyperlocal Super App: Rides, Food, Bazaar & Essential Supplies',
+  tagline: 'Your Unified Hyperlocal Super App: Rides, Food & City Bazaar',
   legalEntityName: 'Zupify Technologies Pvt. Ltd.',
   packageName: 'com.zupify.app',
-  version: '1.0.4',
   supportEmail: 'support@zupify.app',
   supportPhone: '+91 98765 43210',
   businessAddress: '102 Tech Square, Business District, Jaipur, Rajasthan 302001, India',
@@ -28,6 +26,6 @@ export const zupifyConfig: ZupifyConfig = {
   grievanceOfficerName: 'Aditya Jain',
   grievanceOfficerEmail: 'grievance@zupify.app',
   grievanceOfficerPhone: '+91 98765 43210',
-  downloadUrl: 'https://github.com/Ajain0311/Unified-Product/releases/latest',
+  downloadUrl: 'https://play.google.com/store/apps/details?id=com.zupify.app',
   lastUpdated: 'November 08, 2026',
 };

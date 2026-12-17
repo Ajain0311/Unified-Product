@@ -66,10 +66,10 @@ export const PrivacyPolicyPage: React.FC = () => {
               We retain user records only as long as necessary to maintain active accounts or satisfy statutory accounting standards under Indian commercial regulations.
             </p>
             <p>
-              Users retain full autonomy to purge their personal details at any moment. You can execute an instant account deletion directly from the mobile app settings or through our dedicated web portal:
+              Request deletion through Help & Support or the web form. Support verifies ownership before processing a request.
             </p>
             <div style={{ marginTop: '12px', padding: '16px', background: 'rgba(37, 99, 235, 0.08)', borderRadius: '10px', border: '1px solid rgba(37, 99, 235, 0.2)' }}>
-              👉 Visit our <strong style={{ color: '#60A5FA' }}>Data Deletion Portal</strong> or mail our privacy officer at <a href={`mailto:${zupifyConfig.supportEmail}`} style={{ color: '#93C5FD' }}>{zupifyConfig.supportEmail}</a>.
+              👉 Visit our <a href="#deletion">Data Deletion Portal</a> or mail our privacy officer at <a href={`mailto:${zupifyConfig.supportEmail}`} style={{ color: '#93C5FD' }}>{zupifyConfig.supportEmail}</a>.
             </div>
           </section>
 

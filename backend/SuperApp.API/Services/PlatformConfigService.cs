@@ -51,7 +51,7 @@ public class PlatformConfigService
             DescriptionEn = "Luxury resorts, boutique stays, anti-no-show booking",
             DescriptionHi = "शानदार रिसॉर्ट्स, बुटीक होटल और सुरक्षित बुकिंग",
             Category = "hospitality",
-            IsEnabled = true,
+            IsEnabled = false,
             SortOrder = 1,
             RolesAllowed = new() { "CUSTOMER", "ADMIN" },
             LayoutVariant = "featured"
@@ -123,7 +123,7 @@ public class PlatformConfigService
             DescriptionEn = "Nightlife, cocktail bars, craft breweries & VIP table reservations",
             DescriptionHi = "नाइटलाइफ़, कॉकटेल बार्स, क्राफ्ट ब्रुअरीज एवं वीआईपी टेबल बुकिंग",
             Category = "nightlife",
-            IsEnabled = true,
+            IsEnabled = false,
             SortOrder = 5,
             RolesAllowed = new() { "CUSTOMER", "ADMIN" },
             LayoutVariant = "grid"
@@ -141,7 +141,7 @@ public class PlatformConfigService
             DescriptionEn = "Artisan coffee, bubble tea, fresh juices, and specialty brews",
             DescriptionHi = "स्पेशलिटी कॉफी, बबल टी, ताज़ा जूस एवं शेक्स",
             Category = "lifestyle",
-            IsEnabled = true,
+            IsEnabled = false,
             SortOrder = 6,
             RolesAllowed = new() { "CUSTOMER", "ADMIN" },
             LayoutVariant = "grid"
@@ -159,7 +159,7 @@ public class PlatformConfigService
             DescriptionEn = "Wholesale mineral water crates, glass bottles & bar soda for hotels & restaurants",
             DescriptionHi = "होटलों, बार्स और रेस्तरां के लिए थोक पानी की बोतलें एवं आपूर्ति",
             Category = "b2b",
-            IsEnabled = true,
+            IsEnabled = false,
             SortOrder = 7,
             RolesAllowed = new() { "CUSTOMER", "VENDOR", "ADMIN" },
             LayoutVariant = "grid"

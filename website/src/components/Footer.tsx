@@ -53,7 +53,6 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab }) => {
               <li>🚗 Hyperlocal Cab & Bike Hailing (Point-to-Point)</li>
               <li>🍔 Gourmet & Street Food Ordering</li>
               <li>🛍️ Community P2P Marketplace (Bazaar)</li>
-              <li>💧 Essential Water Tanker & Can Supply</li>
               <li>⚡ Real-Time Tracking with SignalR Hub</li>
             </ul>
           </div>
@@ -123,7 +122,7 @@ export const Footer: React.FC<FooterProps> = ({ setCurrentTab }) => {
             © {new Date().getFullYear()} {zupifyConfig.legalEntityName}. All rights reserved.
           </div>
           <div>
-            Play Store Target SDK: Android 15 (API 35) • Certified Secure • End-to-End SSL Enforced
+            Food delivery · Rides · City Bazaar
           </div>
         </div>
       </div>

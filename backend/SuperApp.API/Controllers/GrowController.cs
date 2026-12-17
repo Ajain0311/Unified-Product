@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using SuperApp.API.Data;
 using SuperApp.API.DTOs;
 using SuperApp.API.Models;
+using SuperApp.API.Services;
 
 namespace SuperApp.API.Controllers;
 
@@ -35,14 +36,15 @@ public class GrowController : ControllerBase
     /// Used by client to dynamically discover modules, readiness, and download sizes.
     /// </summary>
     [HttpGet("modules")]
-    public ActionResult<ApiResponse<List<ModuleDescriptorDto>>> GetModuleCatalog()
+    public async Task<ActionResult<ApiResponse<List<ModuleDescriptorDto>>>> GetModuleCatalog(
+        [FromServices] PlatformConfigService platform)
     {
         var modules = new List<ModuleDescriptorDto>
         {
             new() { Id = "food", Name = "Food Delivery", Category = "Daily Living", Description = "Explore restaurants, cloud kitchens, and gourmet dining with live delivery tracking.", Icon = "restaurant-outline", Route = "Food", IsCore = true, IsActive = true, EstimatedSizeMb = 3.2, Status = "ready" },
             new() { Id = "ride", Name = "Cabs & Rides", Category = "Mobility", Description = "On-demand city cabs, bike taxis, auto rickshaws, and outstation trips in Chittorgarh.", Icon = "car-outline", Route = "Rides", IsCore = true, IsActive = true, EstimatedSizeMb = 2.8, Status = "ready" },
             new() { Id = "bazaar", Name = "City Bazaar", Category = "Commerce", Description = "Hyperlocal peer-to-peer marketplace for mobiles, electronics, vehicles, and lifestyle goods.", Icon = "storefront-outline", Route = "Bazaar", IsCore = true, IsActive = true, EstimatedSizeMb = 2.4, Status = "ready" },
-            new() { Id = "hotels", Name = "Hotels & Stays", Category = "Hospitality", Description = "Verified heritage palaces, luxury resorts, boutique villas, and budget budget rooms.", Icon = "business-outline", Route = "HotelHome", IsCore = false, IsActive = true, EstimatedSizeMb = 4.5, Status = "ready" },
+            new() { Id = "hotels", Name = "Hotels & Stays", Category = "Hospitality", Description = "Verified heritage palaces, luxury resorts, boutique villas, and budget rooms.", Icon = "business-outline", Route = "HotelHome", IsCore = false, IsActive = true, EstimatedSizeMb = 4.5, Status = "ready" },
             new() { Id = "bars", Name = "Bars & Lounges", Category = "Hospitality", Description = "Curated nightlife, rooftop lounges, craft taprooms, and premium reservation desks.", Icon = "wine-outline", Route = "BarHub", IsCore = false, IsActive = true, EstimatedSizeMb = 2.1, Status = "ready" },
             new() { Id = "beverages", Name = "Beverages & Cafe", Category = "Hospitality", Description = "Specialty roasters, artisan cafes, organic teas, and freshly squeezed cold beverages.", Icon = "cafe-outline", Route = "BeverageHub", IsCore = false, IsActive = true, EstimatedSizeMb = 1.9, Status = "ready" },
             new() { Id = "supplies", Name = "B2B Water & Bulk Goods", Category = "Commercial", Description = "Commercial 20L purified water cans, hospitality supplies, and recurring corporate delivery.", Icon = "water-outline", Route = "B2BWaterSupplies", IsCore = false, IsActive = true, EstimatedSizeMb = 1.6, Status = "ready" },
@@ -52,6 +54,14 @@ public class GrowController : ControllerBase
             new() { Id = "home_services", Name = "Home & Appliance Repair", Category = "Coming Soon", Description = "Certified electricians, plumbers, carpenter services, and home maintenance.", Icon = "construct-outline", Route = "GrowWithSuperApp", IsCore = false, IsActive = false, EstimatedSizeMb = 2.2, Status = "coming_soon" },
             new() { Id = "laundry", Name = "Clean Laundry & Dry Cleaning", Category = "Coming Soon", Description = "Doorstep fabric care, steam pressing, and premium dry cleaning services.", Icon = "shirt-outline", Route = "GrowWithSuperApp", IsCore = false, IsActive = false, EstimatedSizeMb = 1.8, Status = "coming_soon" }
         };
+
+        var controls = await platform.GetPublicControlsAsync();
+        foreach (var item in modules.Where(item => item.IsActive))
+        {
+            var key = item.Id == "ride" ? "rides" : item.Id;
+            item.IsActive = controls.Modules.Any(m => m.Key == key && m.IsEnabled);
+            if (!item.IsActive) item.Status = "disabled";
+        }
 
         return Ok(ApiResponse<List<ModuleDescriptorDto>>.Ok(modules));
     }
@@ -73,6 +83,9 @@ public class GrowController : ControllerBase
         var user = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId.Value);
         if (user == null)
             return Unauthorized(ApiResponse<BusinessRequestDto>.Fail("User not found"));
+
+        if (string.Equals(dto.RequestType?.Trim(), "ACCOUNT_DELETION", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ApiResponse<BusinessRequestDto>.Fail("Use the dedicated account deletion form."));
 
         var entity = new BusinessRequest
         {

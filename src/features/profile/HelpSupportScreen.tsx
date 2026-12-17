@@ -261,7 +261,7 @@ export const HelpSupportScreen: React.FC = () => {
 
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}
-            onPress={() => Linking.openURL('https://superapp-website-ashen.vercel.app/privacy-policy')}
+            onPress={() => Linking.openURL('https://rj09sewasuperapp.in/#privacy')}
             activeOpacity={0.85}
           >
             <View style={[styles.actionIcon, { backgroundColor: isDark ? 'rgba(16,185,129,0.2)' : 'rgba(16,185,129,0.12)' }]}>
@@ -280,7 +280,7 @@ export const HelpSupportScreen: React.FC = () => {
 
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}
-            onPress={() => Linking.openURL('https://superapp-website-ashen.vercel.app/terms-and-conditions')}
+            onPress={() => Linking.openURL('https://rj09sewasuperapp.in/#terms')}
             activeOpacity={0.85}
           >
             <View style={[styles.actionIcon, { backgroundColor: isDark ? 'rgba(59,130,246,0.2)' : 'rgba(59,130,246,0.12)' }]}>
@@ -299,7 +299,7 @@ export const HelpSupportScreen: React.FC = () => {
 
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}
-            onPress={() => Linking.openURL('https://superapp-website-ashen.vercel.app/refund-cancellation')}
+            onPress={() => Linking.openURL('https://rj09sewasuperapp.in/#terms')}
             activeOpacity={0.85}
           >
             <View style={[styles.actionIcon, { backgroundColor: isDark ? 'rgba(245,158,11,0.2)' : 'rgba(245,158,11,0.12)' }]}>
@@ -318,7 +318,7 @@ export const HelpSupportScreen: React.FC = () => {
 
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}
-            onPress={() => Linking.openURL('https://superapp-website-ashen.vercel.app/delete-account')}
+            onPress={() => Linking.openURL('https://rj09sewasuperapp.in/#deletion')}
             activeOpacity={0.85}
           >
             <View style={[styles.actionIcon, { backgroundColor: isDark ? 'rgba(239,68,68,0.2)' : 'rgba(239,68,68,0.12)' }]}>
@@ -337,7 +337,7 @@ export const HelpSupportScreen: React.FC = () => {
 
           <TouchableOpacity
             style={[styles.actionRow, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}
-            onPress={() => Linking.openURL('https://superapp-website-ashen.vercel.app')}
+            onPress={() => Linking.openURL('https://rj09sewasuperapp.in')}
             activeOpacity={0.85}
           >
             <View style={[styles.actionIcon, { backgroundColor: isDark ? 'rgba(139,92,246,0.2)' : 'rgba(139,92,246,0.12)' }]}>
@@ -347,7 +347,7 @@ export const HelpSupportScreen: React.FC = () => {
               <Text style={[styles.actionTitle, { color: theme.textPrimary }]}>
                 {language === 'hi' ? 'आधिकारिक वेबसाइट' : 'Official Website'}
               </Text>
-              <Text style={[styles.actionSub, { color: theme.textSecondary }]}>superapp-website-ashen.vercel.app</Text>
+              <Text style={[styles.actionSub, { color: theme.textSecondary }]}>rj09sewasuperapp.in</Text>
             </View>
             <MaterialIcons name="open-in-new" size={18} color={theme.textTertiary} />
           </TouchableOpacity>

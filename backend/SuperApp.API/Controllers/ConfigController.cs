@@ -66,13 +66,10 @@ public class ConfigController : ControllerBase
             ?? _config["Providers:Map"]
             ?? "Mapbox";
 
-        var paymentProvider = Environment.GetEnvironmentVariable("PAYMENT_PROVIDER")
-            ?? _config["Providers:Payment"]
-            ?? "Razorpay";
-
-        var paymentKey = Environment.GetEnvironmentVariable("PAYMENT_KEY")
-            ?? _config["Payment:Key"]
-            ?? string.Empty;
+        var (paymentProvider, paymentKey, _) = PaymentSettings.Read(_config);
+        var origin = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>().IsProduction()
+            ? "https://api.rj09sewasuperapp.in"
+            : $"{Request.Scheme}://{Request.Host}";
 
         var env = Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")
             ?? _config["Environment"]
@@ -91,8 +88,8 @@ public class ConfigController : ControllerBase
             PaymentKeyId = string.IsNullOrWhiteSpace(paymentKey) ? null : paymentKey,
             Environment = env,
             ShowTestOtp = showTestOtp,
-            ApiBaseUrl = $"{Request.Scheme}://{Request.Host}/api",
-            SignalRHubUrl = $"{Request.Scheme}://{Request.Host}",
+            ApiBaseUrl = $"{origin}/api",
+            SignalRHubUrl = origin,
             GpsMaxCachedAgeSeconds = serviceability.GpsMaxCachedAgeSeconds,
             GpsMaxAccuracyMeters = serviceability.GpsMaxAccuracyMeters,
             PlatformControls = platformControls

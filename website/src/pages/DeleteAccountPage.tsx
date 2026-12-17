@@ -2,154 +2,68 @@ import React, { useState } from 'react';
 import { zupifyConfig } from '../config';
 
 export const DeleteAccountPage: React.FC = () => {
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [reason, setReason] = useState('no_longer_needed');
-  const [submitted, setSubmitted] = useState(false);
+  const [phone, setPhone] = useState('');
+  const [state, setState] = useState<'idle' | 'invalid' | 'sending' | 'received' | 'error'>('idle');
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!phoneNumber.trim()) return;
-    setSubmitted(true);
-  };
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (state === 'sending') return;
+    const normalized = phone.replace(/[\s()-]/g, '').replace(/^\+?91(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(normalized)) {
+      setState('invalid');
+      return;
+    }
+    setState('sending');
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch('https://api.rj09sewasuperapp.in/api/deletion-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: normalized }),
+        signal: controller.signal,
+      });
+      if (response.status !== 202 || (await response.json()).received !== true) {
+        throw new Error('Request not acknowledged');
+      }
+      setPhone('');
+      setState('received');
+    } catch {
+      setState('error');
+    } finally {
+      clearTimeout(timer);
+    }
+  }
 
   return (
-    <div style={{ padding: '60px 0 90px' }}>
-      <div className="container" style={{ maxWidth: '880px' }}>
-        
-        {/* Header */}
-        <div style={{ marginBottom: '40px' }}>
-          <div className="badge" style={{ marginBottom: '12px' }}>Google Play Data Safety Requirement</div>
-          <h1 style={{ fontSize: '2.5rem', marginBottom: '12px', color: '#FFFFFF' }}>Account & Data Deletion Request</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
-            Permanent removal of personal data, authentication credentials, and user records from {zupifyConfig.appName}.
-          </p>
-        </div>
-
-        {/* Informational Warning */}
-        <div className="card" style={{ marginBottom: '32px', borderLeft: '4px solid #EF4444' }}>
-          <h3 style={{ color: '#F87171', marginBottom: '8px', fontSize: '1.2rem' }}>⚠️ Permanent Action Notice</h3>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: '1.6' }}>
-            Requesting account deletion will irrevocably purge your registered profile, mobile session tokens, saved addresses, bazaar advertisements, and active transaction links. Completed financial tax invoices are retained strictly for the statutory period mandated by law.
-          </p>
-        </div>
-
-        {/* Two Options */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '28px', marginBottom: '40px' }}>
-          
-          {/* Method 1: In App */}
-          <div className="card">
-            <h3 style={{ color: '#60A5FA', marginBottom: '16px', fontSize: '1.25rem' }}>Method 1: In-App Self-Service (Instant)</h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', marginBottom: '16px', lineHeight: '1.6' }}>
-              If you have the Zupify mobile application installed on your Android device:
-            </p>
-            <ol style={{ paddingLeft: '20px', color: 'var(--text-muted)', fontSize: '0.9rem', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              <li>Open <strong>Zupify</strong> mobile app.</li>
-              <li>Go to the <strong>Account / Profile</strong> tab.</li>
-              <li>Tap on <strong>Privacy & Security Settings</strong>.</li>
-              <li>Select <strong>Delete Account & Data</strong>.</li>
-              <li>Confirm identity via SMS OTP verification code.</li>
-              <li>Session and account data are purged immediately.</li>
-            </ol>
-          </div>
-
-          {/* Method 2: Web Form */}
-          <div className="card">
-            <h3 style={{ color: '#34D399', marginBottom: '16px', fontSize: '1.25rem' }}>Method 2: Web Deletion Request</h3>
-            
-            {submitted ? (
-              <div style={{ padding: '24px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.3)', textAlign: 'center' }}>
-                <div style={{ fontSize: '2.5rem', marginBottom: '10px' }}>✅</div>
-                <h4 style={{ color: '#34D399', marginBottom: '8px' }}>Request Received</h4>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: '1.5' }}>
-                  A deletion verification ticket has been generated for <strong>{phoneNumber}</strong>. An SMS confirmation will be dispatched to authorize permanent removal within 48-72 hours.
-                </p>
-              </div>
-            ) : (
-              <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', color: '#FFFFFF', marginBottom: '6px' }}>
-                    Registered Mobile Number:
-                  </label>
-                  <input 
-                    type="tel"
-                    required
-                    placeholder="+91 98765 43210"
-                    value={phoneNumber}
-                    onChange={(e) => setPhoneNumber(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px',
-                      borderRadius: '8px',
-                      background: 'rgba(255, 255, 255, 0.05)',
-                      border: '1px solid var(--border-color)',
-                      color: '#FFFFFF',
-                      fontSize: '0.95rem',
-                      outline: 'none'
-                    }}
-                  />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.85rem', color: '#FFFFFF', marginBottom: '6px' }}>
-                    Reason for Deletion (Optional):
-                  </label>
-                  <select
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    style={{
-                      width: '100%',
-                      padding: '12px 14px',
-                      borderRadius: '8px',
-                      background: '#1F2937',
-                      border: '1px solid var(--border-color)',
-                      color: '#FFFFFF',
-                      fontSize: '0.95rem',
-                      outline: 'none'
-                    }}
-                  >
-                    <option value="no_longer_needed">No longer using the service</option>
-                    <option value="privacy_concerns">Privacy or data concerns</option>
-                    <option value="duplicate_account">Created duplicate account</option>
-                    <option value="other">Other reason</option>
-                  </select>
-                </div>
-
-                <button 
-                  type="submit" 
-                  className="btn btn-primary"
-                  style={{ width: '100%', marginTop: '8px', background: 'linear-gradient(135deg, #DC2626 0%, #B91C1C 100%)' }}
-                >
-                  Submit Account Deletion Request
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-
-        {/* Data Retention Breakdown */}
-        <div className="card">
-          <h3 style={{ color: '#FFFFFF', marginBottom: '16px', fontSize: '1.25rem' }}>Data Erasure Breakdown</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '20px' }}>
-            <div>
-              <h4 style={{ color: '#10B981', marginBottom: '8px', fontSize: '1rem' }}>✓ Permanently Erased Data:</h4>
-              <ul style={{ paddingLeft: '20px', fontSize: '0.88rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <li>Phone number & User profile credentials</li>
-                <li>Saved home, work, and pickup GPS locations</li>
-                <li>FCM Push notification device registry keys</li>
-                <li>Active Bazaar listings, product photos, and drafts</li>
-              </ul>
-            </div>
-            <div>
-              <h4 style={{ color: '#F59E0B', marginBottom: '8px', fontSize: '1rem' }}>⚖️ Retained Under Statutory Mandate:</h4>
-              <ul style={{ paddingLeft: '20px', fontSize: '0.88rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                <li>Completed payment reference IDs (for tax and audit laws)</li>
-                <li>Resolved grievance resolution logs (for consumer dispute regulations)</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-
+    <section className="container" style={{ maxWidth: 680, paddingBlock: 48, lineHeight: 1.6 }}>
+      <h1>Request account deletion</h1>
+      <p style={{ marginBlock: 16 }}>
+        Enter the mobile number registered with {zupifyConfig.appName}. Support must verify
+        account ownership before deleting any data. Sending this request alone will not close your account.
+      </p>
+      <div className="card">
+        {state === 'received' ? (
+          <p role="status">Request received. If the number matches an account, support will review the request and verify ownership before proceeding.</p>
+        ) : (
+          <form onSubmit={submit} style={{ display: 'grid', gap: 16 }}>
+            <label htmlFor="mobile">Registered Indian mobile number</label>
+            <input id="mobile" type="tel" autoComplete="tel" required maxLength={20}
+              value={phone} disabled={state === 'sending'} onChange={event => setPhone(event.target.value)}
+              style={{ width: '100%', padding: 14, borderRadius: 8, fontSize: '1rem' }} />
+            {state === 'invalid' && <p role="alert">Enter a valid 10-digit Indian mobile number.</p>}
+            {state === 'error' && <p role="alert">We could not confirm your request. Please try again later or email support below.</p>}
+            <button className="btn btn-primary" type="submit" disabled={state === 'sending'}>
+              {state === 'sending' ? 'Sending…' : 'Request account deletion'}
+            </button>
+          </form>
+        )}
       </div>
-    </div>
+      <h2 style={{ marginTop: 32 }}>What happens to your data?</h2>
+      <p>Your request covers your profile, saved addresses, device registrations and active listings.
+        Some transaction records may need to be retained for accounting or dispute resolution.</p>
+      <p style={{ marginTop: 16 }}>For help, email <a href={`mailto:${zupifyConfig.supportEmail}`}>{zupifyConfig.supportEmail}</a>.
+        Never share your OTP or password.</p>
+    </section>
   );
 };

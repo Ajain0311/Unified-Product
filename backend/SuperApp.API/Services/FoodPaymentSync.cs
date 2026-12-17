@@ -39,6 +39,11 @@ public static class FoodPaymentSync
             affectedOrders = new List<FoodOrder> { primaryOrder };
         }
 
+        // Callback and webhook can both confirm a payment. A failed retry must
+        // never undo settlement, and a replay must not notify the kitchen twice.
+        affectedOrders.RemoveAll(o => o.PaymentStatus is "PAID" or "REFUNDED" or "REFUND_DUE");
+        if (affectedOrders.Count == 0) return;
+
         if (verified && string.Equals(payment.Status, "PAID", StringComparison.OrdinalIgnoreCase))
         {
             foreach (var o in affectedOrders)

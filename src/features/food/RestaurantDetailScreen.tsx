@@ -279,28 +279,16 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
             paymentIdempotencyKeysRef.current.set(mapKey, createIdempotencyKey());
           return paymentIdempotencyKeysRef.current.get(mapKey)!;
         };
-        let pay: any = null;
-        try {
+        // Checkout normally creates the payment order. Only start one if it didn't.
+        let pay = data.paymentOrder;
+        if (!pay) {
           const payRes = await apiClient.post<any>(ApiEndpoints.food.payOrder(orderNumericId), {}, {
             headers: { 'Idempotency-Key': paymentKey('food-payment') },
           });
           pay = payRes.data?.data || payRes.data;
-        } catch (payErr: any) {
-          const status = payErr?.response?.status;
-          if (status === 404 || status === 501) {
-            const created = await apiClient.post<any>(ApiEndpoints.common.paymentsCreate, {
-              amount: Number(primary.grandTotal) || 1,
-              currency: 'INR',
-              receiptId: String(orderNumericId),
-              module: 'FOOD',
-            }, { headers: { 'Idempotency-Key': paymentKey('payment-intent') } });
-            pay = created.data?.data || created.data;
-          } else {
-            throw payErr;
-          }
         }
-        if (!pay?.accessKey || !pay?.keyId) {
-          throw new Error(pay?.errorMessage || pay?.message || 'Online payment could not be started. Check Razorpay keys on the server.');
+        if (!pay?.orderId || !pay?.keyId || pay.success === false) {
+          throw new Error('Online payment could not start. Check your order before retrying.');
         }
         const { openRazorpayCheckout } = await import('../../services/razorpayCheckout');
         const checkout = await openRazorpayCheckout(pay);
@@ -336,7 +324,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         checkoutGroupId,
       });
     } catch (err: any) {
-      console.error('[PlaceOrder Error]', err);
+      if (__DEV__) console.warn('[PlaceOrder]', err?.response?.status ?? 'checkout interrupted');
       // If 401 unauthorized or authentication expired, open in-place modal and retry
       if (isAuthenticationError(err)) {
         useAuthModalStore.getState().openAuthModal({

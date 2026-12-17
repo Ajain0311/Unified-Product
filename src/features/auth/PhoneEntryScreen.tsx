@@ -334,7 +334,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                 <Text
                   style={styles.termsLink}
                   onPress={() =>
-                    Linking.openURL('https://superapp-website-ashen.vercel.app/terms-and-conditions')
+                    Linking.openURL('https://rj09sewasuperapp.in/#terms')
                   }
                 >
                   Terms of Service
@@ -343,7 +343,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                 <Text
                   style={styles.termsLink}
                   onPress={() =>
-                    Linking.openURL('https://superapp-website-ashen.vercel.app/privacy-policy')
+                    Linking.openURL('https://rj09sewasuperapp.in/#privacy')
                   }
                 >
                   Privacy Policy
