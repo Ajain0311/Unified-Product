@@ -47,6 +47,7 @@ public class BigBOtpService : IOtpService
 
     private bool IsOtpTestModeEnabled()
     {
+        if (string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)) return false;
         var mode = Environment.GetEnvironmentVariable("OTP_MODE")
             ?? _configuration["Otp:Mode"]
             ?? (string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase) ? "test" : null);
@@ -79,7 +80,7 @@ public class BigBOtpService : IOtpService
         var useTestOtp = IsOtpTestModeEnabled() && !string.IsNullOrWhiteSpace(_testOtp);
         var otpCode = useTestOtp
             ? _testOtp
-            : Random.Shared.Next(100000, 1000000).ToString();
+            : System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
         // 3. Save to database with 3-minute validity
         var otpRequest = new OtpRequest
@@ -152,32 +153,21 @@ public class BigBOtpService : IOtpService
         if (otpRequest == null)
             return false;
 
+        var valid = otpRequest.OtpCode == (otpCode?.Trim() ?? string.Empty);
+        var now = DateTime.UtcNow;
+        if (_db.Database.IsRelational())
+        {
+            var changed = await _db.OtpRequests
+                .Where(o => o.Id == otpRequest.Id && !o.IsUsed && o.ExpiresAt > now && o.AttemptCount < MaxAttempts)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(o => o.AttemptCount, o => o.AttemptCount + 1)
+                    .SetProperty(o => o.IsUsed, o => valid || o.AttemptCount + 1 >= MaxAttempts));
+            return valid && changed == 1;
+        }
+        if (otpRequest.AttemptCount >= MaxAttempts) return false;
         otpRequest.AttemptCount++;
-
-        if (otpRequest.AttemptCount > MaxAttempts)
-        {
-            otpRequest.IsUsed = true;
-            await _db.SaveChangesAsync();
-            return false;
-        }
-
-        var cleanInputOtp = otpCode.Trim();
-        if (otpRequest.OtpCode != cleanInputOtp)
-        {
-            // Non-Production + OTP_TEST_MODE: accept configured TEST_OTP (overnight agents).
-            if (IsOtpTestModeEnabled() && !string.IsNullOrWhiteSpace(_testOtp) && cleanInputOtp == _testOtp)
-            {
-                otpRequest.IsUsed = true;
-                await _db.SaveChangesAsync();
-                return true;
-            }
-
-            await _db.SaveChangesAsync();
-            return false;
-        }
-
-        otpRequest.IsUsed = true;
+        otpRequest.IsUsed = valid || otpRequest.AttemptCount >= MaxAttempts;
         await _db.SaveChangesAsync();
-        return true;
+        return valid;
     }
 }

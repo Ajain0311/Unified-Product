@@ -80,11 +80,14 @@ public class AdminController : ControllerBase
         var foodSales = await _db.FoodOrders.Where(o => o.Status == OrderStatus.Delivered).SumAsync(o => (decimal?)o.GrandTotal) ?? 0;
         var rideFares = await _db.Rides.Where(r => r.Status == RideStatus.Completed).SumAsync(r => (decimal?)r.ActualFare) ?? 0;
 
-        var ledgerCommission = await _db.HotelCommissionLedgers.SumAsync(l => (decimal?)l.CommissionAmount) ?? 0;
-        var driverCutSetting = await _db.AppSettings.AsNoTracking().FirstOrDefaultAsync(s => s.SettingKey == "driver_commission_percent");
-        var driverPercent = (driverCutSetting != null && decimal.TryParse(driverCutSetting.SettingValue, out var dp)) ? dp : 20.00m;
-        var rideCommission = Math.Round(rideFares * (driverPercent / 100m), 2);
-        decimal platformCommission = (ledgerCommission > 0 ? ledgerCommission : Math.Round(foodSales * 0.15m, 2)) + rideCommission;
+        // Recorded commission only; estimated ride revenue is not a ledger balance.
+        var ledgerCommission = await _db.HotelCommissionLedgers
+            .Where(l => l.Status == "PENDING" || l.Status == "SETTLED")
+            .SumAsync(l => (decimal?)l.CommissionAmount) ?? 0;
+        var marketplaceCommission = await _db.MarketplaceCommissionLedgers
+            .Where(l => l.Status == "PENDING" || l.Status == "SETTLED")
+            .SumAsync(l => (decimal?)l.CommissionAmount) ?? 0;
+        decimal platformCommission = ledgerCommission + marketplaceCommission;
 
         var recentActivities = new List<RecentActivityDto>();
 

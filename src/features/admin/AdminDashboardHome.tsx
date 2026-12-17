@@ -187,7 +187,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           </View>
           <View style={[styles.revenueDivider, { backgroundColor: theme.border }]} />
           <View style={styles.revenueCol}>
-            <Text style={[styles.revenueSublabel, { color: AppColors.primary }]}>Platform Net</Text>
+            <Text style={[styles.revenueSublabel, { color: AppColors.primary }]}>Recorded Commission</Text>
             <Text style={[styles.revenueValue, { color: AppColors.primary }]}>
               ₹{data?.platformRevenue?.toLocaleString() ?? 0}
             </Text>

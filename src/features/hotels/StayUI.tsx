@@ -11,7 +11,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
-import { useAppTheme } from '../../theme/themeStore';
+import { useAppTheme, contrastText } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { hotelService, Stay } from '../../services/hotelService';
 
@@ -51,16 +51,19 @@ export function Action({
   return (
     <TouchableOpacity
       accessibilityRole="button"
+      accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
       style={{
         backgroundColor: theme.primary,
+        minHeight: 48,
+        justifyContent: 'center',
         padding: 14,
         borderRadius: 12,
         opacity: disabled ? 0.5 : 1,
       }}
     >
-      <Text style={{ color: 'white', textAlign: 'center', fontWeight: '700' }}>
+      <Text style={{ color: contrastText(theme.primary), textAlign: 'center', fontWeight: '700' }}>
         {label}
       </Text>
     </TouchableOpacity>
@@ -71,11 +74,13 @@ export function Frame({
   children,
   reload,
   busy = false,
+  onBack,
 }: {
   title: string;
   children: React.ReactNode;
   reload?: () => void;
   busy?: boolean;
+  onBack?: () => void;
 }) {
   const { theme, nav, t } = useStayUI();
   return (
@@ -89,7 +94,7 @@ export function Frame({
           ) : undefined
         }
       >
-        <TouchableOpacity onPress={() => nav.goBack()}>
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('Back', 'वापस')} onPress={onBack ?? (() => nav.goBack())}>
           <Text
             style={{ color: theme.primary, fontSize: 17, paddingVertical: 8 }}
           >
@@ -136,7 +141,7 @@ export function useFeed<T>(fetcher: () => Promise<T[]>) {
   );
   return { rows, error, busy, refresh };
 }
-export function Bookings({ owner = false }: { owner?: boolean }) {
+export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: () => void }) {
   const { text, card, t } = useStayUI();
   const { rows, error, busy, refresh } = useFeed(
     useCallback(() => hotelService.bookings(owner), [owner]),
@@ -172,6 +177,7 @@ export function Bookings({ owner = false }: { owner?: boolean }) {
       }
       reload={refresh}
       busy={busy}
+      onBack={onBack}
     >
       {error ? <Text style={text}>{error}</Text> : null}
       {!busy && !error && !rows.length ? (

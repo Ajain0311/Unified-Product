@@ -12,7 +12,14 @@ exec 9>"$dir/.backup.lock"
 flock -n 9 || { echo "Backup already running" >&2; exit 1; }
 stamp=$(date -u +%Y%m%dT%H%M%SZ)
 tmp=$(mktemp "$dir/.backup.XXXXXXXX")
-trap 'rm -f "$tmp"' EXIT
+testdb=""
+cleanup() {
+    if [[ -n "$testdb" ]]; then
+        sudo -u postgres dropdb --if-exists "$testdb" || echo "Restore drill cleanup failed: $testdb" >&2
+    fi
+    rm -f "$tmp"
+}
+trap cleanup EXIT
 sudo -u postgres pg_dump --format=custom --no-owner --no-privileges --dbname="$db" >"$tmp"
 pg_restore --list "$tmp" >/dev/null
 # Read the complete archive, not just its table of contents.
@@ -22,3 +29,13 @@ dest="$dir/${db}_${stamp}.dump"
 mv "$tmp" "$dest"
 (cd "$dir"; sha256sum "$(basename "$dest")" >"$(basename "$dest").sha256"; sha256sum -c "$(basename "$dest").sha256")
 printf 'Verified backup: %s\n' "$dest"
+# Opt-in: restore the new archive into an isolated, randomly named PostgreSQL
+# database. Never restore over the source or any pre-existing database.
+if [[ "${VERIFY_RESTORE:-0}" == 1 ]]; then
+    candidate="zupify_verify_$(date +%s)_$$_${RANDOM}"
+    sudo -u postgres createdb --template=template0 "$candidate"
+    testdb="$candidate"
+    sudo -u postgres pg_restore --dbname="$testdb" --no-owner --no-privileges --exit-on-error --single-transaction <"$dest"
+    sudo -u postgres psql --dbname="$testdb" -X -v ON_ERROR_STOP=1 -c "SELECT count(*) AS restored_tables FROM information_schema.tables WHERE table_schema='public' AND table_type='BASE TABLE';"
+    printf 'Restore drill succeeded: %s\n' "$dest"
+fi

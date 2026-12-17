@@ -51,6 +51,63 @@ public class StaysController(AppDbContext db, PlatformConfigService platform) : 
             .Select(r => new { r.Id, r.HotelName, r.RoomName, r.City, r.Address, r.Capacity, r.NightlyRate }).ToListAsync());
     }
 
+    [HttpGet("owner/rooms")]
+    public async Task<IActionResult> OwnerRooms()
+    {
+        if (UserId == 0) return Unauthorized();
+        return Ok(await db.StayRooms.AsNoTracking().Where(r => r.OwnerId == UserId)
+            .OrderBy(r => r.HotelName).ThenBy(r => r.Id)
+            .Select(r => new { r.Id, r.HotelName, r.RoomName, r.City, r.Address, r.Capacity, r.Inventory, r.NightlyRate, r.Active }).ToListAsync());
+    }
+
+    public record RoomUpdate([Range(1,20)] int Capacity, [Range(1,500)] int Inventory,
+        [Range(1,1000000)] decimal NightlyRate, bool Active);
+
+    [HttpPut("owner/rooms/{id:long}")]
+    public async Task<IActionResult> UpdateRoom(long id, RoomUpdate input)
+    {
+        if (UserId == 0) return Unauthorized();
+        return await db.Database.CreateExecutionStrategy().ExecuteAsync<IActionResult>(async () =>
+        {
+            db.ChangeTracker.Clear();
+            await using var tx = await db.Database.BeginTransactionAsync();
+            var room = await db.StayRooms.FromSqlInterpolated(
+                $"SELECT * FROM stay_rooms WHERE id={id} FOR UPDATE").SingleOrDefaultAsync();
+            if (room == null || room.OwnerId != UserId) return NotFound();
+            if (input.Inventory < room.Inventory || input.Capacity < room.Capacity)
+            {
+                var occupied = await db.StayBookings.AnyAsync(b => b.RoomId == id && b.Departure > Today &&
+                    (b.Status == "CONFIRMED" || b.Status == "CHECKED_IN"));
+                if (occupied) return Conflict(new { message = "Existing reservations must be honored before reducing inventory or capacity." });
+            }
+            room.Inventory = input.Inventory;
+            room.Capacity = input.Capacity;
+            room.NightlyRate = decimal.Round(input.NightlyRate, 2);
+            room.Active = input.Active;
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Ok(new { room.Id });
+        });
+    }
+
+    [HttpGet("rooms/{id:long}/availability"), AllowAnonymous]
+    [EnableRateLimiting("search-policy")]
+    public async Task<IActionResult> Availability(long id, DateOnly from, DateOnly to)
+    {
+        if (!await platform.IsModuleEnabledAsync("hotels")) return NotFound();
+        var nights = to.DayNumber - from.DayNumber;
+        if (from < Today || nights is < 1 or > 31) return BadRequest(new { message = "Select up to 31 future nights." });
+        var room = await db.StayRooms.AsNoTracking().SingleOrDefaultAsync(r => r.Id == id && r.Active);
+        if (room == null) return NotFound();
+        var occupied = await db.StayBookings.AsNoTracking().Where(b => b.RoomId == id &&
+            (b.Status == "CONFIRMED" || b.Status == "CHECKED_IN") && b.Arrival < to && b.Departure > from)
+            .Select(b => new { b.Arrival, b.Departure }).ToListAsync();
+        return Ok(Enumerable.Range(0, nights).Select(offset => {
+            var day = from.AddDays(offset);
+            return new { date = day, available = Math.Max(0, room.Inventory - occupied.Count(b => b.Arrival <= day && day < b.Departure)) };
+        }));
+    }
+
     public record Request(long RoomId, decimal ExpectedTotal, Guid RequestId, DateOnly Arrival, DateOnly Departure,
         [Range(1,20)] int Guests, [Required, MaxLength(100)] string GuestName);
 

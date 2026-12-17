@@ -20,7 +20,12 @@ public static class ImageByteProcessor
 
         try
         {
-            using var image = Image.Load(original);
+            // Reject oversized dimensions before allocating the full pixel buffer.
+            var info = Image.Identify(original);
+            if (info.Width < 1 || info.Height < 1 || info.Width > MaxInputEdge || info.Height > MaxInputEdge ||
+                (long)info.Width * info.Height > 24_000_000)
+                throw new InvalidImageException("Image dimensions are too large");
+            using var image = Image.Load(new SixLabors.ImageSharp.Formats.DecoderOptions { MaxFrames = 1 }, original);
             image.Mutate(x => x.AutoOrient());
             
             // Strip metadata to reduce size

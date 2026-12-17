@@ -1,4 +1,6 @@
 using System.Text;
+using Microsoft.AspNetCore.HttpOverrides;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
@@ -197,7 +199,8 @@ else
 }
 
 // 2. OTP / SMS Provider (Mock in development/testing; BIGB / 2Factor in production)
-var otpTestMode = string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase);
+var otpTestMode = string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase)
+    || string.Equals(Environment.GetEnvironmentVariable("OTP_MODE") ?? builder.Configuration["Otp:Mode"], "test", StringComparison.OrdinalIgnoreCase);
 var otpProvider = Environment.GetEnvironmentVariable("OTP_PROVIDER") 
     ?? builder.Configuration["Providers:Otp"] 
     ?? (otpTestMode ? "Mock" : "BIGB");
@@ -351,6 +354,16 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull;
     });
 
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+    var trusted = builder.Configuration["ReverseProxy:KnownProxies"];
+    if (!string.IsNullOrWhiteSpace(trusted))
+        foreach (var entry in trusted.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+            options.KnownProxies.Add(System.Net.IPAddress.Parse(entry));
+});
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -364,7 +377,7 @@ builder.Services.AddRateLimiter(options =>
             token);
     };
 
-    // Partition by the direct socket IP. Forwarded headers are intentionally not trusted until proxy ranges are configured.
+    // Forwarded IPs are accepted only from known proxies configured above.
     var otpLimit = builder.Configuration.GetValue<int>("RateLimiting:OtpPermitLimit");
     var otpWindow = builder.Configuration.GetValue<int>("RateLimiting:OtpWindowSeconds");
     var searchLimit = builder.Configuration.GetValue<int>("RateLimiting:SearchPermitLimit");
@@ -375,6 +388,7 @@ builder.Services.AddRateLimiter(options =>
         throw new InvalidOperationException("All RateLimiting permit and window settings must be positive.");
 
     static string RateLimitIp(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    static string UserOrIp(HttpContext context) => context.User.FindFirstValue(ClaimTypes.NameIdentifier) is { } id ? "user:" + id : "ip:" + RateLimitIp(context);
     static FixedWindowRateLimiterOptions FixedWindow(int permits, int seconds) => new()
     {
         PermitLimit = permits,
@@ -391,7 +405,7 @@ builder.Services.AddRateLimiter(options =>
     options.AddPolicy("search-policy", context =>
         RateLimitPartition.GetFixedWindowLimiter(RateLimitIp(context), _ => FixedWindow(searchLimit, searchWindow)));
     options.AddPolicy("checkout-policy", context =>
-        RateLimitPartition.GetFixedWindowLimiter(RateLimitIp(context), _ => FixedWindow(checkoutLimit, checkoutWindow)));
+        RateLimitPartition.GetFixedWindowLimiter(UserOrIp(context), _ => FixedWindow(checkoutLimit, checkoutWindow)));
 });
 
 // --- Swagger ---
@@ -887,6 +901,7 @@ END $$;");
 }
 
 // --- Middleware Pipeline ---
+app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionMiddleware>();
 
 // Security Headers Middleware (OWASP / Cloudflare Edge Standard)
@@ -896,7 +911,7 @@ app.Use(async (context, next) =>
     context.Response.Headers["X-Frame-Options"] = "DENY";
     context.Response.Headers["X-XSS-Protection"] = "1; mode=block";
     context.Response.Headers["Referrer-Policy"] = "strict-origin-when-cross-origin";
-    if (context.Request.IsHttps || string.Equals(context.Request.Headers["X-Forwarded-Proto"], "https", StringComparison.OrdinalIgnoreCase))
+    if (context.Request.IsHttps)
     {
         context.Response.Headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains";
     }
@@ -914,9 +929,8 @@ app.UseCors("AllowAll");
 app.UseDefaultFiles();
 app.UseStaticFiles();
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllers();

@@ -48,7 +48,7 @@ public class MockOtpService : IOtpService
         var testOtp = Environment.GetEnvironmentVariable("TEST_OTP");
         var otpCode = (!isProd && isTestMode && !string.IsNullOrWhiteSpace(testOtp))
             ? testOtp
-            : ((!isProd && isTestMode) ? "123456" : Random.Shared.Next(100000, 1000000).ToString());
+            : ((!isProd && isTestMode) ? "123456" : System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString());
 
         var otpRequest = new OtpRequest
         {
@@ -81,33 +81,21 @@ public class MockOtpService : IOtpService
         if (otpRequest == null)
             return false;
 
+        var valid = otpRequest.OtpCode == (otpCode?.Trim() ?? string.Empty);
+        var now = DateTime.UtcNow;
+        if (_db.Database.IsRelational())
+        {
+            var changed = await _db.OtpRequests
+                .Where(o => o.Id == otpRequest.Id && !o.IsUsed && o.ExpiresAt > now && o.AttemptCount < MaxAttempts)
+                .ExecuteUpdateAsync(set => set
+                    .SetProperty(o => o.AttemptCount, o => o.AttemptCount + 1)
+                    .SetProperty(o => o.IsUsed, o => valid || o.AttemptCount + 1 >= MaxAttempts));
+            return valid && changed == 1;
+        }
+        if (otpRequest.AttemptCount >= MaxAttempts) return false;
         otpRequest.AttemptCount++;
-
-        if (otpRequest.AttemptCount > MaxAttempts)
-        {
-            otpRequest.IsUsed = true;
-            await _db.SaveChangesAsync();
-            return false;
-        }
-
-        if (otpRequest.OtpCode != cleanInputOtp)
-        {
-            var isTestMode = string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase);
-            var isProd = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
-            var configuredTestOtp = Environment.GetEnvironmentVariable("TEST_OTP");
-            if (!isProd && isTestMode && !string.IsNullOrWhiteSpace(configuredTestOtp) && cleanInputOtp == configuredTestOtp)
-            {
-                otpRequest.IsUsed = true;
-                await _db.SaveChangesAsync();
-                return true;
-            }
-
-            await _db.SaveChangesAsync();
-            return false;
-        }
-
-        otpRequest.IsUsed = true;
+        otpRequest.IsUsed = valid || otpRequest.AttemptCount >= MaxAttempts;
         await _db.SaveChangesAsync();
-        return true;
+        return valid;
     }
 }

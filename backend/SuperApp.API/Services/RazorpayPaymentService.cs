@@ -197,9 +197,47 @@ public class RazorpayPaymentService : IPaymentService
             };
         }
 
-        payment.Status = "PAID";
-        payment.UpdatedAt = DateTime.UtcNow;
-        await _db.SaveChangesAsync();
+        // A valid checkout signature is not proof of capture. Verify the exact
+        // payment against the gateway before settling the local order.
+        try
+        {
+            if (payment.Status == "REFUNDED" || !paymentId.StartsWith("pay_", StringComparison.Ordinal))
+                throw new InvalidOperationException("Payment is not payable.");
+            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue(
+                "Basic", Convert.ToBase64String(Encoding.ASCII.GetBytes($"{_key}:{_secret}")));
+            using var response = await client.GetAsync($"https://api.razorpay.com/v1/payments/{Uri.EscapeDataString(paymentId)}");
+            response.EnsureSuccessStatusCode();
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var entity = doc.RootElement;
+            if (entity.GetProperty("id").GetString() != paymentId ||
+                entity.GetProperty("order_id").GetString() != rzpOrderId ||
+                entity.GetProperty("status").GetString() != "captured" ||
+                entity.GetProperty("currency").GetString() != "INR" ||
+                entity.GetProperty("amount").GetInt64() != decimal.Round(payment.Amount * 100m))
+                throw new InvalidOperationException("Capture does not match the payment order.");
+
+            var now = DateTime.UtcNow;
+            if (_db.Database.IsRelational())
+            {
+                var changed = await _db.Payments.Where(p => p.Id == payment.Id && p.Status != "REFUNDED")
+                    .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, "PAID").SetProperty(p => p.UpdatedAt, now));
+                if (changed == 0) throw new InvalidOperationException("Payment already refunded.");
+                await _db.Entry(payment).ReloadAsync();
+            }
+            else
+            {
+                payment.Status = "PAID";
+                payment.UpdatedAt = now;
+                await _db.SaveChangesAsync();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Payment capture verification failed for order {OrderId}", rzpOrderId);
+            return new PaymentVerificationResult { IsVerified = false, TransactionId = paymentId,
+                Status = "PENDING", Message = "Payment capture not confirmed yet. Check payment status before retrying." };
+        }
 
         return new PaymentVerificationResult
         {

@@ -319,16 +319,34 @@ public class PaymentsController : ControllerBase
                                 await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub);
                                 return Ok(new { received = true });
                             }
-                            payment.Status = "PAID";
-                            payment.UpdatedAt = DateTime.UtcNow;
-                            await _db.SaveChangesAsync();
+                            var now = DateTime.UtcNow;
+                            if (_db.Database.IsRelational())
+                            {
+                                await _db.Payments.Where(p => p.Id == payment.Id && p.Status != "REFUNDED")
+                                    .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, "PAID").SetProperty(p => p.UpdatedAt, now));
+                            }
+                            else
+                            {
+                                payment.Status = "PAID";
+                                payment.UpdatedAt = now;
+                                await _db.SaveChangesAsync();
+                            }
                             await FoodPaymentSync.ApplyAsync(_db, orderId, true, _orderHub);
                         }
                         else if (payment.Status != "PAID" && eventType == "payment.failed" && status == "failed")
                         {
-                            payment.Status = "FAILED";
-                            payment.UpdatedAt = DateTime.UtcNow;
-                            await _db.SaveChangesAsync();
+                            var now = DateTime.UtcNow;
+                            if (_db.Database.IsRelational())
+                            {
+                                await _db.Payments.Where(p => p.Id == payment.Id && p.Status != "PAID" && p.Status != "REFUNDED")
+                                    .ExecuteUpdateAsync(set => set.SetProperty(p => p.Status, "FAILED").SetProperty(p => p.UpdatedAt, now));
+                            }
+                            else
+                            {
+                                payment.Status = "FAILED";
+                                payment.UpdatedAt = now;
+                                await _db.SaveChangesAsync();
+                            }
                             await FoodPaymentSync.ApplyAsync(_db, orderId, false, _orderHub);
                         }
                     }

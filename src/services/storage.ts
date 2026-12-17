@@ -10,37 +10,45 @@ const MASTER_ADMIN_MFA_KEY = 'superapp_master_admin_mfa_verified';
 class StorageService {
   private isWeb = Platform.OS === 'web';
 
+  // A native credential never falls back to unencrypted AsyncStorage.
+  private revoked = false;
+  private readonly revokedKey = AUTH_TOKEN_KEY + '_revoked';
+
   async setToken(token: string): Promise<void> {
-    try {
-      if (this.isWeb) {
-        await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
-      } else {
-        await SecureStore.setItemAsync(AUTH_TOKEN_KEY, token);
-      }
-    } catch (e) {
+    if (this.isWeb) {
       await AsyncStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      await AsyncStorage.setItem(this.revokedKey, 'true');
+      await SecureStore.setItemAsync(AUTH_TOKEN_KEY, token);
+      await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
+      await AsyncStorage.removeItem(this.revokedKey);
     }
+    this.revoked = false;
   }
 
   async getToken(): Promise<string | null> {
+    if (this.revoked) return null;
+    if (this.isWeb) return AsyncStorage.getItem(AUTH_TOKEN_KEY);
     try {
-      if (this.isWeb) {
-        return await AsyncStorage.getItem(AUTH_TOKEN_KEY);
-      }
+      if (await AsyncStorage.getItem(this.revokedKey)) return null;
+      await AsyncStorage.removeItem(AUTH_TOKEN_KEY); // discard legacy insecure credentials
       return await SecureStore.getItemAsync(AUTH_TOKEN_KEY);
-    } catch (e) {
-      return await AsyncStorage.getItem(AUTH_TOKEN_KEY);
+    } catch {
+      return null;
     }
   }
 
   async clearToken(): Promise<void> {
-    try {
-      if (this.isWeb) {
-        await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
-      } else {
+    this.revoked = true;
+    if (!this.isWeb) {
+      // A failed native deletion must not resurrect the old session after restart.
+      await AsyncStorage.setItem(this.revokedKey, 'true');
+      try {
         await SecureStore.deleteItemAsync(AUTH_TOKEN_KEY);
+      } finally {
+        await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
       }
-    } catch (e) {
+    } else {
       await AsyncStorage.removeItem(AUTH_TOKEN_KEY);
     }
   }

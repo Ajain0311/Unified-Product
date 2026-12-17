@@ -9,6 +9,7 @@ export type Room = {
   capacity: number;
   nightlyRate: number;
 };
+export type OwnerRoom = Room & { inventory: number; active: boolean };
 export type Stay = Pick<Room, 'hotelName' | 'roomName' | 'address' | 'city'> & {
   id: number;
   arrival: string;
@@ -23,6 +24,11 @@ export type StayRequest = Pick<
   'arrival' | 'departure' | 'guests' | 'guestName'
 > & { roomId: number; expectedTotal: number; requestId: string };
 export const hotelService = {
+  ownerRooms: () => apiClient.get<OwnerRoom[]>('/stays/owner/rooms'),
+  updateRoom: (id: number, input: Pick<OwnerRoom, 'inventory' | 'capacity' | 'nightlyRate' | 'active'>) =>
+    apiClient.put('/stays/owner/rooms/' + id, input),
+  availability: (id: number, from: string, to: string) =>
+    apiClient.get<{ date: string; available: number }[]>('/stays/rooms/' + id + '/availability', { params: { from, to } }),
   rooms: () => apiClient.get<Room[]>('/stays/rooms'),
   bookings: (owner: boolean) =>
     apiClient.get<Stay[]>('/stays/bookings', { params: { owner } }),

@@ -308,7 +308,7 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
           </View>
           <View style={styles.revDivider} />
           <View style={styles.revCol}>
-            <Text style={[styles.revLabel, { color: '#EC4899' }]}>Platform Net Take</Text>
+            <Text style={[styles.revLabel, { color: '#EC4899' }]}>Recorded Commission</Text>
             <Text style={[styles.revAmount, { color: '#EC4899' }]}>₹{overview.platformRevenue?.toLocaleString()}</Text>
           </View>
         </View>

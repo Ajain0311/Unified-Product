@@ -34,6 +34,22 @@ import { useAuthStore } from './src/store/authStore';
 export default function App() {
   const { theme, isDark } = useAppTheme();
   useAppUpdateChecker();
+  const pendingNotification = React.useRef<Parameters<typeof notificationService.handleNotificationResponse>[0] | null>(null);
+  const handledNotification = React.useRef<string | null>(null);
+  const flushNotification = React.useCallback(() => {
+    if (!navigationRef.isReady() || navigationRef.getCurrentRoute()?.name === 'Splash') return;
+    const response = pendingNotification.current;
+    if (!response) return;
+    pendingNotification.current = null;
+    const id = response.notification.request.identifier;
+    if (handledNotification.current === id) return;
+    handledNotification.current = id;
+    if (useAuthStore.getState().isAuthenticated) {
+      notificationService.handleNotificationResponse(response, navigationRef as any);
+    } else {
+      navigationRef.navigate('Notifications');
+    }
+  }, []);
 
   const navigationTheme = React.useMemo(() => {
     const baseNavTheme = isDark ? DarkTheme : DefaultTheme;
@@ -93,22 +109,30 @@ export default function App() {
       console.log('[Notification Received Foreground]', notification.request.content.title);
     });
 
-    const removeResponse = notificationService.addNotificationResponseReceivedListener((response) => {
-      if (navigationRef.isReady()) {
-        notificationService.handleNotificationResponse(response, navigationRef as any);
-      }
+    let active = true;
+    const queueResponse = (response: Parameters<typeof notificationService.handleNotificationResponse>[0]) => {
+      if (!active) return;
+      pendingNotification.current = response;
+      flushNotification();
+    };
+    const removeResponse = notificationService.addNotificationResponseReceivedListener(queueResponse);
+    notificationService.takeInitialNotificationResponse().then(response => {
+      if (response) queueResponse(response);
     });
 
     return () => {
+      active = false;
       removeReceived();
       removeResponse();
     };
-  }, []);
+  }, [flushNotification]);
 
   return (
     <SafeAreaProvider>
       <NavigationContainer
         ref={navigationRef}
+        onReady={flushNotification}
+        onStateChange={flushNotification}
         theme={navigationTheme}
         linking={{ enabled: false, prefixes: [] }}
       >

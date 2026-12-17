@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useCallback } from 'react';
 import { Text, View } from 'react-native';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
@@ -10,6 +10,12 @@ export function HotelDetailScreen() {
   const { nav, t, card, text } = useStayUI();
   const { rows, error, busy, refresh } = useFeed(hotelService.rooms);
   const room = rows.find((x) => String(x.id) === hotelId);
+  const calendar = useFeed(useCallback(() => {
+    const now = Date.now() + 19800000;
+    const from = new Date(now).toISOString().slice(0, 10);
+    const to = new Date(now + 14 * 86400000).toISOString().slice(0, 10);
+    return hotelService.availability(Number(hotelId), from, to);
+  }, [hotelId]));
   return (
     <Frame
       title={room?.hotelName || t('Room details', 'कमरा')}
@@ -32,6 +38,11 @@ export function HotelDetailScreen() {
               'आगमन के दिन तक चेक इन से पहले बुकिंग रद्द कर सकते हैं।',
             )}
           </Text>
+          <Text style={{ ...text, fontWeight: '700' }}>{t('Next 14 nights', 'अगली 14 रातें')}</Text>
+          {calendar.busy ? <Text style={text}>{t('Checking availability…','उपलब्धता जाँची जा रही है…')}</Text> :
+            calendar.error ? <Text style={text}>{calendar.error}</Text> : calendar.rows.map(day => <Text key={day.date} style={text}>
+              {day.date} · {day.available > 0 ? t('Available','उपलब्ध') : t('Sold out','पूर्ण')}
+            </Text>)}
           <Action
             label={t('Select dates', 'तारीख चुनें')}
             onPress={() =>

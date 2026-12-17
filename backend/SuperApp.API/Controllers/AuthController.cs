@@ -34,6 +34,24 @@ public class AuthController : ControllerBase
         _totpService = totpService;
     }
 
+    private bool IsTestOtpConfigured =>
+        string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase)
+        || string.Equals(Environment.GetEnvironmentVariable("OTP_MODE") ?? _configuration["Otp:Mode"], "test", StringComparison.OrdinalIgnoreCase)
+        || _otpService is MockOtpService;
+
+    private bool IsTestAccountAllowed(string mobile, bool requireExplicit = false)
+    {
+        if (!IsTestOtpConfigured) return true;
+        var configured = Environment.GetEnvironmentVariable("OTP_TEST_ALLOWED_MOBILES");
+        if (string.IsNullOrWhiteSpace(configured)) return !requireExplicit;
+        return configured.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .Any(value => BigBSmsService.NormalizeMobileNumber(value) == mobile);
+    }
+
+    private bool CanShowDevOtp(string mobile) =>
+        !string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)
+        && IsTestOtpConfigured && IsTestAccountAllowed(mobile);
+
     /// <summary>
     /// Send OTP to mobile number. Creates user if not exists.
     /// </summary>
@@ -77,14 +95,8 @@ public class AuthController : ControllerBase
             return BadRequest(new SendOtpResponse { Success = false, Message = "Account is deactivated. Please contact support." });
 
         // Generate OTP for both Citizen and Admin (Admin requires Password + OTP)
+        if (!IsTestAccountAllowed(cleanMobile)) return BadRequest(new SendOtpResponse { Success = false, Message = "Account is not enabled for OTP testing." });
         string devOtp = await _otpService.GenerateAndSendOtpAsync(cleanMobile);
-        var otpMode = Environment.GetEnvironmentVariable("OTP_MODE")
-            ?? _configuration["Otp:Mode"]
-            ?? (string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase) ? "test" : null);
-        var isTestMode = string.Equals(otpMode, "test", StringComparison.OrdinalIgnoreCase);
-        var otpProvider = Environment.GetEnvironmentVariable("OTP_PROVIDER") ?? "Mock";
-        bool isRealSms = otpProvider.Equals("BIGB", StringComparison.OrdinalIgnoreCase) && !isTestMode;
-        var isProd = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase) && !isTestMode;
 
         return Ok(new SendOtpResponse
         {
@@ -94,7 +106,7 @@ public class AuthController : ControllerBase
                 : "OTP sent successfully to your mobile number",
             IsNewUser = isNewUser,
             IsAdmin = isAdmin,
-            DevOtp = (isProd || isRealSms) ? null : devOtp
+            DevOtp = CanShowDevOtp(cleanMobile) ? devOtp : null
         });
     }
 
@@ -121,6 +133,7 @@ public class AuthController : ControllerBase
             return BadRequest(new AuthResponse { Success = false, Message = "Admin account detected. Password verification required." });
         }
 
+        if (!IsTestAccountAllowed(cleanMobile)) return BadRequest(new AuthResponse { Success = false, Message = "Account is not enabled for OTP testing." });
         var isValid = await _otpService.VerifyOtpAsync(cleanMobile, request.OtpCode);
         if (!isValid)
             return BadRequest(new AuthResponse { Success = false, Message = "Invalid or expired OTP" });
@@ -272,6 +285,7 @@ public class AuthController : ControllerBase
             return BadRequest(new AuthResponse { Success = false, Message = "Invalid password" });
 
         // 2. Verify OTP
+        if (!IsTestAccountAllowed(cleanMobile)) return BadRequest(new AuthResponse { Success = false, Message = "Account is not enabled for OTP testing." });
         var isOtpValid = await _otpService.VerifyOtpAsync(cleanMobile, request.OtpCode);
         if (!isOtpValid)
             return BadRequest(new AuthResponse { Success = false, Message = "Invalid or expired OTP" });
@@ -330,21 +344,16 @@ public class AuthController : ControllerBase
         if (!user.IsActive)
             return BadRequest(new SendOtpResponse { Success = false, Message = "Account is deactivated" });
 
-        string devOtp = await _otpService.GenerateAndSendOtpAsync(cleanMobile);
-        var otpMode = Environment.GetEnvironmentVariable("OTP_MODE")
-            ?? _configuration["Otp:Mode"]
-            ?? (string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase) ? "test" : null);
-        var isTestMode = string.Equals(otpMode, "test", StringComparison.OrdinalIgnoreCase);
-        var otpProvider = Environment.GetEnvironmentVariable("OTP_PROVIDER") ?? "Mock";
-        bool isRealSms = otpProvider.Equals("BIGB", StringComparison.OrdinalIgnoreCase) && !isTestMode;
-        var isProd = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase) && !isTestMode;
+        if (!IsTestAccountAllowed(cleanMobile, requireExplicit: true))
+            return BadRequest(new SendOtpResponse { Success = false, Message = "Password recovery requires an authorized test account or a live OTP provider." });
+        string devOtp = await _otpService.GenerateAndSendOtpAsync(cleanMobile, "PASSWORD_RESET");
 
         return Ok(new SendOtpResponse
         {
             Success = true,
             Message = "OTP sent successfully for password reset",
             IsAdmin = true,
-            DevOtp = (isProd || isRealSms) ? null : devOtp
+            DevOtp = CanShowDevOtp(cleanMobile) ? devOtp : null
         });
     }
 
@@ -352,6 +361,7 @@ public class AuthController : ControllerBase
     /// Verify OTP and reset admin password.
     /// </summary>
     [HttpPost("reset-password")]
+    [EnableRateLimiting("otp-policy")]
     public async Task<ActionResult<AuthResponse>> ResetPassword([FromBody] ResetPasswordRequest request)
     {
         if (!ModelState.IsValid)
@@ -367,7 +377,9 @@ public class AuthController : ControllerBase
         if (user == null || !user.UserRoles.Any(ur => ur.Role.Name == RoleNames.Admin))
             return BadRequest(new AuthResponse { Success = false, Message = "Admin account not found" });
 
-        var isOtpValid = await _otpService.VerifyOtpAsync(cleanMobile, request.OtpCode);
+        if (!user.IsActive || !IsTestAccountAllowed(cleanMobile, requireExplicit: true))
+            return BadRequest(new AuthResponse { Success = false, Message = "Password recovery is unavailable." });
+        var isOtpValid = await _otpService.VerifyOtpAsync(cleanMobile, request.OtpCode, "PASSWORD_RESET");
         if (!isOtpValid)
             return BadRequest(new AuthResponse { Success = false, Message = "Invalid or expired OTP" });
 

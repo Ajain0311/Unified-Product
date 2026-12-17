@@ -22,7 +22,7 @@ public static class FoodPaymentSync
             ? new List<FoodOrder> { order }
             : await db.FoodOrders.Where(o => o.CheckoutGroupId == order.CheckoutGroupId && o.UserId == order.UserId).ToListAsync();
         if (orders.Count == 0 || orders.Any(o => o.PaymentMethod != "ONLINE" ||
-            o.Status == OrderStatus.Cancelled || o.PaymentStatus is "PAID" or "REFUNDED" or "REFUND_DUE"))
+            o.Status == OrderStatus.Cancelled || o.PaymentStatus is "PAID" or "REFUNDED" or "REFUND_DUE" or "REFUND_PENDING"))
             return (0, "This checkout contains a cancelled, settled or non-online order. Contact support.");
         var total = orders.Sum(o => o.GrandTotal);
         return total < 1 ? (0, "Order amount must be at least ₹1") : (total, null);
@@ -33,18 +33,18 @@ public static class FoodPaymentSync
         if (string.IsNullOrWhiteSpace(transactionId))
             return;
 
-        var payment = await db.Payments.FirstOrDefaultAsync(p => p.TransactionId == transactionId);
+        var payment = await db.Payments.AsNoTracking().FirstOrDefaultAsync(p => p.TransactionId == transactionId);
         if (payment == null || !string.Equals(payment.Module, "FOOD", StringComparison.OrdinalIgnoreCase) || payment.OrderId <= 0)
             return;
 
-        var primaryOrder = await db.FoodOrders.FirstOrDefaultAsync(o => o.Id == payment.OrderId);
+        var primaryOrder = await db.FoodOrders.AsNoTracking().FirstOrDefaultAsync(o => o.Id == payment.OrderId);
         if (primaryOrder == null || primaryOrder.UserId != payment.UserId || !string.Equals(primaryOrder.PaymentMethod, "ONLINE", StringComparison.OrdinalIgnoreCase))
             return;
 
         List<FoodOrder> affectedOrders;
         if (!string.IsNullOrEmpty(primaryOrder.CheckoutGroupId))
         {
-            affectedOrders = await db.FoodOrders
+            affectedOrders = await db.FoodOrders.AsNoTracking()
                 .Where(o => o.CheckoutGroupId == primaryOrder.CheckoutGroupId && o.UserId == payment.UserId)
                 .ToListAsync();
         }
@@ -57,80 +57,66 @@ public static class FoodPaymentSync
             Math.Round(affectedOrders.Sum(o => o.GrandTotal), 2) != Math.Round(payment.Amount, 2))
             return; // A child-only or mismatched gateway payment must not settle a group.
 
-        // Callback and webhook can both confirm a payment. A failed retry must
-        // never undo settlement, and a replay must not notify the kitchen twice.
-        affectedOrders.RemoveAll(o => o.PaymentStatus is "PAID" or "REFUNDED" or "REFUND_DUE");
-        if (affectedOrders.Count == 0) return;
+        // Each order transition is claimed atomically. The predicate is evaluated
+        // against the current database state, not the callback's stale snapshot.
+        var captured = verified && payment.Status == "PAID";
+        var gateway = (payment.Status ?? "").Trim().ToUpperInvariant();
+        var failureStatus = gateway is "FAILED" or "FAILURE" or "DROPPED" or "BOUNCED" ? "FAILED" :
+            gateway is "CANCELLED" or "USERCANCELLED" or "USER_CANCELLED" ? "CANCELLED" : null;
+        if (!captured && failureStatus == null) return;
 
-        if (verified && string.Equals(payment.Status, "PAID", StringComparison.OrdinalIgnoreCase))
+        foreach (var o in affectedOrders)
         {
-            foreach (var o in affectedOrders)
+            var now = DateTime.UtcNow;
+            if (db.Database.IsRelational())
             {
-                if (string.Equals(o.Status, OrderStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
+                var eligible = db.FoodOrders.Where(x => x.Id == o.Id
+                    && x.PaymentStatus != "PAID" && x.PaymentStatus != "REFUNDED"
+                    && x.PaymentStatus != "REFUND_PENDING" && x.PaymentStatus != "REFUND_DUE");
+                int changed;
+                if (captured)
                 {
-                    o.PaymentStatus = "REFUND_DUE";
+                    changed = await eligible.Where(x => db.Payments.Any(p => p.Id == payment.Id && p.Status == "PAID"))
+                        .ExecuteUpdateAsync(set => set
+                            .SetProperty(x => x.PaymentStatus, x => x.Status == OrderStatus.Cancelled ? "REFUND_DUE" : "PAID")
+                            .SetProperty(x => x.Status, x => x.Status == OrderStatus.Pending ? OrderStatus.Accepted : x.Status)
+                            .SetProperty(x => x.UpdatedAt, now));
                 }
                 else
                 {
-                    o.PaymentStatus = "PAID";
-                    if (o.Status == OrderStatus.Pending)
-                    {
-                        o.Status = OrderStatus.Accepted; // Auto-confirm on successful payment
-                    }
+                    changed = await eligible.Where(x => db.Payments.Any(p => p.Id == payment.Id && p.Status == payment.Status))
+                        .ExecuteUpdateAsync(set => set.SetProperty(x => x.PaymentStatus, failureStatus!).SetProperty(x => x.UpdatedAt, now));
                 }
-                o.UpdatedAt = DateTime.UtcNow;
+                if (changed == 0 || !captured) continue;
             }
-            await db.SaveChangesAsync();
-
-            if (orderHub != null)
+            else
             {
-                foreach (var o in affectedOrders)
+                // InMemory development provider; production uses the relational CAS above.
+                var tracked = await db.FoodOrders.FirstAsync(x => x.Id == o.Id);
+                if (tracked.PaymentStatus is "PAID" or "REFUNDED" or "REFUND_PENDING" or "REFUND_DUE") continue;
+                tracked.PaymentStatus = captured
+                    ? tracked.Status == OrderStatus.Cancelled ? "REFUND_DUE" : "PAID"
+                    : failureStatus!;
+                if (captured && tracked.Status == OrderStatus.Pending) tracked.Status = OrderStatus.Accepted;
+                tracked.UpdatedAt = now;
+                await db.SaveChangesAsync();
+                if (!captured) continue;
+            }
+
+            if (orderHub == null) continue;
+            try
+            {
+                var fullOrder = await db.FoodOrders.AsNoTracking()
+                    .Include(x => x.Items).Include(x => x.Restaurant)
+                    .Include(x => x.Address).Include(x => x.User)
+                    .FirstOrDefaultAsync(x => x.Id == o.Id);
+                if (fullOrder?.Restaurant != null && fullOrder.Status != OrderStatus.Cancelled && fullOrder.PaymentStatus == "PAID")
                 {
-                    if (string.Equals(o.Status, OrderStatus.Cancelled, StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    try
-                    {
-                        var fullOrder = await db.FoodOrders
-                            .Include(x => x.Items)
-                            .Include(x => x.Restaurant)
-                            .Include(x => x.Address)
-                            .Include(x => x.User)
-                            .FirstOrDefaultAsync(x => x.Id == o.Id);
-
-                        if (fullOrder != null && fullOrder.Restaurant != null)
-                        {
-                            var dto = FoodOrdersController.MapToOrderDto(fullOrder, fullOrder.Restaurant, fullOrder.Address, fullOrder.User);
-                            await orderHub.Clients.Group($"restaurant-{fullOrder.RestaurantId}").SendAsync("NewIncomingOrder", dto);
-                        }
-                    }
-                    catch
-                    {
-                        // Non-critical notification failure must not rollback payment sync
-                    }
+                    var dto = FoodOrdersController.MapToOrderDto(fullOrder, fullOrder.Restaurant, fullOrder.Address, fullOrder.User);
+                    await orderHub.Clients.Group($"restaurant-{fullOrder.RestaurantId}").SendAsync("NewIncomingOrder", dto);
                 }
             }
-            return;
-        }
-
-        var gateway = (payment.Status ?? "").Trim().ToUpperInvariant();
-        if (gateway is "FAILED" or "FAILURE" or "DROPPED" or "BOUNCED")
-        {
-            foreach (var o in affectedOrders)
-            {
-                o.PaymentStatus = "FAILED";
-                o.UpdatedAt = DateTime.UtcNow;
-            }
-            await db.SaveChangesAsync();
-        }
-        else if (gateway is "CANCELLED" or "USERCANCELLED" or "USER_CANCELLED")
-        {
-            foreach (var o in affectedOrders)
-            {
-                o.PaymentStatus = "CANCELLED";
-                o.UpdatedAt = DateTime.UtcNow;
-            }
-            await db.SaveChangesAsync();
+            catch { /* payment remains settled even if realtime delivery fails */ }
         }
     }
 }

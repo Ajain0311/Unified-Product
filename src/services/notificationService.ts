@@ -380,6 +380,15 @@ export class NotificationService {
   /**
    * Listen for user tapping / responding to a notification
    */
+  async takeInitialNotificationResponse(): Promise<ExpoNotifications.NotificationResponse | null> {
+    if (!Notifications?.getLastNotificationResponseAsync) return null;
+    try {
+      const response = await Notifications.getLastNotificationResponseAsync();
+      if (response) await Notifications.clearLastNotificationResponseAsync?.();
+      return response;
+    } catch { return null; }
+  }
+
   addNotificationResponseReceivedListener(
     listener: (response: ExpoNotifications.NotificationResponse) => void
   ): () => void {

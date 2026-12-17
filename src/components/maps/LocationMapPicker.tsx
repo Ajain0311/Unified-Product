@@ -10,7 +10,7 @@ import {
   FlatList,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
-import { colors } from '../../theme/colors';
+import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { spacing } from '../../theme/spacing';
 import {
   mapboxService,
@@ -52,6 +52,8 @@ export const LocationMapPicker: React.FC<Props> = ({
   hideSearchInput = false,
   onSelect,
 }) => {
+  const { colors, isDark } = useLegacyTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const [query, setQuery] = useState(initialAddress || '');
   const [suggestions, setSuggestions] = useState<MapPlaceSuggestion[]>([]);
   const [searching, setSearching] = useState(false);
@@ -93,24 +95,26 @@ export const LocationMapPicker: React.FC<Props> = ({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!tokenReady || query.trim().length < 2) {
       setSuggestions([]);
+      setSearching(false);
       return;
     }
+    let current = true;
     debounceRef.current = setTimeout(() => {
       void (async () => {
         setSearching(true);
         setError(null);
         try {
           const rows = await mapboxService.searchPlaces(query, proximity || selected || undefined);
-          setSuggestions(rows);
+          if (current) setSuggestions(rows);
         } catch (e) {
-          setError(e instanceof Error ? e.message : 'Search failed');
-          setSuggestions([]);
+          if (current) { setError(e instanceof Error ? e.message : 'Search failed'); setSuggestions([]); }
         } finally {
-          setSearching(false);
+          if (current) setSearching(false);
         }
       })();
     }, 350);
     return () => {
+      current = false;
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, [query, tokenReady, proximity?.latitude, proximity?.longitude]);
@@ -244,7 +248,7 @@ export const LocationMapPicker: React.FC<Props> = ({
 
       {canUseNativeMap && MapView && Camera && PointAnnotation && tokenReady ? (
         <View style={[styles.mapBox, { height }]}>
-          <MapView style={StyleSheet.absoluteFill} styleURL="mapbox://styles/mapbox/streets-v12" onPress={onMapPress}>
+          <MapView style={StyleSheet.absoluteFill} styleURL={isDark ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/streets-v12"} onPress={onMapPress}>
             <Camera
               ref={cameraRef}
               zoomLevel={13}
@@ -282,7 +286,7 @@ export const LocationMapPicker: React.FC<Props> = ({
   );
 };
 
-const styles = StyleSheet.create({
+const createStyles = (colors: LegacyPalette) => StyleSheet.create({
   wrap: { marginBottom: spacing.md },
   label: { color: colors.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 6 },
   helper: { color: colors.textTertiary, fontSize: 12, marginBottom: 8 },
