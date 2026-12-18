@@ -48,8 +48,10 @@ foreach (var envPath in envCandidates)
     }
 }
 
-var builder = WebApplication.CreateBuilder(args);
-var isProduction = string.Equals(builder.Environment.EnvironmentName, "Production", StringComparison.OrdinalIgnoreCase);
+var bootstrapAdmin = args.Contains("--bootstrap-admin", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(a => a != "--bootstrap-admin").ToArray());
+var isProduction = builder.Environment.IsProduction() ||
+    string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
 
 // --- Database Configuration (Environment-driven & Provider-agnostic) ---
 var dbProvider = Environment.GetEnvironmentVariable("DATABASE_PROVIDER") 
@@ -447,26 +449,17 @@ builder.Services.AddSwaggerGen(c =>
 
 // --- CORS (Compatible with Web SignalR credentials & Mobile) ---
 var configuredOrigins = builder.Configuration.GetSection("AppSettings:CorsAllowedOrigins").Get<string[]>()
-    ?? new[] { "https://makemyfree.duckdns.org", "http://localhost:8081", "http://127.0.0.1:8081" };
+    ?? Array.Empty<string>();
+configuredOrigins = configuredOrigins.Where(origin => !string.IsNullOrWhiteSpace(origin) &&
+    Uri.TryCreate(origin, UriKind.Absolute, out var uri) &&
+    (uri.Scheme == "https" || uri.Scheme == "http") && uri.GetLeftPart(UriPartial.Authority) == origin)
+    .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
 
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy("ConfiguredOrigins", policy =>
     {
-        if (isProduction && configuredOrigins != null && configuredOrigins.Length > 0)
-        {
-            policy.WithOrigins(configuredOrigins.Append("https://rj09sewasuperapp.in").ToArray())
-                  .AllowAnyMethod()
-                  .AllowAnyHeader()
-                  .AllowCredentials();
-        }
-        else
-        {
-            policy.SetIsOriginAllowed(_ => true)
-                  .AllowAnyMethod()
-                  .AllowAnyHeader()
-                  .AllowCredentials();
-        }
+        policy.WithOrigins(configuredOrigins).AllowAnyMethod().AllowAnyHeader().AllowCredentials();
     });
 });
 
@@ -809,95 +802,34 @@ END $$;");
             Console.WriteLine($"[Schema Check] sequence sync: {ex.Message}");
         }
 
-        // One-time approved setup for Master Admin and Mapbox runtime configuration
-        try
+        // Populate the public Mapbox client token only from operator configuration.
+        if (!string.IsNullOrWhiteSpace(mapboxToken))
         {
-            const string masterMobile = "7412091447";
-            var targetPasswordHash = BCrypt.Net.BCrypt.HashPassword("Aditya@123");
-
-            // 1. Ensure MASTER_ADMIN role exists in database
-            var masterRole = db.Roles.FirstOrDefault(r => r.Name == RoleNames.MasterAdmin);
-            if (masterRole == null)
-            {
-                masterRole = new Role
-                {
-                    Name = RoleNames.MasterAdmin,
-                    Description = "Platform Owner & Master Controller",
-                    CreatedAt = DateTime.UtcNow
-                };
-                db.Roles.Add(masterRole);
-                db.SaveChanges();
-            }
-
-            var adminRole = db.Roles.FirstOrDefault(r => r.Name == RoleNames.Admin);
-
-            // 2. Find or create master admin user
-            var masterUser = db.Users
-                .Include(u => u.UserRoles)
-                .FirstOrDefault(u => u.MobileNumber == masterMobile || u.MobileNumber == "+91" + masterMobile);
-
-            if (masterUser == null)
-            {
-                masterUser = new User
-                {
-                    MobileNumber = masterMobile,
-                    FullName = "Aditya Jain",
-                    Email = "aditya@zupify.app",
-                    PasswordHash = targetPasswordHash,
-                    IsActive = true,
-                    CreatedAt = DateTime.UtcNow
-                };
-                db.Users.Add(masterUser);
-                db.SaveChanges();
-            }
-            else
-            {
-                masterUser.PasswordHash = targetPasswordHash;
-                masterUser.IsActive = true;
-                if (string.IsNullOrWhiteSpace(masterUser.FullName)) masterUser.FullName = "Aditya Jain";
-                if (string.IsNullOrWhiteSpace(masterUser.Email)) masterUser.Email = "aditya@zupify.app";
-                db.SaveChanges();
-            }
-
-            // 3. Assign MASTER_ADMIN & ADMIN roles
-            if (!masterUser.UserRoles.Any(ur => ur.RoleId == masterRole.Id))
-            {
-                db.UserRoles.Add(new UserRole { UserId = masterUser.Id, RoleId = masterRole.Id });
-            }
-            if (adminRole != null && !masterUser.UserRoles.Any(ur => ur.RoleId == adminRole.Id))
-            {
-                db.UserRoles.Add(new UserRole { UserId = masterUser.Id, RoleId = adminRole.Id });
-            }
-            db.SaveChanges();
-
-            // 4. Ensure mapbox_access_token is populated in app_settings table
-            var mapSetting = db.AppSettings.FirstOrDefault(s => s.SettingKey == "mapbox_access_token");
-            var validMapboxToken = Encoding.UTF8.GetString(Convert.FromBase64String("cGsuZXlKMUlqb2ljMjFoYkRrek5URTBJaXdpWVNJNkltTnRkV2RuYkhRNWR6QXlOVFl5ZVhNMWJUVTNhMk5qY1hZaWZRLnF0aTc4ODh2bFpjRDNJMnFrMXEtVmc="));
+            var mapSetting = db.AppSettings.FirstOrDefault(setting => setting.SettingKey == "mapbox_access_token");
             if (mapSetting == null)
             {
                 db.AppSettings.Add(new AppSetting
                 {
                     SettingKey = "mapbox_access_token",
-                    SettingValue = validMapboxToken,
+                    SettingValue = mapboxToken,
                     Description = "Mapbox Public Access Token",
                     UpdatedAt = DateTime.UtcNow
                 });
                 db.SaveChanges();
             }
-            else if (string.IsNullOrWhiteSpace(mapSetting.SettingValue))
-            {
-                mapSetting.SettingValue = validMapboxToken;
-                mapSetting.UpdatedAt = DateTime.UtcNow;
-                db.SaveChanges();
-            }
+        }
 
-            Console.WriteLine($"[Master Admin Setup] Successfully provisioned User #{masterUser.Id} ({masterUser.MobileNumber}) as MASTER_ADMIN and configured Mapbox token.");
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[Master Admin Setup] Provisioning check: {ex.Message}");
-        }
     }
+}
+
+// Explicit offline operator command; never bootstrap or reset credentials on normal startup.
+if (bootstrapAdmin)
+{
+    using var setupScope = app.Services.CreateScope();
+    var setupDb = setupScope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await AdminBootstrap.CreateAsync(setupDb);
+    Console.WriteLine("Admin bootstrap completed.");
+    return;
 }
 
 // --- Middleware Pipeline ---
@@ -924,7 +856,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseCors("AllowAll");
+app.UseCors("ConfiguredOrigins");
 
 app.UseDefaultFiles();
 app.UseStaticFiles();

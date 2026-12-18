@@ -14,10 +14,10 @@ public class MockOtpService : IOtpService
     private const int OtpExpiryMinutes = 5;
     private const int MaxAttempts = 5;
 
-    public MockOtpService(AppDbContext db)
+    public MockOtpService(AppDbContext db, IWebHostEnvironment environment)
     {
         var isProd = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
-        if (isProd)
+        if (isProd || environment.IsProduction())
         {
             throw new InvalidOperationException("MockOtpService is strictly forbidden in Production environment.");
         }
@@ -48,7 +48,7 @@ public class MockOtpService : IOtpService
         var testOtp = Environment.GetEnvironmentVariable("TEST_OTP");
         var otpCode = (!isProd && isTestMode && !string.IsNullOrWhiteSpace(testOtp))
             ? testOtp
-            : ((!isProd && isTestMode) ? "123456" : System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString());
+            : System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
         var otpRequest = new OtpRequest
         {

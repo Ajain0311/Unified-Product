@@ -22,13 +22,14 @@ public class BigBOtpService : IOtpService
     private const int MaxAttempts = 5;
     private readonly string _templateId;
     private readonly string _testOtp;
+    private readonly bool _isProduction;
 
     public BigBOtpService(
         AppDbContext db,
         ISmsService smsService,
         IConfiguration configuration,
         ILogger<BigBOtpService> logger,
-        IServiceProvider serviceProvider)
+        IServiceProvider serviceProvider, IWebHostEnvironment environment)
     {
         _db = db;
         _smsService = smsService;
@@ -38,29 +39,23 @@ public class BigBOtpService : IOtpService
         _templateId = Environment.GetEnvironmentVariable("SMS_TEMPLATE_ID")
             ?? configuration["Sms:TemplateId"]
             ?? "1407177633307627182";
-        // Empty TEST_OTP= in .env must not win over the default — overnight relies on 123456.
-        var envTestOtp = Environment.GetEnvironmentVariable("TEST_OTP");
-        _testOtp = string.IsNullOrWhiteSpace(envTestOtp)
-            ? (configuration["Auth:TestOtp"] ?? "123456")
-            : envTestOtp.Trim();
+        _isProduction = environment.IsProduction() ||
+            string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
+        var configuredTestOtp = Environment.GetEnvironmentVariable("TEST_OTP")
+            ?? configuration["Otp:TestOtp"] ?? configuration["Auth:TestOtp"];
+        _testOtp = configuredTestOtp?.Trim() ?? string.Empty;
     }
 
     private bool IsOtpTestModeEnabled()
     {
-        if (string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)) return false;
-        var mode = Environment.GetEnvironmentVariable("OTP_MODE")
-            ?? _configuration["Otp:Mode"]
-            ?? (string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase) ? "test" : null);
-
-        if (!string.IsNullOrWhiteSpace(mode))
-        {
-            return string.Equals(mode, "test", StringComparison.OrdinalIgnoreCase);
-        }
-
-        var isTestMode = string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase);
-        var isProd = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
-        return isTestMode && !isProd;
+        if (_isProduction) return false;
+        var mode = Environment.GetEnvironmentVariable("OTP_MODE") ?? _configuration["Otp:Mode"];
+        return string.Equals(mode, "test", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase);
     }
+
+    private bool IsBlockedProductionOtp(string code) =>
+        _isProduction && (code == "123456" || (!string.IsNullOrEmpty(_testOtp) && code == _testOtp));
 
     public async Task<string> GenerateAndSendOtpAsync(string mobileNumber, string purpose = "LOGIN")
     {
@@ -81,6 +76,9 @@ public class BigBOtpService : IOtpService
         var otpCode = useTestOtp
             ? _testOtp
             : System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+
+        while (IsBlockedProductionOtp(otpCode))
+            otpCode = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
 
         // 3. Save to database with 3-minute validity
         var otpRequest = new OtpRequest
@@ -153,7 +151,8 @@ public class BigBOtpService : IOtpService
         if (otpRequest == null)
             return false;
 
-        var valid = otpRequest.OtpCode == (otpCode?.Trim() ?? string.Empty);
+        var submittedCode = otpCode?.Trim() ?? string.Empty;
+        var valid = !IsBlockedProductionOtp(submittedCode) && otpRequest.OtpCode == submittedCode;
         var now = DateTime.UtcNow;
         if (_db.Database.IsRelational())
         {

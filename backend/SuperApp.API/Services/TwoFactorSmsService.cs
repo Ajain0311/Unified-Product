@@ -58,7 +58,8 @@ public class TwoFactorSmsService : ISmsService
 
         // Extract 4-8 digit OTP from message if present
         var otpMatch = Regex.Match(message, @"\b\d{4,8}\b");
-        var otpCode = otpMatch.Success ? otpMatch.Value : "123456";
+        if (!otpMatch.Success) return false;
+        var otpCode = otpMatch.Value;
 
         // 2Factor custom OTP endpoint:
         // GET https://2factor.in/API/V1/{apiKey}/SMS/+91{mobile}/{otp}

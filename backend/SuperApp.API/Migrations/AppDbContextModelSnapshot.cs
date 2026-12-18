@@ -2104,18 +2104,6 @@ namespace SuperApp.API.Migrations
                         .HasDatabaseName("ix_users_mobile_number");
 
                     b.ToTable("users", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1L,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            Email = "admin@superapp.com",
-                            FullName = "Super Admin",
-                            IsActive = true,
-                            MobileNumber = "9999999999",
-                            PasswordHash = "$2a$11$kEvB4pFxE0IhjD28yqLBZO.8xYR7daOP4JsmF8Ls4Oxfpcl3MYh5O"
-                        });
                 });
 
             modelBuilder.Entity("SuperApp.API.Models.UserDeviceToken", b =>
@@ -2202,15 +2190,6 @@ namespace SuperApp.API.Migrations
                         .HasDatabaseName("ix_user_roles_user_id_role_id");
 
                     b.ToTable("user_roles", (string)null);
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1L,
-                            CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, 0, DateTimeKind.Utc),
-                            RoleId = 2,
-                            UserId = 1L
-                        });
                 });
 
             modelBuilder.Entity("SuperApp.API.Models.Vehicle", b =>

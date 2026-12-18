@@ -565,24 +565,6 @@ public class AppDbContext : DbContext
             new Role { Id = 7, Name = RoleNames.MasterAdmin, Description = "Platform Owner & Master Controller", CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
         );
         
-        // Seed default admin user (password: Admin@123)
-        modelBuilder.Entity<User>().HasData(
-            new User 
-            { 
-                Id = 1, 
-                MobileNumber = "9999999999", 
-                FullName = "Super Admin", 
-                Email = "admin@superapp.com",
-                PasswordHash = BCrypt.Net.BCrypt.HashPassword("Admin@123"),
-                IsActive = true,
-                CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc)
-            }
-        );
-        
-        modelBuilder.Entity<UserRole>().HasData(
-            new UserRole { Id = 1, UserId = 1, RoleId = 2, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) }
-        );
-        
         // Seed marketplace categories
         modelBuilder.Entity<MarketplaceCategory>().HasData(
             new MarketplaceCategory { Id = 1, Name = "Mobiles", SortOrder = 1, CreatedAt = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc) },

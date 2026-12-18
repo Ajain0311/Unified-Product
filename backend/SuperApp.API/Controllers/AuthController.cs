@@ -19,25 +19,30 @@ public class AuthController : ControllerBase
     private readonly ITokenService _tokenService;
     private readonly IConfiguration _configuration;
     private readonly ITotpService _totpService;
+    private readonly IWebHostEnvironment _environment;
 
     public AuthController(
         AppDbContext db,
         IOtpService otpService,
         ITokenService tokenService,
         IConfiguration configuration,
-        ITotpService totpService)
+        ITotpService totpService, IWebHostEnvironment environment)
     {
         _db = db;
         _otpService = otpService;
         _tokenService = tokenService;
         _configuration = configuration;
         _totpService = totpService;
+        _environment = environment;
     }
 
-    private bool IsTestOtpConfigured =>
+    private bool IsProduction => _environment.IsProduction() ||
+        string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
+
+    private bool IsTestOtpConfigured => !IsProduction && (
         string.Equals(Environment.GetEnvironmentVariable("OTP_TEST_MODE"), "true", StringComparison.OrdinalIgnoreCase)
         || string.Equals(Environment.GetEnvironmentVariable("OTP_MODE") ?? _configuration["Otp:Mode"], "test", StringComparison.OrdinalIgnoreCase)
-        || _otpService is MockOtpService;
+        || _otpService is MockOtpService);
 
     private bool IsTestAccountAllowed(string mobile, bool requireExplicit = false)
     {
@@ -49,8 +54,7 @@ public class AuthController : ControllerBase
     }
 
     private bool CanShowDevOtp(string mobile) =>
-        !string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase)
-        && IsTestOtpConfigured && IsTestAccountAllowed(mobile);
+        !IsProduction && IsTestOtpConfigured && IsTestAccountAllowed(mobile);
 
     /// <summary>
     /// Send OTP to mobile number. Creates user if not exists.
@@ -261,19 +265,13 @@ public class AuthController : ControllerBase
 
         // 1. Verify Password
         bool isPasswordValid = false;
-        var rawPassword = request.Password?.Trim();
+        var rawPassword = request.Password;
         if (!string.IsNullOrEmpty(user.PasswordHash) && !string.IsNullOrEmpty(rawPassword))
         {
             try
             {
                 // Try direct verify
                 isPasswordValid = BCrypt.Net.BCrypt.Verify(rawPassword, user.PasswordHash);
-                
-                // Fallback check if user typed all lowercase or case difference
-                if (!isPasswordValid && rawPassword.Equals("admin@123", StringComparison.OrdinalIgnoreCase))
-                {
-                    isPasswordValid = BCrypt.Net.BCrypt.Verify("Admin@123", user.PasswordHash);
-                }
             }
             catch
             {
