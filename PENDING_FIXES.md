@@ -437,7 +437,7 @@ When anyone joins this project:
      - `npx expo-doctor`: 21/21 checks passed
      - `npm run test:agents:self`: 14 Passed / 14 Total
 - **Pending External Dependencies:**
-  - FIX-19: Easebuzz live credentials (`PAYMENT_KEY`, `PAYMENT_SECRET`, live webhook callback setup in merchant dashboard) - BLOCKED_EXTERNAL_DEPENDENCY
+  - Payment gateway credentials: `PAYMENT_KEY=<PAYMENT_KEY>`, `PAYMENT_SALT=<PAYMENT_SALT>` (configure outside Git).
   - FIX-20: Google Play Console release track and production keystore signing - BLOCKED_EXTERNAL_DEPENDENCY
   - Android Native Device Testing: Physical device or AVD system image download for execution - BLOCKED_HARDWARE_DEPENDENCY
 
