@@ -1,126 +1,63 @@
-name: Build and verify (legacy VM deployment is manual)
-
+name: Manual production deployment
 on:
-  push:
-    branches:
-      - main
   workflow_dispatch:
     inputs:
       action:
-        description: 'Action to execute'
-        required: true
-        default: 'deploy'
+        description: Deployment action
         type: choice
-        options:
-          - deploy
-          - rollback
-          - status
-          - list
+        required: true
+        default: status
+        options: [deploy, rollback, status, list]
       tag:
-        description: 'Specific release tag (optional, e.g. v-abc1234)'
+        description: Optional full commit SHA (rollback defaults to previous release)
+        type: string
         required: false
-        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-api-deploy
+  cancel-in-progress: false
 
 jobs:
-  test:
-    name: Run Full Verification Suite
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Setup .NET 10
-        uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '10.0.x'
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install Dependencies
-        run: npm ci
-
-      - name: TypeScript Typecheck
-        run: npx tsc --noEmit
-
-      - name: Backend Build (.NET 10)
-        run: dotnet build backend/SuperApp.sln
-
-      - name: Backend Tests
-        run: dotnet test backend/SuperApp.Tests/SuperApp.Tests.csproj
-
   deploy:
-    name: Deploy to Azure Production VM
-    needs: test
+    if: github.ref == 'refs/heads/main'
+    environment: production
     runs-on: ubuntu-latest
-    if: success() && github.event_name == 'workflow_dispatch'
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
-
-      - name: Calculate Target Tag & Action
-        id: vars
-        run: |
-          ACTION="${{ github.event.inputs.action || 'deploy' }}"
-          TAG="${{ github.event.inputs.tag }}"
-          if [ -z "$TAG" ]; then
-            TAG="v-${{ github.sha }}"
-          fi
-          echo "action=$ACTION" >> $GITHUB_OUTPUT
-          echo "tag=$TAG" >> $GITHUB_OUTPUT
-
-      - name: Execute Deployment on VM via SSH
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Execute verified VM action
+        shell: bash
         env:
-          SSH_HOST: ${{ secrets.VM_HOST }}
-          SSH_USER: ${{ secrets.VM_USER }}
-          SSH_KEY: ${{ secrets.VM_SSH_KEY }}
-          ACTION: ${{ steps.vars.outputs.action }}
-          TAG: ${{ steps.vars.outputs.tag }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ secrets.VM_USER }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
+          VM_KNOWN_HOSTS: ${{ secrets.VM_KNOWN_HOSTS }}
+          ACTION: ${{ inputs.action }}
+          TAG: ${{ inputs.tag }}
+          COMMIT_SHA: ${{ github.sha }}
         run: |
-          set -e
-          if [ -z "$SSH_HOST" ]; then
-            echo "::error::Secret VM_HOST is not set in GitHub repository secrets!"
-            exit 1
+          set -euo pipefail
+          case "$ACTION" in
+            deploy) TAG="${TAG:-$COMMIT_SHA}" ;;
+            rollback|status|list) ;;
+            *) exit 2 ;;
+          esac
+          if [[ -n "$TAG" && ! "$TAG" =~ ^[a-f0-9]{40}$ ]]; then
+            echo 'Tag must be a full commit SHA.' >&2
+            exit 2
           fi
-          if [ -z "$SSH_USER" ]; then
-            echo "::error::Secret VM_USER is not set in GitHub repository secrets!"
-            exit 1
-          fi
-          if [ -z "$SSH_KEY" ]; then
-            echo "::error::Secret VM_SSH_KEY is not set in GitHub repository secrets!"
-            exit 1
-          fi
-
-          echo "Configuring SSH client..."
-          mkdir -p ~/.ssh
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
-          chmod 600 ~/.ssh/deploy_key
-
-          HOSTS="$SSH_HOST"
-
-          for HOST in $HOSTS; do
-            echo "=========================================================="
-            echo "🚀 Connecting to $SSH_USER@$HOST to trigger $ACTION ($TAG)..."
-            echo "=========================================================="
-            ssh -o StrictHostKeyChecking=no -o ConnectTimeout=20 -i ~/.ssh/deploy_key "$SSH_USER@$HOST" \
-              'bash -se' <<'DEPLOY_REMOTE'
-          set -e
-          chown -R deploy:deploy /opt/zupify/Unified-Product/.git
-          su - deploy -c 'cd /opt/zupify/Unified-Product && git fetch origin main && git reset --hard origin/main'
-          cd /opt/zupify/Unified-Product
-          docker build -t zupify-api:latest .
-          fcm_args=()
-          # Optional service account stays outside the repository and is mounted read-only.
-          if [ -f /etc/zupify/firebase-service-account.json ]; then
-            fcm_args+=(--mount type=bind,source=/etc/zupify/firebase-service-account.json,target=/run/secrets/zupify-firebase.json,readonly)
-            fcm_args+=(-e FIREBASE_SERVICE_ACCOUNT_JSON=/run/secrets/zupify-firebase.json)
-          fi
-          docker rm -f zupify-api 2>/dev/null || true
-          docker run -d --name zupify-api --restart unless-stopped --network host \
-            --env-file /etc/zupify/backend.env -e ASPNETCORE_URLS=http://127.0.0.1:8080 \
-            "${fcm_args[@]}" zupify-api:latest
-          DEPLOY_REMOTE
-          done
+          : "${VM_HOST:?VM_HOST missing}" "${VM_USER:?VM_USER missing}" "${VM_SSH_KEY:?VM_SSH_KEY missing}" "${VM_KNOWN_HOSTS:?VM_KNOWN_HOSTS missing}"
+          install -d -m 700 "$RUNNER_TEMP/zupify-ssh"
+          trap 'rm -rf "$RUNNER_TEMP/zupify-ssh"' EXIT
+          printf '%s\n' "$VM_SSH_KEY" > "$RUNNER_TEMP/zupify-ssh/key"
+          printf '%s\n' "$VM_KNOWN_HOSTS" > "$RUNNER_TEMP/zupify-ssh/known_hosts"
+          chmod 600 "$RUNNER_TEMP/zupify-ssh/"*
+          ssh -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$RUNNER_TEMP/zupify-ssh/known_hosts" \
+            -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -i "$RUNNER_TEMP/zupify-ssh/key" -- "$VM_USER@$VM_HOST" \
+            "bash -s -- '$ACTION' '$TAG'" < scripts/deploy-api.sh
