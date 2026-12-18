@@ -4,7 +4,7 @@
   },
   "build": {
     "development": {
-      "developmentClient": true,
+      "developmentClient": false,
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_ENV": "prod",
@@ -12,7 +12,10 @@
         "EXPO_PUBLIC_SIGNALR_HUB_URL": "https://staging-api.example.invalid",
         "EXPO_PUBLIC_SHOW_TEST_OTP": "false"
       },
-      "channel": "development"
+      "channel": "development",
+      "android": {
+        "buildType": "apk"
+      }
     },
     "preview": {
       "distribution": "internal",

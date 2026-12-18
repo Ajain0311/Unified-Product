@@ -15,7 +15,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.zupify.app",
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "RJ09 Sewa uses your location to set pickup points for rides and recommend nearby restaurants and stores.",
+        "NSLocationWhenInUseUsageDescription": "Allow Zupify to use your location for rides, nearby services and delivery addresses.",
         "LSApplicationQueriesSchemes": [
           "tel",
           "telprompt"
@@ -59,7 +59,7 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Zupify uses your location to set pickup points for rides and recommend nearby restaurants and stores."
+          "locationWhenInUsePermission": "Allow Zupify to use your location for rides, nearby services and delivery addresses."
         }
       ],
       [
@@ -67,11 +67,12 @@
         {
           "icon": "./assets/icon.png",
           "color": "#1976D2",
-          "sounds": ["./assets/sounds/request_alert.wav"],
+          "sounds": [
+            "./assets/sounds/request_alert.wav"
+          ],
           "defaultChannel": "default"
         }
       ],
-      "expo-dev-client",
       "@rnmapbox/maps",
       "./plugins/withAndroidNdkVersion",
       [
@@ -82,6 +83,14 @@
             "enableProguardInReleaseBuilds": true,
             "enableShrinkResourcesInReleaseBuilds": true
           }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Zupify to select photos for your profile, listings and documents.",
+          "cameraPermission": "Allow Zupify to take photos for your profile, listings and documents.",
+          "microphonePermission": false
         }
       ]
     ],
