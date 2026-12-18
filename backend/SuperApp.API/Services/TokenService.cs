@@ -32,7 +32,7 @@ public class TokenService : ITokenService
 
         var secret = Environment.GetEnvironmentVariable("JWT_SECRET")
             ?? _config["Jwt:Secret"]
-            ?? "SuperApp_Development_Secret_Key_2026_Must_Be_At_Least_32_Characters";
+            ?? ProductionSecurityValidator.DefaultDevJwtSecret;
 
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secret));
         

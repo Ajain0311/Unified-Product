@@ -19,21 +19,28 @@ public static class AdminBootstrap
             throw new InvalidOperationException("Provide a valid mobile and a strong 16–72 byte bootstrap password.");
         if (!db.Database.IsRelational())
             throw new InvalidOperationException("Bootstrap requires a persistent relational database.");
-        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var role = await db.Roles.SingleAsync(r => r.Name == roleName);
-        if (await db.UserRoles.AnyAsync(ur => ur.RoleId == role.Id))
-            throw new InvalidOperationException("An account with this admin role already exists; bootstrap refused.");
-        if (await db.Users.AnyAsync(u => u.MobileNumber == mobile || u.MobileNumber == "+91" + mobile))
-            throw new InvalidOperationException("This mobile already belongs to a user; bootstrap refused.");
-        db.Users.Add(new User
+        // The configured provider uses retrying execution strategies; encompass the
+        // complete serializable transaction in one retryable operation.
+        var strategy = db.Database.CreateExecutionStrategy();
+        await strategy.ExecuteAsync(async () =>
         {
-            MobileNumber = mobile,
-            FullName = roleName == RoleNames.MasterAdmin ? "Master Admin" : "Administrator",
-            PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
-            IsActive = true,
-            UserRoles = new List<UserRole> { new() { RoleId = role.Id } }
+            db.ChangeTracker.Clear();
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var role = await db.Roles.SingleAsync(r => r.Name == roleName);
+            if (await db.UserRoles.AnyAsync(ur => ur.RoleId == role.Id))
+                throw new InvalidOperationException("An account with this admin role already exists; bootstrap refused.");
+            if (await db.Users.AnyAsync(u => u.MobileNumber == mobile || u.MobileNumber == "+91" + mobile))
+                throw new InvalidOperationException("This mobile already belongs to a user; bootstrap refused.");
+            db.Users.Add(new User
+            {
+                MobileNumber = mobile,
+                FullName = roleName == RoleNames.MasterAdmin ? "Master Admin" : "Administrator",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword(password),
+                IsActive = true,
+                UserRoles = new List<UserRole> { new() { RoleId = role.Id } }
+            });
+            await db.SaveChangesAsync();
+            await transaction.CommitAsync();
         });
-        await db.SaveChangesAsync();
-        await transaction.CommitAsync();
     }
 }
