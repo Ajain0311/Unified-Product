@@ -8,8 +8,8 @@
       "distribution": "internal",
       "env": {
         "EXPO_PUBLIC_ENV": "prod",
-        "EXPO_PUBLIC_API_BASE_URL": "https://api.rj09sewasuperapp.in/api",
-        "EXPO_PUBLIC_SIGNALR_HUB_URL": "https://api.rj09sewasuperapp.in",
+        "EXPO_PUBLIC_API_BASE_URL": "https://staging-api.example.invalid/api",
+        "EXPO_PUBLIC_SIGNALR_HUB_URL": "https://staging-api.example.invalid",
         "EXPO_PUBLIC_SHOW_TEST_OTP": "false"
       },
       "channel": "development"
@@ -21,8 +21,8 @@
       },
       "env": {
         "EXPO_PUBLIC_ENV": "prod",
-        "EXPO_PUBLIC_API_BASE_URL": "https://api.rj09sewasuperapp.in/api",
-        "EXPO_PUBLIC_SIGNALR_HUB_URL": "https://api.rj09sewasuperapp.in",
+        "EXPO_PUBLIC_API_BASE_URL": "https://staging-api.example.invalid/api",
+        "EXPO_PUBLIC_SIGNALR_HUB_URL": "https://staging-api.example.invalid",
         "EXPO_PUBLIC_SHOW_TEST_OTP": "false"
       },
       "channel": "preview"
