@@ -18,7 +18,14 @@ export function HotelDetailScreen() {
     }, [hotelId]),
   );
   return (
-    <Frame title={room?.hotelName || t('Room details', 'कमरा')} reload={refresh} busy={busy}>
+    <Frame
+      title={room?.hotelName || t('Room details', 'कमरा')}
+      reload={() => {
+        refresh();
+        calendar.refresh();
+      }}
+      busy={busy || calendar.busy}
+    >
       {room ? (
         <View style={card}>
           <Text style={text}>

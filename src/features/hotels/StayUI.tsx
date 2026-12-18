@@ -6,7 +6,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useAppTheme, contrastText } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
-import { hotelService, Stay } from '../../services/hotelService';
+import { hotelService, Stay, StayAction } from '../../services/hotelService';
 
 export function useStayUI() {
   const { theme } = useAppTheme();
@@ -136,10 +136,32 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
     useCallback(() => hotelService.bookings(owner), [owner]),
   );
   const [saving, setSaving] = useState(false);
-  function update(stay: Stay, action: 'cancel' | 'check-in' | 'complete') {
+  const [today, setToday] = useState(() =>
+    new Date(Date.now() + 19800000).toISOString().slice(0, 10),
+  );
+  useFocusEffect(
+    useCallback(() => {
+      const sync = () => setToday(new Date(Date.now() + 19800000).toISOString().slice(0, 10));
+      sync();
+      const timer = setInterval(sync, 60000);
+      return () => clearInterval(timer);
+    }, []),
+  );
+  function update(stay: Stay, action: StayAction) {
     Alert.alert(
       t('Confirm change', 'पुष्टि करें'),
-      stay.hotelName + ' · #' + stay.id + ' · ' + action,
+      stay.hotelName +
+        ' · #' +
+        stay.id +
+        ' · ' +
+        (action === 'complete'
+          ? t('Check out after collecting ₹', 'भुगतान लेकर चेक आउट करें ₹') + stay.total
+          : action.includes('cancel')
+            ? t(
+                'Cancel this reservation? No payment was taken in the app.',
+                'बुकिंग रद्द करें? ऐप ने भुगतान नहीं लिया है।',
+              )
+            : t('Check in guest', 'चेक इन')),
       [
         { text: t('Back', 'वापस'), style: 'cancel' },
         {
@@ -185,13 +207,21 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
             {b.arrival} → {b.departure}
           </Text>
           <Text style={text}>
-            ₹{b.total} · {b.status.replace('_', ' ')}
+            ₹{b.total} · {b.status.replace('_', ' ')} · {t('Pay at hotel', 'होटल पर भुगतान')}
           </Text>
-          {b.status === 'CONFIRMED' ? (
+          {b.status === 'CONFIRMED' &&
+          (owner ? b.arrival <= today && today < b.departure : today <= b.arrival) ? (
             <Action
               disabled={saving}
               label={owner ? t('Check in', 'चेक इन') : t('Cancel reservation', 'बुकिंग रद्द करें')}
               onPress={() => update(b, owner ? 'check-in' : 'cancel')}
+            />
+          ) : null}
+          {owner && b.status === 'CONFIRMED' ? (
+            <Action
+              disabled={saving}
+              label={t('Cancel guest booking', 'बुकिंग रद्द करें')}
+              onPress={() => update(b, 'owner-cancel')}
             />
           ) : null}
           {owner && b.status === 'CHECKED_IN' ? (

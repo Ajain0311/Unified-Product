@@ -53,7 +53,7 @@ export const BUSINESS_MODULES: BusinessModuleConfig[] = [
     descriptionEn: 'Luxury resorts, boutique stays, anti-no-show booking',
     descriptionHi: 'शानदार रिसॉर्ट्स, बुटीक होटल और सुरक्षित बुकिंग',
     isReady: true,
-    isEnabled: false,
+    isEnabled: true,
     category: 'hospitality',
     rolesAllowed: ['CUSTOMER', 'ADMIN'],
     layoutVariant: 'featured',

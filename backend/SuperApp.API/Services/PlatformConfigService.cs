@@ -51,7 +51,7 @@ public class PlatformConfigService
             DescriptionEn = "Luxury resorts, boutique stays, anti-no-show booking",
             DescriptionHi = "शानदार रिसॉर्ट्स, बुटीक होटल और सुरक्षित बुकिंग",
             Category = "hospitality",
-            IsEnabled = false,
+            IsEnabled = true,
             SortOrder = 1,
             RolesAllowed = new() { "CUSTOMER", "ADMIN" },
             LayoutVariant = "featured"

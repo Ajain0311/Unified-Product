@@ -29,6 +29,7 @@ public static class RoleNames
     public const string Customer = "CUSTOMER";
     public const string Citizen = Customer;
     public const string Admin = "ADMIN";
+    public const string HotelOwner = "HOTEL_OWNER";
     public const string RestaurantOwner = "RESTAURANT_OWNER";
     public const string Driver = "DRIVER";
     public const string MarketplaceSeller = "MARKETPLACE_SELLER";

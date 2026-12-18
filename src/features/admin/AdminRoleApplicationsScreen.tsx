@@ -28,6 +28,7 @@ function absUrl(path?: string | null) {
 }
 
 function roleLabel(role?: string) {
+  if (role === 'HOTEL_OWNER') return 'Hotel partner';
   if (role === 'DRIVER') return 'Delivery Partner / Rider';
   if (role === 'RESTAURANT_OWNER') return 'Restaurant Owner / Chef';
   return role || 'Role';

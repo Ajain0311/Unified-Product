@@ -1,9 +1,19 @@
 import React, { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
+import { useAuthStore } from '../../store/authStore';
+import { useAuthModalStore } from '../../store/authModalStore';
 import { hotelService } from '../../services/hotelService';
 import { Action, Frame, useFeed, useStayUI } from './StayUI';
 export function HotelHomeScreen() {
   const { nav, field, text, card, t, theme } = useStayUI();
+  function open(screen: 'HotelMyBookings' | 'HotelOwnerDashboard') {
+    if (useAuthStore.getState().isAuthenticated) nav.navigate(screen);
+    else
+      useAuthModalStore.getState().openAuthModal({
+        title: t('Sign in for stays', 'लॉग इन करें'),
+        onSuccess: () => nav.navigate(screen),
+      });
+  }
   const [query, setQuery] = useState('');
   const { rows, busy, error, refresh } = useFeed(hotelService.rooms);
   const filtered = rows.filter((r) =>
@@ -14,7 +24,11 @@ export function HotelHomeScreen() {
   );
   return (
     <Frame title={t('Find a stay', 'होटल खोजें')} busy={busy} reload={refresh}>
-      <Action label={t('My stays', 'मेरी बुकिंग')} onPress={() => nav.navigate('HotelMyBookings')} />
+      <Action label={t('My stays', 'मेरी बुकिंग')} onPress={() => open('HotelMyBookings')} />
+      <Action
+        label={t('Manage property', 'होटल प्रबंधन')}
+        onPress={() => open('HotelOwnerDashboard')}
+      />
       <TextInput
         style={field}
         placeholderTextColor={theme.textSecondary}
@@ -39,10 +53,6 @@ export function HotelHomeScreen() {
           />
         </View>
       ))}
-      <Action
-        label={t('Manage guest arrivals', 'अतिथि सूची')}
-        onPress={() => nav.navigate('HotelOwnerDashboard')}
-      />
     </Frame>
   );
 }

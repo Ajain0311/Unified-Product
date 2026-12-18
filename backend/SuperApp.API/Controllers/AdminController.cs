@@ -2190,6 +2190,11 @@ public class AdminController : ControllerBase
                         : $" ({app.VehicleRegistrationNumber}).") +
                     " Open Profile → switch to Rider to use it. You can also apply for another vehicle anytime.";
             }
+            else if (app.RequestedRole == RoleNames.HotelOwner)
+            {
+                title = "Hotel approved";
+                body = $"{app.HotelName} is approved. Open Hotels → Manage property to add room types and set rates.";
+            }
             else
             {
                 var outlet = string.IsNullOrWhiteSpace(app.HotelName) ? "outlet" : app.HotelName;

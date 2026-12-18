@@ -51,6 +51,47 @@ public class StaysController(AppDbContext db, PlatformConfigService platform, IN
             .Select(r => new { r.Id, r.HotelName, r.RoomName, r.City, r.Address, r.Capacity, r.NightlyRate }).ToListAsync());
     }
 
+    // An approved application fixes the property identity. A partner may only
+    // choose a room type, capacity, rate and inventory for their own property.
+    private IQueryable<RoleApplication> Properties() => db.RoleApplications.AsNoTracking()
+        .Where(a => a.UserId == UserId && a.RequestedRole == RoleNames.HotelOwner &&
+            a.Status == RoleApplicationStatuses.Approved &&
+            db.UserRoles.Any(u => u.UserId == a.UserId && u.Role.Name == RoleNames.HotelOwner &&
+                u.Role.IsActive && u.User.IsActive));
+
+    [HttpGet("owner/properties")]
+    public async Task<IActionResult> ApprovedProperties()
+    {
+        if (UserId == 0) return Unauthorized();
+        return Ok(await Properties().OrderBy(a => a.HotelName)
+            .Select(a => new { a.Id, a.HotelName, a.HotelAddress, a.HotelCity }).ToListAsync());
+    }
+
+    public record NewRoom(long ApplicationId, [Required, MaxLength(80)] string RoomName,
+        [Range(1,20)] int Capacity, [Range(1,500)] int Inventory, [Range(1,1000000)] decimal NightlyRate);
+
+    [HttpPost("owner/rooms")]
+    public Task<IActionResult> AddRoom(NewRoom input) =>
+        AssignmentLock.RunAsync<IActionResult>(db, async () =>
+        {
+            if (UserId == 0) return Unauthorized();
+            await using var tx = await AssignmentLock.AcquireAsync(db, $"stay-owner:{UserId}");
+            var property = await Properties().SingleOrDefaultAsync(a => a.Id == input.ApplicationId);
+            if (property == null) return Forbid();
+            var name = input.RoomName.Trim();
+            if (await db.StayRooms.AnyAsync(r => r.OwnerId == UserId && r.HotelName == property.HotelName &&
+                r.Address == property.HotelAddress && r.City == property.HotelCity && r.RoomName.ToLower() == name.ToLower()))
+                return Conflict(new { message = "Room type already exists. Edit its inventory instead." });
+            var room = new StayRoom { OwnerId = UserId, HotelName = property.HotelName!,
+                City = property.HotelCity!, Address = property.HotelAddress!, RoomName = name,
+                Capacity = input.Capacity, Inventory = input.Inventory, NightlyRate = decimal.Round(input.NightlyRate, 2),
+                Active = false };
+            db.StayRooms.Add(room);
+            await db.SaveChangesAsync();
+            if (tx != null) await tx.CommitAsync();
+            return Ok(new { room.Id });
+        });
+
     [HttpGet("owner/rooms")]
     public async Task<IActionResult> OwnerRooms()
     {
@@ -76,9 +117,15 @@ public class StaysController(AppDbContext db, PlatformConfigService platform, IN
             if (room == null || room.OwnerId != UserId) return NotFound();
             if (input.Inventory < room.Inventory || input.Capacity < room.Capacity)
             {
-                var occupied = await db.StayBookings.AnyAsync(b => b.RoomId == id && b.Departure > Today &&
-                    (b.Status == "CONFIRMED" || b.Status == "CHECKED_IN"));
-                if (occupied) return Conflict(new { message = "Existing reservations must be honored before reducing inventory or capacity." });
+                var upcoming = await db.StayBookings.AsNoTracking().Where(b => b.RoomId == id && b.Departure > Today &&
+                    (b.Status == "CONFIRMED" || b.Status == "CHECKED_IN"))
+                    .Select(b => new { b.Arrival, b.Departure, b.Guests }).ToListAsync();
+                var occupied = 0;
+                var changes = upcoming.SelectMany(b => new[] {
+                    (Date: b.Arrival < Today ? Today : b.Arrival, Delta: 1), (Date: b.Departure, Delta: -1) });
+                if (upcoming.Any(b => b.Guests > input.Capacity) ||
+                    changes.OrderBy(c => c.Date).ThenBy(c => c.Delta).Any(c => (occupied += c.Delta) > input.Inventory))
+                    return Conflict(new { message = "This change would displace existing guests." });
             }
             room.Inventory = input.Inventory;
             room.Capacity = input.Capacity;
@@ -127,17 +174,19 @@ public class StaysController(AppDbContext db, PlatformConfigService platform, IN
             db.ChangeTracker.Clear();
             await using var tx = await db.Database.BeginTransactionAsync();
             // The lock serializes capacity checks for this room type across API instances.
+            await using var requestLock = await AssignmentLock.AcquireAsync(db, $"stay-request:{UserId}:{input.RequestId}");
             var room = await db.StayRooms.FromSqlInterpolated(
                 $"SELECT * FROM stay_rooms WHERE id={input.RoomId} FOR UPDATE").SingleOrDefaultAsync();
-            if (room == null || !room.Active || input.Guests > room.Capacity) return BadRequest(new { message = "Room unavailable for this party." });
             var previous = await db.StayBookings.AsNoTracking().SingleOrDefaultAsync(b => b.UserId == UserId && b.RequestId == input.RequestId);
             if (previous != null)
             {
-                if (previous.RoomId != input.RoomId || previous.Arrival != input.Arrival ||
+                if (previous.Total != input.ExpectedTotal || previous.RoomId != input.RoomId || previous.Arrival != input.Arrival ||
                     previous.Departure != input.Departure || previous.Guests != input.Guests || previous.GuestName != input.GuestName.Trim())
                     return Conflict(new { message = "This request was used for another stay." });
                 return Ok(previous);
             }
+            if (room == null || !room.Active || input.Guests > room.Capacity) return BadRequest(new { message = "Room unavailable for this party." });
+            if (room.OwnerId == UserId) return BadRequest(new { message = "You cannot reserve your own property." });
             if (room.NightlyRate * nights != input.ExpectedTotal)
                 return Conflict(new { message = "The price changed. Refresh and review the new total." });
             var occupied = await db.StayBookings.AsNoTracking().Where(b => b.RoomId == input.RoomId &&
@@ -192,11 +241,13 @@ public class StaysController(AppDbContext db, PlatformConfigService platform, IN
             stays = stays.Where(b => db.StayRooms.Any(r => r.Id == b.RoomId && r.OwnerId == UserId));
             if (actionName == "check-in")
                 stays = stays.Where(b => b.Status == "CONFIRMED" && b.Arrival <= today && today < b.Departure);
+            else if (actionName == "owner-cancel")
+                stays = stays.Where(b => b.Status == "CONFIRMED");
             else if (actionName == "complete")
                 stays = stays.Where(b => b.Status == "CHECKED_IN");
             else return BadRequest();
         }
-        var status = actionName switch { "cancel" => "CANCELLED", "check-in" => "CHECKED_IN", _ => "COMPLETED" };
+        var status = actionName switch { "cancel" or "owner-cancel" => "CANCELLED", "check-in" => "CHECKED_IN", _ => "COMPLETED" };
         var changed = await stays.ExecuteUpdateAsync(s => s.SetProperty(b => b.Status, status));
         if (changed == 0) return Conflict(new { message = "Action unavailable. Refresh your stays." });
         if (notifications != null)
@@ -205,10 +256,10 @@ public class StaysController(AppDbContext db, PlatformConfigService platform, IN
             {
                 var booking = await (from b in db.StayBookings join r in db.StayRooms on b.RoomId equals r.Id
                     where b.Id == id select new { b.UserId, r.OwnerId, r.HotelName }).SingleAsync();
-                var recipient = status == "CANCELLED" ? booking.OwnerId : booking.UserId;
+                var recipient = actionName == "cancel" ? booking.OwnerId : booking.UserId;
                 await notifications.SendPushNotificationAsync(recipient, "Hotel booking updated",
                     $"Booking at {booking.HotelName}: {status.Replace('_', ' ').ToLowerInvariant()}.",
-                    status == "CANCELLED" ? "HOTEL_REQUEST" : "HOTEL_BOOKING", id.ToString());
+                    actionName == "cancel" ? "HOTEL_REQUEST" : "HOTEL_BOOKING", id.ToString());
             }
             catch { /* Stay update remains committed. */ }
         }

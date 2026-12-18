@@ -82,8 +82,8 @@ public class RoleApplicationService
         await EnsureCitizenRoleAsync(userId, ct);
 
         var role = (request.RequestedRole ?? string.Empty).Trim().ToUpperInvariant();
-        if (role is not (RoleNames.Driver or RoleNames.RestaurantOwner))
-            return (null, "Requested role must be DRIVER or RESTAURANT_OWNER");
+        if (role is not (RoleNames.Driver or RoleNames.RestaurantOwner or RoleNames.HotelOwner))
+            return (null, "Requested role must be DRIVER, HOTEL_OWNER or RESTAURANT_OWNER");
 
         // Citizens may already have DRIVER / RESTAURANT_OWNER and still apply again
         // to add another vehicle or another hotel/cafe outlet.
@@ -151,13 +151,21 @@ public class RoleApplicationService
             var requestedBusinessType = string.IsNullOrWhiteSpace(request.BusinessType)
                 ? RestaurantBusinessTypes.Restaurant
                 : request.BusinessType;
-            if (!RestaurantBusinessTypes.TryNormalize(requestedBusinessType, out var businessType))
+            string businessType;
+            if (role == RoleNames.HotelOwner)
+            {
+                if (string.IsNullOrWhiteSpace(request.HotelCity) || request.HotelName.Trim().Length > 120 ||
+                    request.HotelAddress.Trim().Length > 250)
+                    return (null, "Enter a city, property name (up to 120 characters) and address (up to 250 characters).");
+                businessType = "HOTEL";
+            }
+            else if (!RestaurantBusinessTypes.TryNormalize(requestedBusinessType, out businessType))
                 return (null, "Business type must be RESTAURANT, CAFE, or BAR");
 
             var hotelName = request.HotelName.Trim();
             var pendingSameOutlet = await _db.RoleApplications.AnyAsync(
                 a => a.UserId == userId
-                     && a.RequestedRole == RoleNames.RestaurantOwner
+                     && a.RequestedRole == role
                      && a.Status == RoleApplicationStatuses.Pending
                      && a.HotelName != null
                      && a.HotelName.ToLower() == hotelName.ToLower(), ct);
@@ -191,6 +199,13 @@ public class RoleApplicationService
             return (null, $"Application is already {app.Status}");
 
         var role = await _db.Roles.FirstOrDefaultAsync(r => r.Name == app.RequestedRole, ct);
+        if (role == null && app.RequestedRole == RoleNames.HotelOwner)
+        {
+            // Provision the role on the first admin approval, never at submission.
+            role = new Role { Name = RoleNames.HotelOwner, Description = "Hotel partner" };
+            _db.Roles.Add(role);
+        }
+        if (role is { IsActive: false }) return (null, "Role is disabled");
         if (role == null) return (null, $"Role {app.RequestedRole} is not configured");
 
         await EnsureCitizenRoleAsync(app.UserId, ct);
@@ -198,7 +213,7 @@ public class RoleApplicationService
         var hasRole = await _db.UserRoles.AnyAsync(ur => ur.UserId == app.UserId && ur.RoleId == role.Id, ct);
         if (!hasRole)
         {
-            _db.UserRoles.Add(new UserRole { UserId = app.UserId, RoleId = role.Id, CreatedAt = DateTime.UtcNow });
+            _db.UserRoles.Add(new UserRole { UserId = app.UserId, Role = role, CreatedAt = DateTime.UtcNow });
         }
 
         if (app.RequestedRole == RoleNames.Driver)

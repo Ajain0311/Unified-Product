@@ -24,19 +24,30 @@ export type StayRequest = Pick<Stay, 'arrival' | 'departure' | 'guests' | 'guest
   expectedTotal: number;
   requestId: string;
 };
+export type Property = { id: number; hotelName: string; hotelCity: string; hotelAddress: string };
+export type StayAction = 'cancel' | 'owner-cancel' | 'check-in' | 'complete';
+const fresh = { headers: { 'Cache-Control': 'no-cache' } };
 export const hotelService = {
-  ownerRooms: () => apiClient.get<OwnerRoom[]>('/stays/owner/rooms'),
+  properties: () => apiClient.get<Property[]>('/stays/owner/properties', fresh),
+  addRoom: (
+    input: Pick<OwnerRoom, 'roomName' | 'inventory' | 'capacity' | 'nightlyRate'> & {
+      applicationId: number;
+    },
+  ) => apiClient.post('/stays/owner/rooms', input),
+  ownerRooms: () => apiClient.get<OwnerRoom[]>('/stays/owner/rooms', fresh),
   updateRoom: (
     id: number,
     input: Pick<OwnerRoom, 'inventory' | 'capacity' | 'nightlyRate' | 'active'>,
   ) => apiClient.put('/stays/owner/rooms/' + id, input),
   availability: (id: number, from: string, to: string) =>
     apiClient.get<{ date: string; available: number }[]>('/stays/rooms/' + id + '/availability', {
+      ...fresh,
       params: { from, to },
     }),
-  rooms: () => apiClient.get<Room[]>('/stays/rooms'),
-  bookings: (owner: boolean) => apiClient.get<Stay[]>('/stays/bookings', { params: { owner } }),
+  rooms: () => apiClient.get<Room[]>('/stays/rooms', fresh),
+  bookings: (owner: boolean) =>
+    apiClient.get<Stay[]>('/stays/bookings', { ...fresh, params: { owner } }),
   reserve: (request: StayRequest) => apiClient.post<Stay>('/stays/bookings', request),
-  update: (id: number, action: 'cancel' | 'check-in' | 'complete') =>
+  update: (id: number, action: StayAction) =>
     apiClient.post('/stays/bookings/' + id + '/' + action, {}),
 };

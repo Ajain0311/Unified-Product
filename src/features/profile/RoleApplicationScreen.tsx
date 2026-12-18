@@ -229,9 +229,13 @@ export const RoleApplicationScreen: React.FC = () => {
     ? hasApproved
       ? 'Add another vehicle'
       : 'Submit rider application'
-    : hasApproved
-      ? 'Add another hotel / cafe'
-      : 'Submit outlet application';
+    : isHotelOwner
+      ? hasApproved
+        ? 'Register another property'
+        : 'Submit hotel application'
+      : hasApproved
+        ? 'Add another hotel / cafe'
+        : 'Submit outlet application';
 
   const handleFetchGpsLocation = async () => {
     setFetchingGps(true);
@@ -388,6 +392,16 @@ export const RoleApplicationScreen: React.FC = () => {
       });
       return;
     }
+    if (
+      isHotelOwner &&
+      (!hotelCity.trim() || hotelName.trim().length > 120 || hotelAddress.trim().length > 250)
+    ) {
+      Alert.alert(
+        'Check property details',
+        'Enter a city, hotel name (maximum 120 characters) and address (maximum 250 characters).',
+      );
+      return;
+    }
     if (!isDriver && !gpsCoordinates && !hotelAddress.trim()) {
       Alert.alert(
         'GPS Location Required',
@@ -426,7 +440,7 @@ export const RoleApplicationScreen: React.FC = () => {
               hotelAddress: hotelAddress.trim(),
               hotelCity: hotelCity.trim() || undefined,
               hotelPhone: hotelPhone.trim(),
-              businessType,
+              businessType: 'HOTEL',
               businessDocumentNo: docNo,
               applicantNotes: notes.trim() || undefined,
             }
@@ -447,7 +461,7 @@ export const RoleApplicationScreen: React.FC = () => {
         isDriver
           ? 'Vehicle application is pending admin approval. You can add more vehicles after this one is reviewed, or cancel and resubmit.'
           : isHotelOwner
-            ? 'Hotel Partner application is pending admin review. Our onboarding manager will verify documents within 24 hours.'
+            ? 'After approval, open Hotels → Manage property to add rooms and rates.'
             : 'Outlet application is pending admin approval. You can add another restaurant/cafe after review, or cancel this one.',
       );
       setVehicleReg('');
@@ -942,7 +956,7 @@ export const RoleApplicationScreen: React.FC = () => {
                   ]}
                   value={hotelName}
                   onChangeText={setHotelName}
-                  placeholder="Spice Hub Cafe"
+                  placeholder={isHotelOwner ? 'Property name' : 'Spice Hub Cafe'}
                   placeholderTextColor={theme.textTertiary}
                 />
                 <Text style={[styles.label, { color: theme.textSecondary }]}>
@@ -1144,7 +1158,11 @@ export const RoleApplicationScreen: React.FC = () => {
             )}
 
             <Text style={[styles.label, { color: theme.textSecondary }]}>
-              {isDriver ? 'License Photo *' : 'Business / FSSAI Document *'}
+              {isDriver
+                ? 'License Photo *'
+                : isHotelOwner
+                  ? 'Property registration / ownership document *'
+                  : 'Business / FSSAI Document *'}
             </Text>
             <TouchableOpacity
               style={[styles.uploadBtn, { backgroundColor: theme.surfaceMuted }]}

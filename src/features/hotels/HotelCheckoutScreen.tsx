@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { Text, TextInput, View, Alert } from 'react-native';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from '../../navigation/types';
@@ -38,8 +38,22 @@ export function HotelCheckoutScreen() {
     nights <= 30 &&
     /^[1-9]\d?$/.test(form.guests) &&
     Number(form.guests) <= room.capacity;
+  const availability = useFeed(
+    useCallback(() => {
+      if (!valid || !room) return Promise.resolve([]);
+      return hotelService.availability(room.id, form.arrival, form.departure);
+    }, [valid, room, form.arrival, form.departure]),
+  );
+  const available =
+    valid &&
+    !availability.error &&
+    !availability.busy &&
+    availability.rows.length === nights &&
+    availability.rows[0]?.date === form.arrival &&
+    availability.rows.every((d) => d.available > 0);
+  const submitting = useRef(false);
   async function submit() {
-    if (!valid || !room || saving || !form.guestName.trim()) return;
+    if (!available || submitting.current || !room || saving || !form.guestName.trim()) return;
     if (!useAuthStore.getState().isAuthenticated) {
       useAuthModalStore.getState().openAuthModal({
         title: t('Sign in to reserve', 'लॉग इन करें'),
@@ -58,6 +72,7 @@ export function HotelCheckoutScreen() {
     const fingerprint = JSON.stringify(payload);
     if (request.current.fingerprint !== fingerprint)
       request.current = { fingerprint, key: createIdempotencyKey() };
+    submitting.current = true;
     save(true);
     try {
       await hotelService.reserve({
@@ -71,6 +86,7 @@ export function HotelCheckoutScreen() {
         e.message,
       );
     } finally {
+      submitting.current = false;
       save(false);
     }
   }
@@ -81,7 +97,14 @@ export function HotelCheckoutScreen() {
     guestName: t('Guest name', 'अतिथि का नाम'),
   };
   return (
-    <Frame title={room?.hotelName || t('Reserve', 'बुकिंग')} reload={refresh} busy={busy}>
+    <Frame
+      title={room?.hotelName || t('Reserve', 'बुकिंग')}
+      reload={() => {
+        refresh();
+        availability.refresh();
+      }}
+      busy={busy}
+    >
       {room ? (
         <View style={card}>
           <Text style={text}>{room.roomName}</Text>
@@ -104,15 +127,28 @@ export function HotelCheckoutScreen() {
               ? nights +
                 t(' nights · Pay at hotel ', ' रात · होटल पर भुगतान ') +
                 '₹' +
-                room.nightlyRate * nights
+                (room.nightlyRate * nights).toFixed(2)
               : t(
                   'Check dates (1–30 nights) and guest count.',
                   'तारीख (1–30 रात) और अतिथि संख्या जाँचें।',
                 )}
           </Text>
+          {valid ? (
+            <Text style={text}>
+              {availability.busy
+                ? t('Checking dates…', 'उपलब्धता जाँच रहे हैं…')
+                : availability.error ||
+                  (available
+                    ? t('Available for all nights', 'सभी रातों के लिए उपलब्ध')
+                    : t('Sold out for these dates', 'इन तारीखों पर उपलब्ध नहीं'))}
+            </Text>
+          ) : null}
+          {availability.error ? (
+            <Action label={t('Retry', 'पुनः प्रयास')} onPress={availability.refresh} />
+          ) : null}
           <Action
             label={saving ? '…' : t('Confirm one room', 'एक कमरा बुक करें')}
-            disabled={saving || !valid || !form.guestName.trim()}
+            disabled={saving || !available || !form.guestName.trim()}
             onPress={submit}
           />
         </View>
