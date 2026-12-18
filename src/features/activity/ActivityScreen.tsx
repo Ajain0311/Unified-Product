@@ -10,6 +10,7 @@ import {
   StatusBar,
   ActivityIndicator,
   RefreshControl,
+  ScrollView,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp, useFocusEffect } from '@react-navigation/native';
@@ -22,8 +23,10 @@ import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
+import { hotelService, Stay } from '../../services/hotelService';
 
-const TABS = ['Food Orders', 'Rides', 'Marketplace', 'Payments'];
+const TABS = ['Food Orders', 'Rides', 'Marketplace', 'Payments', 'Hotels'];
+const HINDI_TABS = ['फूड ऑर्डर्स', 'राइड्स', 'मार्केटप्लेस', 'भुगतान', 'होटल'];
 type PaymentRow = {
   id: number;
   module: string;
@@ -40,13 +43,31 @@ export const ActivityScreen: React.FC = () => {
   const { language } = useLanguageStore();
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
   const route = useRoute<RouteProp<RootStackParamList, 'Activity'>>();
-  const initialTab = route.params?.initialTab ?? 0;
+  const initialTab = Math.max(0, Math.min(TABS.length - 1, route.params?.initialTab ?? 0));
   const [activeTab, setActiveTab] = useState(initialTab);
 
   const [foodOrders, setFoodOrders] = useState<any[]>([]);
   const [ridesList, setRidesList] = useState<any[]>([]);
   const [listings, setListings] = useState<any[]>([]);
   const token = useAuthStore((s) => s.token);
+  const [stays, setStays] = useState<Stay[]>([]);
+  const [stayBusy, setStayBusy] = useState(false);
+  const [stayError, setStayError] = useState('');
+  const loadStays = useCallback(async () => {
+    setStayBusy(true);
+    setStayError('');
+    try {
+      const result = await hotelService.bookings(false);
+      if (token !== useAuthStore.getState().token) return;
+      if (!Array.isArray(result)) throw new Error('Unable to load stays');
+      setStays(result);
+    } catch (error: any) {
+      if (token === useAuthStore.getState().token)
+        setStayError(error?.message || 'Unable to load stays');
+    } finally {
+      if (token === useAuthStore.getState().token) setStayBusy(false);
+    }
+  }, [token]);
   const [payments, setPayments] = useState<PaymentRow[]>([]);
   const [paymentLoading, setPaymentLoading] = useState(false);
   const [paymentError, setPaymentError] = useState('');
@@ -65,24 +86,35 @@ export const ActivityScreen: React.FC = () => {
       if (token === useAuthStore.getState().token)
         setPaymentError(error?.message || 'Could not load payments');
     } finally {
-      setPaymentLoading(false);
+      if (token === useAuthStore.getState().token) setPaymentLoading(false);
     }
   }, [token]);
   const [previousResetKey, setPreviousResetKey] = useState(token);
   if (previousResetKey !== token) {
     setPreviousResetKey(token);
     setPayments([]);
+    setStays([]);
+    setStayError('');
+    setStayBusy(false);
+    setPaymentError('');
+    setPaymentLoading(false);
+    setFoodOrders([]);
+    setRidesList([]);
+    setListings([]);
   }
   useFocusEffect(
     useCallback(() => {
       if (activeTab === 3) void loadPayments();
-    }, [activeTab, loadPayments]),
+      if (activeTab === 4) void loadStays();
+    }, [activeTab, loadPayments, loadStays]),
   );
   const [isLoading, setIsLoading] = useState<boolean>(true);
 
+  const [historyRevision, reloadHistory] = React.useReducer((n) => n + 1, 0);
   const [historyErrors, setHistoryErrors] = useState<Record<number, string>>({});
   useFocusEffect(
     useCallback(() => {
+      if (activeTab >= 3) return;
       let active = true;
       setIsLoading(true);
       setHistoryErrors({});
@@ -90,88 +122,109 @@ export const ActivityScreen: React.FC = () => {
       setRidesList([]);
       setListings([]);
       // Fetch user food orders
-      const fetchOrders = apiClient
-        .get<any>(ApiEndpoints.food.orders)
-        .then((res) => {
-          if (!active || token !== useAuthStore.getState().token) return;
-          if (!res.success) throw new Error(res.message || 'Unable to load history');
-          const data = res.data?.data || res.data;
-          if (Array.isArray(data)) {
-            const mapped = data.map((o: any) => ({
-              id: `#${o.orderNumber || `FO-${o.id}`}`,
-              rawId: o.id,
-              orderNumber: o.orderNumber,
-              restaurant: o.restaurantName || 'Restaurant',
-              items:
-                o.items?.map((i: any) => `${i.quantity}x ${i.itemName}`).join(', ') ||
-                'Items ordered',
-              total: `₹${o.grandTotal || 0}`,
-              status: String(o.status || 'PENDING').toUpperCase(),
-              date: o.createdAt ? new Date(o.createdAt).toLocaleDateString() : 'Recent',
-            }));
-            setFoodOrders(mapped);
-          } else {
-            setFoodOrders([]);
-          }
-        })
-        .catch((error: any) => {
-          if (active && token === useAuthStore.getState().token)
-            setHistoryErrors((old) => ({ ...old, 0: error?.message || 'Unable to load history' }));
-        });
+      const fetchOrders =
+        activeTab === 0
+          ? apiClient
+              .get<any>(ApiEndpoints.food.orders, { headers: { 'Cache-Control': 'no-cache' } })
+              .then((res) => {
+                if (!active || token !== useAuthStore.getState().token) return;
+                if (!res.success) throw new Error(res.message || 'Unable to load history');
+                const data = res.data?.data || res.data;
+                if (Array.isArray(data)) {
+                  const mapped = data.map((o: any) => ({
+                    id: `#${o.orderNumber || `FO-${o.id}`}`,
+                    rawId: o.id,
+                    restaurantId: o.restaurantId,
+                    orderNumber: o.orderNumber,
+                    restaurant: o.restaurantName || 'Restaurant',
+                    items:
+                      o.items?.map((i: any) => `${i.quantity}x ${i.itemName}`).join(', ') ||
+                      'Items ordered',
+                    total: `₹${o.grandTotal || 0}`,
+                    status: String(o.status || 'PENDING').toUpperCase(),
+                    date: o.createdAt ? new Date(o.createdAt).toLocaleDateString() : 'Recent',
+                  }));
+                  setFoodOrders(mapped);
+                } else {
+                  setFoodOrders([]);
+                }
+              })
+              .catch((error: any) => {
+                if (active && token === useAuthStore.getState().token)
+                  setHistoryErrors((old) => ({
+                    ...old,
+                    0: error?.message || 'Unable to load history',
+                  }));
+              })
+          : Promise.resolve();
 
       // Fetch user rides history
-      const fetchRides = apiClient
-        .get<any>(ApiEndpoints.ride.myRides)
-        .then((res) => {
-          if (!active || token !== useAuthStore.getState().token) return;
-          if (!res.success) throw new Error(res.message || 'Unable to load history');
-          const data = res.data?.data || res.data;
-          if (Array.isArray(data)) {
-            const mapped = data.map((r: any) => ({
-              id: `#${r.rideNumber || `RD-${r.id}`}`,
-              rawId: r.id,
-              vehicle: `${r.vehicleType || 'Ride'} (${r.driver?.registrationNumber || 'Standard'})`,
-              route: `${r.pickupAddress || 'Pickup'} ➔ ${r.dropoffAddress || 'Dropoff'}`,
-              distance: `${r.distanceKm || 0} km`,
-              fare: `₹${r.actualFare || r.estimatedFare || 0}`,
-              status: String(r.status || 'PENDING').toUpperCase(),
-              date: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Recent',
-            }));
-            setRidesList(mapped);
-          } else {
-            setRidesList([]);
-          }
-        })
-        .catch((error: any) => {
-          if (active && token === useAuthStore.getState().token)
-            setHistoryErrors((old) => ({ ...old, 1: error?.message || 'Unable to load history' }));
-        });
+      const fetchRides =
+        activeTab === 1
+          ? apiClient
+              .get<any>(ApiEndpoints.ride.myRides, { headers: { 'Cache-Control': 'no-cache' } })
+              .then((res) => {
+                if (!active || token !== useAuthStore.getState().token) return;
+                if (!res.success) throw new Error(res.message || 'Unable to load history');
+                const data = res.data?.data || res.data;
+                if (Array.isArray(data)) {
+                  const mapped = data.map((r: any) => ({
+                    id: `#${r.rideNumber || `RD-${r.id}`}`,
+                    rawId: r.id,
+                    vehicle: `${r.vehicleType || 'Ride'} (${r.driver?.registrationNumber || 'Standard'})`,
+                    route: `${r.pickupAddress || 'Pickup'} ➔ ${r.dropoffAddress || 'Dropoff'}`,
+                    distance: `${r.distanceKm || 0} km`,
+                    fare: `₹${r.actualFare || r.estimatedFare || 0}`,
+                    status: String(r.status || 'PENDING').toUpperCase(),
+                    date: r.createdAt ? new Date(r.createdAt).toLocaleDateString() : 'Recent',
+                  }));
+                  setRidesList(mapped);
+                } else {
+                  setRidesList([]);
+                }
+              })
+              .catch((error: any) => {
+                if (active && token === useAuthStore.getState().token)
+                  setHistoryErrors((old) => ({
+                    ...old,
+                    1: error?.message || 'Unable to load history',
+                  }));
+              })
+          : Promise.resolve();
 
       // Fetch user marketplace listings
-      const fetchListings = apiClient
-        .get<any>(ApiEndpoints.marketplace.myListings)
-        .then((res) => {
-          if (!active || token !== useAuthStore.getState().token) return;
-          if (!res.success) throw new Error(res.message || 'Unable to load history');
-          const data = res.data?.data || res.data;
-          if (Array.isArray(data)) {
-            const mapped = data.map((l: any) => ({
-              id: String(l.id),
-              title: l.title,
-              price: `₹${l.price}`,
-              views: `${l.viewCount || 0} views`,
-              status: String(l.status || 'ACTIVE').toUpperCase(),
-              date: l.createdAt ? new Date(l.createdAt).toLocaleDateString() : 'Recent',
-            }));
-            setListings(mapped);
-          } else {
-            setListings([]);
-          }
-        })
-        .catch((error: any) => {
-          if (active && token === useAuthStore.getState().token)
-            setHistoryErrors((old) => ({ ...old, 2: error?.message || 'Unable to load history' }));
-        });
+      const fetchListings =
+        activeTab === 2
+          ? apiClient
+              .get<any>(ApiEndpoints.marketplace.myListings, {
+                headers: { 'Cache-Control': 'no-cache' },
+              })
+              .then((res) => {
+                if (!active || token !== useAuthStore.getState().token) return;
+                if (!res.success) throw new Error(res.message || 'Unable to load history');
+                const data = res.data?.data || res.data;
+                if (Array.isArray(data)) {
+                  const mapped = data.map((l: any) => ({
+                    id: String(l.id),
+                    title: l.title,
+                    price: `₹${l.price}`,
+                    views: `${l.viewCount || 0} views`,
+                    status: String(l.status || 'ACTIVE').toUpperCase(),
+                    date: l.createdAt ? new Date(l.createdAt).toLocaleDateString() : 'Recent',
+                  }));
+                  setListings(mapped);
+                } else {
+                  setListings([]);
+                }
+              })
+              .catch((error: any) => {
+                if (active && token === useAuthStore.getState().token)
+                  setHistoryErrors((old) => ({
+                    ...old,
+                    2: error?.message || 'Unable to load history',
+                  }));
+              })
+          : Promise.resolve();
 
       Promise.allSettled([fetchOrders, fetchRides, fetchListings]).finally(() => {
         if (active) setIsLoading(false);
@@ -179,7 +232,9 @@ export const ActivityScreen: React.FC = () => {
       return () => {
         active = false;
       };
-    }, [token]),
+      // The revision is an explicit pull-to-refresh trigger.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [token, activeTab, historyRevision]),
   );
 
   return (
@@ -199,19 +254,15 @@ export const ActivityScreen: React.FC = () => {
       </View>
 
       {/* Tab Switcher */}
-      <View style={styles.tabBar}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={styles.tabBar}
+      >
         {TABS.map((tab, idx) => {
           const isActive = idx === activeTab;
-          const tabLabel =
-            language === 'hi'
-              ? idx === 0
-                ? 'फूड ऑर्डर्स'
-                : idx === 1
-                  ? 'राइड्स'
-                  : idx === 2
-                    ? 'मार्केटप्लेस'
-                    : 'भुगतान'
-              : tab;
+          const tabLabel = language === 'hi' ? HINDI_TABS[idx] : tab;
           return (
             <TouchableOpacity
               key={tab}
@@ -224,16 +275,18 @@ export const ActivityScreen: React.FC = () => {
             </TouchableOpacity>
           );
         })}
-      </View>
+      </ScrollView>
 
       {/* Tab Content */}
       <View style={styles.tabContentContainer}>
-        {!!historyErrors[activeTab] && activeTab !== 3 && (
-          <Text style={[styles.cardSubtitle, { padding: 16 }]}>
-            {historyErrors[activeTab]} · Reopen Activity to retry.
-          </Text>
+        {!!historyErrors[activeTab] && activeTab < 3 && (
+          <TouchableOpacity accessibilityRole="button" onPress={reloadHistory}>
+            <Text style={[styles.cardSubtitle, { padding: 16 }]}>
+              {historyErrors[activeTab]} · Tap to retry.
+            </Text>
+          </TouchableOpacity>
         )}
-        {isLoading && activeTab !== 3 && (
+        {isLoading && activeTab < 3 && (
           <ActivityIndicator color={theme.primary} style={{ padding: 16 }} />
         )}
         {activeTab === 3 && (
@@ -283,9 +336,66 @@ export const ActivityScreen: React.FC = () => {
             )}
           />
         )}
+        {activeTab === 4 && (
+          <FlatList
+            data={stays}
+            keyExtractor={(item) => String(item.id)}
+            contentContainerStyle={styles.listContent}
+            refreshControl={
+              <RefreshControl
+                refreshing={stayBusy}
+                onRefresh={loadStays}
+                tintColor={theme.primary}
+              />
+            }
+            ListHeaderComponent={
+              <View style={{ gap: 8 }}>
+                {!!stayError && <Text style={styles.cardSubtitle}>{stayError}</Text>}
+                <TouchableOpacity
+                  style={styles.emptyButton}
+                  onPress={() => (navigation as any).navigate('HotelMyBookings')}
+                >
+                  <Text style={styles.emptyButtonText}>
+                    {language === 'hi' ? 'बुकिंग प्रबंधित करें' : 'Manage stays'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            }
+            ListEmptyComponent={
+              !stayBusy && !stayError ? (
+                <Text style={styles.cardSubtitle}>No hotel reservations yet.</Text>
+              ) : null
+            }
+            renderItem={({ item }) => (
+              <View style={styles.card}>
+                <View style={styles.cardHeader}>
+                  <Text style={[styles.cardTitle, { flex: 1 }]}>
+                    #{item.id} · {item.hotelName}
+                  </Text>
+                  <StatusBadge status={item.status} />
+                </View>
+                <Text style={styles.cardSubtitle}>
+                  {item.roomName} · {item.city}
+                </Text>
+                <Text style={styles.cardDate}>
+                  {item.arrival} → {item.departure}
+                </Text>
+                <Text style={styles.cardAmount}>₹{Number(item.total).toFixed(2)}</Text>
+                <Text style={styles.cardSubtitle}>Pay at hotel</Text>
+              </View>
+            )}
+          />
+        )}
         {activeTab === 0 && (
           <FlatList
             data={foodOrders}
+            refreshControl={
+              <RefreshControl
+                refreshing={isLoading}
+                onRefresh={reloadHistory}
+                tintColor={theme.primary}
+              />
+            }
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
@@ -326,7 +436,24 @@ export const ActivityScreen: React.FC = () => {
                   <Text style={styles.cardAmount}>{item.total}</Text>
                 </View>
                 <View style={styles.cardActionRow}>
-                  <Text style={styles.cardActionText}>Live Tracking & Restaurant Phone →</Text>
+                  <Text style={styles.cardActionText}>
+                    {item.status === 'DELIVERED' || item.status === 'CANCELLED'
+                      ? 'Order details →'
+                      : 'Live Tracking & Restaurant Phone →'}
+                  </Text>
+                  {item.restaurantId && ['DELIVERED', 'CANCELLED'].includes(item.status) ? (
+                    <TouchableOpacity
+                      accessibilityRole="button"
+                      onPress={(event) => {
+                        event.stopPropagation();
+                        (navigation as any).navigate('RestaurantDetail', {
+                          restaurantId: String(item.restaurantId),
+                        });
+                      }}
+                    >
+                      <Text style={styles.cardActionText}>Order again →</Text>
+                    </TouchableOpacity>
+                  ) : null}
                 </View>
               </TouchableOpacity>
             )}
@@ -336,6 +463,13 @@ export const ActivityScreen: React.FC = () => {
         {activeTab === 1 && (
           <FlatList
             data={ridesList}
+            refreshControl={
+              <RefreshControl
+                refreshing={isLoading}
+                onRefresh={reloadHistory}
+                tintColor={theme.primary}
+              />
+            }
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
@@ -383,6 +517,13 @@ export const ActivityScreen: React.FC = () => {
           <FlatList
             ListHeaderComponent={<OfferHistory />}
             data={listings}
+            refreshControl={
+              <RefreshControl
+                refreshing={isLoading}
+                onRefresh={reloadHistory}
+                tintColor={theme.primary}
+              />
+            }
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}
             ListEmptyComponent={
@@ -457,7 +598,7 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
       paddingHorizontal: spacing.md,
     },
     tabButton: {
-      flex: 1,
+      paddingHorizontal: 14,
       paddingVertical: 12,
       alignItems: 'center',
       borderBottomWidth: 3,

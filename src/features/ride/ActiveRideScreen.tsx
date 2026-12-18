@@ -9,6 +9,7 @@ import {
   StatusBar,
   Alert,
   Linking,
+  Share,
   ActivityIndicator,
   Platform,
 } from 'react-native';
@@ -650,10 +651,43 @@ export const ActiveRideScreen: React.FC = () => {
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Ride Status</Text>
         <TouchableOpacity
           style={styles.sosChip}
+          accessibilityRole="button"
+          accessibilityLabel="Emergency options"
           onPress={() =>
             Alert.alert(
-              'SOS Emergency',
-              'SuperApp Emergency Response team has been alerted with your live trip coordinates.',
+              'Ride safety',
+              'Call emergency services (112) or share your trip details with someone you trust. Zupify does not automatically dispatch emergency responders.',
+              [
+                { text: 'Close', style: 'cancel' },
+                {
+                  text: 'Share trip',
+                  onPress: () => {
+                    const message = [
+                      'My Zupify ride' + (rideNumericId ? ' #' + rideNumericId : ''),
+                      pickupAddress && 'Pickup: ' + pickupAddress,
+                      dropoffAddress && 'Destination: ' + dropoffAddress,
+                      driverName && 'Driver: ' + driverName,
+                      registrationNumber && 'Vehicle: ' + registrationNumber,
+                      'Status: ' + transitStatus,
+                    ]
+                      .filter(Boolean)
+                      .join('\n');
+                    Share.share({ message }).catch(() =>
+                      Alert.alert(
+                        'Unable to share',
+                        'Use your messaging app to share trip details.',
+                      ),
+                    );
+                  },
+                },
+                {
+                  text: 'Call 112',
+                  onPress: () =>
+                    Linking.openURL('tel:112').catch(() =>
+                      Alert.alert('Unable to open dialer', 'Dial 112 directly from your phone.'),
+                    ),
+                },
+              ],
             )
           }
         >

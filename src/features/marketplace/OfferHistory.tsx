@@ -17,26 +17,37 @@ export function OfferHistory({
   const { theme } = useAppTheme();
   const nav = useNavigation<any>();
   const userId = useAuthStore((s) => s.user?.id);
+  const token = useAuthStore((s) => s.token);
+  const [previousToken, setPreviousToken] = useState(token);
   const [rows, setRows] = useState<Offer[]>([]);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
+  if (previousToken !== token) {
+    setPreviousToken(token);
+    setRows([]);
+    setError(false);
+  }
   const saving = useRef(false);
   const version = useRef(0);
   const refresh = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || !token || token !== useAuthStore.getState().token) return;
     const n = ++version.current;
     try {
-      const result = await apiClient.get<{ data: Offer[] }>(ApiEndpoints.marketplace.myOffers, {
-        headers: { 'Cache-Control': 'no-cache' },
-      });
-      if (n === version.current) {
+      const result = await apiClient.get<{ success: boolean; data: Offer[] }>(
+        ApiEndpoints.marketplace.myOffers,
+        {
+          headers: { 'Cache-Control': 'no-cache' },
+        },
+      );
+      if (!result.success || !Array.isArray(result.data)) throw new Error('Unable to load offers');
+      if (n === version.current && token === useAuthStore.getState().token) {
         setRows(result.data ?? []);
         setError(false);
       }
     } catch {
-      if (n === version.current) setError(true);
+      if (n === version.current && token === useAuthStore.getState().token) setError(true);
     }
-  }, [userId]);
+  }, [userId, token]);
   useFocusEffect(
     useCallback(() => {
       void refresh();
@@ -48,7 +59,7 @@ export function OfferHistory({
     }, [refresh]),
   );
   async function update(o: Offer, status: string) {
-    if (saving.current) return;
+    if (saving.current || token !== useAuthStore.getState().token) return;
     saving.current = true;
     setBusy(true);
     try {
@@ -59,7 +70,7 @@ export function OfferHistory({
           offerId: o.id,
           status,
         });
-        onSold?.();
+        if (token === useAuthStore.getState().token) onSold?.();
       } else await apiClient.put(ApiEndpoints.marketplace.updateOfferStatus(o.id), { status });
     } catch (e: any) {
       Alert.alert('Could not update offer', e.message);

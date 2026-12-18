@@ -1,5 +1,13 @@
 import React, { useState, useCallback } from 'react';
-import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import {
+  Alert,
+  RefreshControl,
+  ScrollView,
+  Text,
+  TextInput,
+  TouchableOpacity,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -7,6 +15,7 @@ import { RootStackParamList } from '../../navigation/types';
 import { useAppTheme, contrastText } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { hotelService, Stay, StayAction } from '../../services/hotelService';
+import { useAuthStore } from '../../store/authStore';
 
 export function useStayUI() {
   const { theme } = useAppTheme();
@@ -105,6 +114,14 @@ export function useFeed<T>(fetcher: () => Promise<T[]>) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(true);
   const [revision, refresh] = React.useReducer((x) => x + 1, 0);
+  const token = useAuthStore((s) => s.token);
+  const [previousToken, setPreviousToken] = useState(token);
+  if (previousToken !== token) {
+    setPreviousToken(token);
+    setRows([]);
+    setError('');
+    setBusy(true);
+  }
   useFocusEffect(
     useCallback(() => {
       let current = true;
@@ -112,30 +129,44 @@ export function useFeed<T>(fetcher: () => Promise<T[]>) {
       setError('');
       fetcher()
         .then((items) => {
-          if (current) setRows(items);
+          if (current && token === useAuthStore.getState().token) setRows(items);
         })
         .catch((e) => {
-          if (current) {
+          if (current && token === useAuthStore.getState().token) {
             setError(e.message || 'Please retry');
             setRows([]);
           }
         })
         .finally(() => {
-          if (current) setBusy(false);
+          if (current && token === useAuthStore.getState().token) setBusy(false);
         });
       return () => {
         current = false;
       };
-    }, [fetcher, revision]),
+      // The revision is an explicit pull-to-refresh trigger.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [fetcher, revision, token]),
   );
   return { rows, error, busy, refresh };
 }
 export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: () => void }) {
-  const { text, card, t } = useStayUI();
+  const { text, card, t, field, theme } = useStayUI();
   const { rows, error, busy, refresh } = useFeed(
     useCallback(() => hotelService.bookings(owner), [owner]),
   );
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<'ALL' | Stay['status']>('ALL');
+  const token = useAuthStore((s) => s.token);
+  const pendingAction = React.useRef(false);
+  const filtered = rows.filter(
+    (b) =>
+      (filter === 'ALL' || b.status === filter) &&
+      [b.id, b.hotelName, b.guestName, b.city, b.roomName]
+        .join(' ')
+        .toLowerCase()
+        .includes(query.trim().toLowerCase()),
+  );
   const [today, setToday] = useState(() =>
     new Date(Date.now() + 19800000).toISOString().slice(0, 10),
   );
@@ -148,6 +179,7 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
     }, []),
   );
   function update(stay: Stay, action: StayAction) {
+    if (pendingAction.current) return;
     Alert.alert(
       t('Confirm change', 'पुष्टि करें'),
       stay.hotelName +
@@ -167,13 +199,16 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
         {
           text: t('Confirm', 'पुष्टि करें'),
           onPress: async () => {
+            if (pendingAction.current || token !== useAuthStore.getState().token) return;
+            pendingAction.current = true;
             setSaving(true);
             try {
               await hotelService.update(stay.id, action);
-              refresh();
+              if (token === useAuthStore.getState().token) refresh();
             } catch (e: any) {
               Alert.alert(t('Unable to update', 'अपडेट नहीं हुआ'), e.message);
             } finally {
+              pendingAction.current = false;
               setSaving(false);
             }
           },
@@ -192,7 +227,54 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
       {!busy && !error && !rows.length ? (
         <Text style={text}>{t('No reservations yet.', 'अभी कोई बुकिंग नहीं है।')}</Text>
       ) : null}
-      {rows.map((b) => (
+      {owner && !error && !busy && (
+        <View style={card}>
+          <Text style={{ ...text, fontWeight: '700' }}>
+            {t("Today's arrivals", 'आज का आगमन')}:{' '}
+            {rows.filter((b) => b.status === 'CONFIRMED' && b.arrival === today).length}
+          </Text>
+          <Text style={text}>
+            {t('Currently checked in', 'चेक इन')}:{' '}
+            {rows.filter((b) => b.status === 'CHECKED_IN').length}
+          </Text>
+          <Text style={text}>
+            {t('Completed stay value (pay at hotel)', 'पूर्ण बुकिंग मूल्य')}: ₹
+            {rows
+              .filter((b) => b.status === 'COMPLETED')
+              .reduce((sum, b) => sum + Number(b.total), 0)
+              .toFixed(2)}
+          </Text>
+        </View>
+      )}
+      <TextInput
+        style={field}
+        accessibilityLabel={t('Search bookings', 'बुकिंग खोजें')}
+        placeholder={t('Search bookings', 'बुकिंग खोजें')}
+        placeholderTextColor={theme.textSecondary}
+        value={query}
+        onChangeText={setQuery}
+      />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {(['ALL', 'CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELLED'] as const).map((status) => (
+          <TouchableOpacity
+            key={status}
+            accessibilityRole="button"
+            accessibilityState={{ selected: status === filter }}
+            onPress={() => setFilter(status)}
+            style={{
+              ...card,
+              padding: 8,
+              borderColor: status === filter ? theme.primary : theme.cardBorder,
+            }}
+          >
+            <Text style={text}>{status.replace('_', ' ')}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+      {!busy && !error && rows.length > 0 && !filtered.length ? (
+        <Text style={text}>{t('No matching bookings.', 'कोई बुकिंग नहीं मिली।')}</Text>
+      ) : null}
+      {filtered.map((b) => (
         <View key={b.id} style={card}>
           <Text style={{ ...text, fontWeight: 'bold' }}>
             #{b.id} · {b.hotelName}

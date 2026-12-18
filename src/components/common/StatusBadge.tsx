@@ -22,12 +22,14 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ text, status, color, t
       case 'REQUESTED':
         return theme.warning;
       case 'ACCEPTED':
+      case 'CONFIRMED':
       case 'ASSIGNED':
       case 'PREPARING':
       case 'ARRIVING':
         return theme.info;
       case 'READY':
       case 'STARTED':
+      case 'CHECKED_IN':
       case 'PICKED_UP':
         return theme.primary;
       case 'PAID':

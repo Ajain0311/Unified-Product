@@ -24,24 +24,42 @@ interface AdminDashboardHomeProps {
 
 export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigation }) => {
   const { theme, isDark, toggleTheme, allowUserThemeSwitch } = useAppTheme();
+  const [loadError, setLoadError] = useState('');
   const [data, setData] = useState<AdminDashboardData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const logout = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
+  const token = useAuthStore((state) => state.token);
+  const [previousToken, setPreviousToken] = useState(token);
+  if (previousToken !== token) {
+    setPreviousToken(token);
+    setData(null);
+    setLoadError('');
+    setIsLoading(true);
+  }
 
   const fetchDashboard = useCallback(async () => {
     try {
-      const res = await apiClient.get<any>('/admin/dashboard');
+      const res = await apiClient.get<any>('/admin/dashboard', {
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      if (token !== useAuthStore.getState().token) return;
       const payload = res.data?.data || res.data;
+      if (!res.success || !payload || !Number.isFinite(payload.totalUsers))
+        throw new Error(res.message || 'Could not load platform metrics.');
       setData(payload);
+      setLoadError('');
     } catch (err: any) {
-      console.warn('[AdminDashboardHome] Error fetching dashboard data:', err.message);
+      if (token === useAuthStore.getState().token)
+        setLoadError(err.message || 'Could not load platform metrics.');
     } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      if (token === useAuthStore.getState().token) {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      }
     }
-  }, []);
+  }, [token]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -144,6 +162,21 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
         </View>
       </View>
 
+      {!!loadError && (
+        <TouchableOpacity
+          accessibilityRole="button"
+          onPress={() => {
+            setIsRefreshing(true);
+            void fetchDashboard();
+          }}
+          style={[styles.revenueCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+        >
+          <Text style={{ color: theme.textPrimary }}>
+            {data ? 'Metrics may be out of date.' : 'Metrics unavailable.'} {loadError} Tap to
+            retry.
+          </Text>
+        </TouchableOpacity>
+      )}
       {/* KPI Cards Grid */}
       <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>PLATFORM METRICS</Text>
       <View style={styles.kpiGrid}>
@@ -152,7 +185,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="people" size={22} color="#3B82F6" />
           </View>
           <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
-            {data?.totalUsers ?? 0}
+            {data?.totalUsers ?? '—'}
           </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Total Users</Text>
         </View>
@@ -167,7 +200,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="car" size={22} color={AppColors.secondary} />
           </View>
           <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
-            {data?.activeDrivers ?? 0}
+            {data?.activeDrivers ?? '—'}
           </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Active Drivers</Text>
         </View>
@@ -179,7 +212,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="restaurant" size={22} color={AppColors.yellow} />
           </View>
           <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
-            {data?.totalRestaurants ?? 0}
+            {data?.totalRestaurants ?? '—'}
           </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Restaurants</Text>
         </View>
@@ -191,10 +224,27 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="bag-handle" size={22} color={AppColors.primary} />
           </View>
           <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
-            {data?.activeListings ?? 0}
+            {data?.activeListings ?? '—'}
           </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Marketplace Ads</Text>
         </View>
+        {(
+          [
+            ['Food orders', data?.totalFoodOrders, 'restaurant'],
+            ['Ride bookings', data?.totalRides, 'car'],
+          ] as const
+        ).map(([label, value, icon]) => (
+          <View
+            key={label}
+            style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+          >
+            <View style={[styles.kpiIconWrapper, { backgroundColor: theme.surfaceLight }]}>
+              <Ionicons name={icon} size={22} color={theme.primary} />
+            </View>
+            <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{value ?? '—'}</Text>
+            <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>{label}</Text>
+          </View>
+        ))}
       </View>
 
       {/* Revenue Snapshot Card */}
@@ -209,7 +259,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           <View style={styles.revenueCol}>
             <Text style={[styles.revenueSublabel, { color: theme.textSecondary }]}>Food Sales</Text>
             <Text style={[styles.revenueValue, { color: theme.textPrimary }]}>
-              ₹{data?.grossFoodSales?.toLocaleString() ?? 0}
+              ₹{data?.grossFoodSales?.toLocaleString() ?? '—'}
             </Text>
           </View>
           <View style={[styles.revenueDivider, { backgroundColor: theme.border }]} />
@@ -218,7 +268,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
               Ride Volume
             </Text>
             <Text style={[styles.revenueValue, { color: theme.textPrimary }]}>
-              ₹{data?.grossRideFares?.toLocaleString() ?? 0}
+              ₹{data?.grossRideFares?.toLocaleString() ?? '—'}
             </Text>
           </View>
           <View style={[styles.revenueDivider, { backgroundColor: theme.border }]} />
@@ -227,7 +277,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
               Recorded Commission
             </Text>
             <Text style={[styles.revenueValue, { color: AppColors.primary }]}>
-              ₹{data?.platformRevenue?.toLocaleString() ?? 0}
+              ₹{data?.platformRevenue?.toLocaleString() ?? '—'}
             </Text>
           </View>
         </View>
