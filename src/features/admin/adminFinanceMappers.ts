@@ -19,13 +19,13 @@ export function mapHotelCommission(raw: any) {
       raw?.configuredRatePercent ??
         raw?.ConfiguredRatePercent ??
         raw?.effectiveCommissionRatePercent ??
-        15
+        15,
     ),
     deliveredOrdersCount: num(raw?.deliveredOrdersCount ?? raw?.DeliveredOrdersCount),
     grossSales: num(raw?.grossDeliveredSales ?? raw?.GrossDeliveredSales ?? raw?.grossSalesAmount),
     totalCommission: num(raw?.totalCommissionEarned ?? raw?.TotalCommissionEarned),
     pendingBalance: num(
-      raw?.pendingCommissionBalance ?? raw?.PendingCommissionBalance ?? raw?.pendingBalance
+      raw?.pendingCommissionBalance ?? raw?.PendingCommissionBalance ?? raw?.pendingBalance,
     ),
     settledAmount: num(raw?.settledCommissionAmount ?? raw?.SettledCommissionAmount),
     onlineSalesAmount: num(raw?.onlineSalesAmount ?? raw?.OnlineSalesAmount),
@@ -42,14 +42,17 @@ export function mapSettlementBatch(raw: any) {
     id: Number(raw?.id ?? raw?.Id ?? 0),
     restaurantId: Number(raw?.restaurantId ?? raw?.RestaurantId ?? 0),
     restaurantName: String(
-      restaurant?.name ?? restaurant?.Name ?? raw?.restaurantName ?? `Restaurant #${raw?.restaurantId ?? ''}`
+      restaurant?.name ??
+        restaurant?.Name ??
+        raw?.restaurantName ??
+        `Restaurant #${raw?.restaurantId ?? ''}`,
     ),
     batchNumber: String(raw?.batchNumber ?? raw?.BatchNumber ?? `BATCH-${raw?.id ?? ''}`),
     amount: num(
       raw?.totalCommissionAmount ??
         raw?.TotalCommissionAmount ??
         raw?.totalSettledAmount ??
-        raw?.amount
+        raw?.amount,
     ),
     status: String(raw?.status ?? raw?.Status ?? 'PENDING'),
     reference: String(raw?.referenceProof ?? raw?.ReferenceProof ?? raw?.collectionReference ?? ''),
@@ -78,14 +81,16 @@ export function mapRideFareRule(raw: any): MappedFareRule {
     vehicleType: String(raw?.vehicleType ?? raw?.VehicleType ?? '').toUpperCase(),
     baseFare: num(raw?.baseFare ?? raw?.BaseFare),
     minimumFare: num(raw?.minimumFare ?? raw?.MinimumFare),
-    includedDistanceKm: num(raw?.includedDistanceKm ?? raw?.IncludedDistanceKm ?? raw?.baseDistanceKm),
+    includedDistanceKm: num(
+      raw?.includedDistanceKm ?? raw?.IncludedDistanceKm ?? raw?.baseDistanceKm,
+    ),
     perKmRate: num(raw?.perKmRate ?? raw?.PerKmRate),
     perMinuteRate: num(raw?.perMinuteRate ?? raw?.PerMinuteRate),
     bookingFee: num(raw?.bookingFee ?? raw?.BookingFee),
     platformFee: num(raw?.platformFee ?? raw?.PlatformFee),
     taxPercentage: num(raw?.taxPercentage ?? raw?.TaxPercentage ?? raw?.taxPercent),
     nightSurchargePercent: num(
-      raw?.nightSurchargePercent ?? raw?.NightSurchargePercent ?? raw?.nightSurchargeMultiplier
+      raw?.nightSurchargePercent ?? raw?.NightSurchargePercent ?? raw?.nightSurchargeMultiplier,
     ),
     peakMultiplier: num(raw?.peakMultiplier ?? raw?.PeakMultiplier ?? raw?.surgeMultiplier, 1),
     isActive: raw?.isActive !== false && raw?.IsActive !== false,

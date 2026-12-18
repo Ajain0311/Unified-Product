@@ -43,7 +43,9 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchDrivers(); }, 0);
+    const timer = setTimeout(() => {
+      void fetchDrivers();
+    }, 0);
     return () => clearTimeout(timer);
   }, [fetchDrivers]);
 
@@ -57,11 +59,11 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
       });
 
       setDrivers((prev) =>
-        prev.map((d) => (d.id === driver.id ? { ...d, isVerified: updated } : d))
+        prev.map((d) => (d.id === driver.id ? { ...d, isVerified: updated } : d)),
       );
       Alert.alert(
         'Verification Updated',
-        `Driver ${driver.driverName} is now ${updated ? 'VERIFIED' : 'UNVERIFIED'}`
+        `Driver ${driver.driverName} is now ${updated ? 'VERIFIED' : 'UNVERIFIED'}`,
       );
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Could not update verification');
@@ -77,9 +79,7 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
         isActive: updated,
       });
 
-      setDrivers((prev) =>
-        prev.map((d) => (d.id === driver.id ? { ...d, isActive: updated } : d))
-      );
+      setDrivers((prev) => prev.map((d) => (d.id === driver.id ? { ...d, isActive: updated } : d)));
       Alert.alert('Status Updated', `Driver ${driver.driverName} duty status updated`);
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Could not update driver status');
@@ -145,7 +145,9 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
         <View style={styles.cardFooter}>
           <View style={styles.statsCol}>
             <Text style={styles.statsLabel}>Rating</Text>
-            <Text style={[styles.statsValue, { color: AppColors.yellow }]}>★ {item.rating ?? 5.0}</Text>
+            <Text style={[styles.statsValue, { color: AppColors.yellow }]}>
+              ★ {item.rating ?? 5.0}
+            </Text>
           </View>
           <View style={styles.statsCol}>
             <Text style={styles.statsLabel}>Total Rides</Text>
@@ -181,7 +183,12 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="chevron-back" size={22} color="#FFFFFF" />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Driver Fleet</Text>
@@ -230,7 +237,9 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
             <View style={styles.emptyContainer}>
               <Ionicons name="car-outline" size={48} color={AppColors.border} />
               <Text style={styles.emptyTitle}>No Drivers Found</Text>
-              <Text style={styles.emptySubtitle}>No drivers currently match this filter criteria</Text>
+              <Text style={styles.emptySubtitle}>
+                No drivers currently match this filter criteria
+              </Text>
             </View>
           }
         />
@@ -239,191 +248,192 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
   );
 };
 
-const createStyles = (AppColors: LegacyPalette) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: AppColors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderColor: AppColors.border,
-    backgroundColor: AppColors.surface,
-  },
-  backBtn: {
-    padding: 6,
-    borderRadius: 8,
-    backgroundColor: AppColors.surfaceLight,
-  },
-  headerTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    padding: 14,
-    gap: 8,
-  },
-  filterChip: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    borderRadius: 10,
-    backgroundColor: AppColors.surface,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  filterChipActive: {
-    backgroundColor: AppColors.secondary,
-    borderColor: AppColors.secondary,
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: AppColors.textSecondary,
-  },
-  filterChipTextActive: {
-    color: '#FFFFFF',
-  },
-  listContent: {
-    padding: 14,
-    gap: 12,
-  },
-  card: {
-    backgroundColor: AppColors.surface,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: AppColors.border,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  avatarBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: '#00C85315',
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 12,
-  },
-  headerInfo: {
-    flex: 1,
-  },
-  nameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  driverName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-  },
-  onlineBadge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-  },
-  onlineBadgeText: {
-    fontSize: 9,
-    fontWeight: '800',
-  },
-  phoneText: {
-    fontSize: 12,
-    color: AppColors.textSecondary,
-    marginTop: 2,
-  },
-  vehicleBox: {
-    backgroundColor: AppColors.surfaceLight,
-    padding: 8,
-    borderRadius: 8,
-    marginBottom: 12,
-  },
-  vehicleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  vehicleText: {
-    fontSize: 12,
-    color: AppColors.textPrimary,
-    fontWeight: '500',
-  },
-  cardFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    borderTopWidth: 1,
-    borderColor: AppColors.border,
-    paddingTop: 10,
-  },
-  statsCol: {
-    alignItems: 'center',
-  },
-  statsLabel: {
-    fontSize: 11,
-    color: AppColors.textSecondary,
-    marginBottom: 2,
-  },
-  statsValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-  },
-  verifyBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-    gap: 6,
-    borderWidth: 1,
-  },
-  verifyBtnApproved: {
-    backgroundColor: '#00C85315',
-    borderColor: AppColors.secondary,
-  },
-  verifyBtnPending: {
-    backgroundColor: '#FFD74015',
-    borderColor: AppColors.yellow,
-  },
-  verifyBtnText: {
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  centerContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 10,
-    color: AppColors.textSecondary,
-    fontSize: 13,
-  },
-  emptyContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: AppColors.textPrimary,
-    marginTop: 12,
-  },
-  emptySubtitle: {
-    fontSize: 13,
-    color: AppColors.textSecondary,
-    marginTop: 4,
-    textAlign: 'center',
-  },
-});
+const createStyles = (AppColors: LegacyPalette) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: AppColors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      borderBottomWidth: 1,
+      borderColor: AppColors.border,
+      backgroundColor: AppColors.surface,
+    },
+    backBtn: {
+      padding: 6,
+      borderRadius: 8,
+      backgroundColor: AppColors.surfaceLight,
+    },
+    headerTitle: {
+      fontSize: 18,
+      fontWeight: '700',
+      color: AppColors.textPrimary,
+    },
+    filterRow: {
+      flexDirection: 'row',
+      padding: 14,
+      gap: 8,
+    },
+    filterChip: {
+      flex: 1,
+      paddingVertical: 8,
+      alignItems: 'center',
+      borderRadius: 10,
+      backgroundColor: AppColors.surface,
+      borderWidth: 1,
+      borderColor: AppColors.border,
+    },
+    filterChipActive: {
+      backgroundColor: AppColors.secondary,
+      borderColor: AppColors.secondary,
+    },
+    filterChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: AppColors.textSecondary,
+    },
+    filterChipTextActive: {
+      color: '#FFFFFF',
+    },
+    listContent: {
+      padding: 14,
+      gap: 12,
+    },
+    card: {
+      backgroundColor: AppColors.surface,
+      borderRadius: 14,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: AppColors.border,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 10,
+    },
+    avatarBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: '#00C85315',
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginRight: 12,
+    },
+    headerInfo: {
+      flex: 1,
+    },
+    nameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    driverName: {
+      fontSize: 15,
+      fontWeight: '700',
+      color: AppColors.textPrimary,
+    },
+    onlineBadge: {
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    onlineBadgeText: {
+      fontSize: 9,
+      fontWeight: '800',
+    },
+    phoneText: {
+      fontSize: 12,
+      color: AppColors.textSecondary,
+      marginTop: 2,
+    },
+    vehicleBox: {
+      backgroundColor: AppColors.surfaceLight,
+      padding: 8,
+      borderRadius: 8,
+      marginBottom: 12,
+    },
+    vehicleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    vehicleText: {
+      fontSize: 12,
+      color: AppColors.textPrimary,
+      fontWeight: '500',
+    },
+    cardFooter: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      borderTopWidth: 1,
+      borderColor: AppColors.border,
+      paddingTop: 10,
+    },
+    statsCol: {
+      alignItems: 'center',
+    },
+    statsLabel: {
+      fontSize: 11,
+      color: AppColors.textSecondary,
+      marginBottom: 2,
+    },
+    statsValue: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: AppColors.textPrimary,
+    },
+    verifyBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: 8,
+      gap: 6,
+      borderWidth: 1,
+    },
+    verifyBtnApproved: {
+      backgroundColor: '#00C85315',
+      borderColor: AppColors.secondary,
+    },
+    verifyBtnPending: {
+      backgroundColor: '#FFD74015',
+      borderColor: AppColors.yellow,
+    },
+    verifyBtnText: {
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    centerContainer: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    loadingText: {
+      marginTop: 10,
+      color: AppColors.textSecondary,
+      fontSize: 13,
+    },
+    emptyContainer: {
+      padding: 40,
+      alignItems: 'center',
+    },
+    emptyTitle: {
+      fontSize: 16,
+      fontWeight: '700',
+      color: AppColors.textPrimary,
+      marginTop: 12,
+    },
+    emptySubtitle: {
+      fontSize: 13,
+      color: AppColors.textSecondary,
+      marginTop: 4,
+      textAlign: 'center',
+    },
+  });

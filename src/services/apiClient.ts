@@ -54,12 +54,12 @@ interface CacheEntry {
 }
 
 const CACHEABLE_PREFIXES: Record<string, number> = {
-  'banners': 60000,
-  'categories': 120000,
-  'restaurants': 30000,
-  'config': 300000,
-  'support': 120000,
-  'addresses': 30000,
+  banners: 60000,
+  categories: 120000,
+  restaurants: 30000,
+  config: 300000,
+  support: 120000,
+  addresses: 30000,
 };
 
 class ApiClient {
@@ -125,8 +125,11 @@ class ApiClient {
         }
 
         const method = config.method?.toLowerCase();
-        if (method && ['post', 'put', 'patch', 'delete'].includes(method) &&
-            !config.headers['Idempotency-Key']) {
+        if (
+          method &&
+          ['post', 'put', 'patch', 'delete'].includes(method) &&
+          !config.headers['Idempotency-Key']
+        ) {
           config.headers['Idempotency-Key'] = createIdempotencyKey();
         }
 
@@ -141,12 +144,14 @@ class ApiClient {
         }
 
         if (AppEnvironment.enableLogging) {
-          console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
+          console.log(
+            `[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`,
+          );
         }
 
         return config;
       },
-      (error) => Promise.reject(this.normalizeError(error))
+      (error) => Promise.reject(this.normalizeError(error)),
     );
 
     // Response interceptor: handle 401, server down, and timeouts
@@ -162,8 +167,11 @@ class ApiClient {
 
         // Ordinary network errors should NEVER trigger logout
         const requestConfig = error.config as AppRequestConfig | undefined;
-        if (normalized.isUnauthorized && !requestConfig?.suppressAuthPrompt &&
-            requestConfig?.requestIdentity === await storage.getToken()) {
+        if (
+          normalized.isUnauthorized &&
+          !requestConfig?.suppressAuthPrompt &&
+          requestConfig?.requestIdentity === (await storage.getToken())
+        ) {
           if (this.onUnauthorizedCallback) {
             this.onUnauthorizedCallback();
           }
@@ -174,7 +182,7 @@ class ApiClient {
         }
 
         return Promise.reject(normalized);
-      }
+      },
     );
   }
 
@@ -199,12 +207,12 @@ class ApiClient {
         if (!this.isDeviceOnline) {
           return new ApiError(
             'No internet connection. Please verify your device is connected to Wi-Fi or mobile data.',
-            { isNetworkError: true, isOffline: true }
+            { isNetworkError: true, isOffline: true },
           );
         }
         return new ApiError(
           'Unable to reach the SuperApp server. Please verify your network or try again in a few moments.',
-          { isNetworkError: true, isServerDown: true }
+          { isNetworkError: true, isServerDown: true },
         );
       }
 
@@ -218,7 +226,10 @@ class ApiClient {
       if (typeof data === 'string') {
         message = data;
       } else if (data) {
-        message = data.message || data.title || (data.errors ? Object.values(data.errors).flat().join(', ') : message);
+        message =
+          data.message ||
+          data.title ||
+          (data.errors ? Object.values(data.errors).flat().join(', ') : message);
         if (Array.isArray(data.errors)) {
           errors = data.errors;
         }
@@ -232,11 +243,15 @@ class ApiClient {
       }
 
       if (status === 403) {
-        return new ApiError(message || 'You do not have permission to perform this action.', { statusCode: 403 });
+        return new ApiError(message || 'You do not have permission to perform this action.', {
+          statusCode: 403,
+        });
       }
 
       if (status === 404) {
-        return new ApiError(message || 'The requested resource was not found.', { statusCode: 404 });
+        return new ApiError(message || 'The requested resource was not found.', {
+          statusCode: 404,
+        });
       }
 
       if (status >= 500) {
@@ -299,13 +314,25 @@ class ApiClient {
 
     const promise = (async () => {
       try {
-        const response = await this.client.get<T>(url, { ...config, requestIdentity: identity } as AppRequestConfig);
-        if (identity !== await storage.getToken()) throw new ApiError('Session changed. Please retry.');
+        const response = await this.client.get<T>(url, {
+          ...config,
+          requestIdentity: identity,
+        } as AppRequestConfig);
+        if (identity !== (await storage.getToken()))
+          throw new ApiError('Session changed. Please retry.');
         const data = response.data;
 
         // Auto-cache common read feeds
         for (const [prefix, ttl] of Object.entries(CACHEABLE_PREFIXES)) {
-          if (!isNoCache && generation === this.generation && url.replace(/^\/api\//, '/').split('?')[0].split('/').filter(Boolean)[0] === prefix) {
+          if (
+            !isNoCache &&
+            generation === this.generation &&
+            url
+              .replace(/^\/api\//, '/')
+              .split('?')[0]
+              .split('/')
+              .filter(Boolean)[0] === prefix
+          ) {
             if (this.cache.size >= 100) this.cache.delete(this.cache.keys().next().value!);
             this.cache.set(cacheKey, { data, timestamp: Date.now(), ttlMs: ttl });
             break;

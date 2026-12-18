@@ -25,7 +25,9 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <View style={[styles.iconCircle, { backgroundColor: theme.surfaceLight }]}>
         <Ionicons name={icon} size={48} color={theme.textTertiary} />
       </View>
-      <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>
+        {title}
+      </Text>
       <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>
       {actionText && onAction && (
         <View style={styles.actionContainer}>

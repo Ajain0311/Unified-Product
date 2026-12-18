@@ -46,7 +46,9 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void loadData(); }, 0);
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
     return () => clearTimeout(timer);
   }, [loadData]);
 
@@ -57,7 +59,9 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
       setIsOpen(updated);
       Alert.alert(
         updated ? 'Restaurant Open' : 'Restaurant Closed',
-        updated ? 'Customers can now place orders from your menu.' : 'Your restaurant is marked closed in the customer app.'
+        updated
+          ? 'Customers can now place orders from your menu.'
+          : 'Your restaurant is marked closed in the customer app.',
       );
     } catch (e: any) {
       Alert.alert('Status Error', e.message || 'Could not update restaurant status');
@@ -79,7 +83,16 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); loadData(); }} tintColor="#F59E0B" />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              setIsRefreshing(true);
+              loadData();
+            }}
+            tintColor="#F59E0B"
+          />
+        }
       >
         {/* Restaurant Header Card */}
         <View style={styles.headerCard}>
@@ -88,7 +101,9 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
               <Ionicons name="restaurant" size={26} color="#FFFFFF" />
             </View>
             <View style={styles.restaurantInfo}>
-              <Text style={styles.restaurantName}>{dashboard?.restaurantName || restaurant?.name || 'My Kitchen'}</Text>
+              <Text style={styles.restaurantName}>
+                {dashboard?.restaurantName || restaurant?.name || 'My Kitchen'}
+              </Text>
               <Text style={styles.restaurantAddress}>{restaurant?.city || 'Operational Hub'}</Text>
             </View>
 
@@ -133,7 +148,9 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             <View style={[styles.kpiIcon, { backgroundColor: '#EF444420' }]}>
               <Ionicons name="flame" size={20} color="#EF4444" />
             </View>
-            <Text style={[styles.kpiValue, { color: '#EF4444' }]}>{dashboard?.pendingOrdersCount || 0}</Text>
+            <Text style={[styles.kpiValue, { color: '#EF4444' }]}>
+              {dashboard?.pendingOrdersCount || 0}
+            </Text>
             <Text style={styles.kpiLabel}>Pending in Kitchen</Text>
           </View>
 
@@ -160,7 +177,9 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             </View>
             <View style={styles.actionText}>
               <Text style={styles.actionTitle}>Kitchen Orders Queue</Text>
-              <Text style={styles.actionSubtitle}>Accept incoming orders, update prep progress</Text>
+              <Text style={styles.actionSubtitle}>
+                Accept incoming orders, update prep progress
+              </Text>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.textTertiary} />
           </TouchableOpacity>
@@ -200,147 +219,163 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   );
 };
 
-const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  centerBox: {
-    flex: 1,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  container: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  headerCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.1, shadowRadius: 8 },
-      android: { elevation: 4 },
-      web: { boxShadow: '0 4px 12px rgba(0,0,0,0.05)' } as any,
-    }),
-  },
-  restaurantRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  iconBox: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: '#F59E0B',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  restaurantInfo: {
-    flex: 1,
-  },
-  restaurantName: {
-    ...typography.h4,
-    color: colors.textPrimary,
-  },
-  restaurantAddress: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  switchBox: {
-    alignItems: 'center',
-    marginLeft: spacing.sm,
-  },
-  switchLabel: {
-    fontSize: 10,
-    fontWeight: '800',
-    marginBottom: 4,
-    letterSpacing: 0.5,
-  },
-  kpiGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  kpiCard: {
-    width: '48%',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4 },
-      android: { elevation: 2 },
-      web: { boxShadow: '0 2px 8px rgba(0,0,0,0.03)' } as any,
-    }),
-  },
-  kpiIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  kpiValue: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  kpiLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 4,
-  },
-  actionsSection: {
-    marginTop: spacing.xs,
-  },
-  sectionTitle: {
-    ...typography.h3,
-    color: colors.textPrimary,
-    marginBottom: spacing.sm,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-    ...Platform.select({
-      ios: { shadowColor: '#000', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.05, shadowRadius: 4 },
-      android: { elevation: 2 },
-      web: { boxShadow: '0 2px 8px rgba(0,0,0,0.03)' } as any,
-    }),
-  },
-  actionIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: spacing.md,
-  },
-  actionText: {
-    flex: 1,
-  },
-  actionTitle: {
-    ...typography.h4,
-    color: colors.textPrimary,
-  },
-  actionSubtitle: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-});
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centerBox: {
+      flex: 1,
+      backgroundColor: colors.background,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    container: {
+      padding: spacing.md,
+      paddingBottom: spacing.xxl,
+    },
+    headerCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: spacing.md,
+      marginBottom: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.1,
+          shadowRadius: 8,
+        },
+        android: { elevation: 4 },
+        web: { boxShadow: '0 4px 12px rgba(0,0,0,0.05)' } as any,
+      }),
+    },
+    restaurantRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    iconBox: {
+      width: 50,
+      height: 50,
+      borderRadius: 14,
+      backgroundColor: '#F59E0B',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    restaurantInfo: {
+      flex: 1,
+    },
+    restaurantName: {
+      ...typography.h4,
+      color: colors.textPrimary,
+    },
+    restaurantAddress: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    switchBox: {
+      alignItems: 'center',
+      marginLeft: spacing.sm,
+    },
+    switchLabel: {
+      fontSize: 10,
+      fontWeight: '800',
+      marginBottom: 4,
+      letterSpacing: 0.5,
+    },
+    kpiGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.sm,
+      marginBottom: spacing.lg,
+    },
+    kpiCard: {
+      width: '48%',
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+        },
+        android: { elevation: 2 },
+        web: { boxShadow: '0 2px 8px rgba(0,0,0,0.03)' } as any,
+      }),
+    },
+    kpiIcon: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.sm,
+    },
+    kpiValue: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    kpiLabel: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      marginTop: 4,
+    },
+    actionsSection: {
+      marginTop: spacing.xs,
+    },
+    sectionTitle: {
+      ...typography.h3,
+      color: colors.textPrimary,
+      marginBottom: spacing.sm,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
+        },
+        android: { elevation: 2 },
+        web: { boxShadow: '0 2px 8px rgba(0,0,0,0.03)' } as any,
+      }),
+    },
+    actionIconBox: {
+      width: 44,
+      height: 44,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: spacing.md,
+    },
+    actionText: {
+      flex: 1,
+    },
+    actionTitle: {
+      ...typography.h4,
+      color: colors.textPrimary,
+    },
+    actionSubtitle: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+  });

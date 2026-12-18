@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  RefreshControl,
+  ActivityIndicator,
+  Alert,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../theme/colors';
 import { useAppTheme } from '../../theme/themeStore';
@@ -35,7 +44,9 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchDashboard(); }, 0);
+    const timer = setTimeout(() => {
+      void fetchDashboard();
+    }, 0);
     return () => clearTimeout(timer);
   }, [fetchDashboard]);
 
@@ -73,7 +84,9 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
     return (
       <View style={[styles.centerContainer, { backgroundColor: theme.background }]}>
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading Platform Metrics...</Text>
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+          Loading Platform Metrics...
+        </Text>
       </View>
     );
   }
@@ -111,11 +124,18 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           {allowUserThemeSwitch && (
             <TouchableOpacity
-              style={[styles.themeBtn, { backgroundColor: theme.surfaceLight, borderColor: theme.border }]}
+              style={[
+                styles.themeBtn,
+                { backgroundColor: theme.surfaceLight, borderColor: theme.border },
+              ]}
               onPress={toggleTheme}
               activeOpacity={0.8}
             >
-              <Ionicons name={isDark ? 'sunny' : 'moon'} size={18} color={isDark ? '#F59E0B' : '#6366F1'} />
+              <Ionicons
+                name={isDark ? 'sunny' : 'moon'}
+                size={18}
+                color={isDark ? '#F59E0B' : '#6366F1'}
+              />
             </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
@@ -131,37 +151,56 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           <View style={[styles.kpiIconWrapper, { backgroundColor: '#3B82F620' }]}>
             <Ionicons name="people" size={22} color="#3B82F6" />
           </View>
-          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{data?.totalUsers ?? 0}</Text>
+          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
+            {data?.totalUsers ?? 0}
+          </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Total Users</Text>
         </View>
 
-        <View style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: AppColors.secondary }]}>
+        <View
+          style={[
+            styles.kpiCard,
+            { backgroundColor: theme.card, borderColor: AppColors.secondary },
+          ]}
+        >
           <View style={[styles.kpiIconWrapper, { backgroundColor: AppColors.secondary + '20' }]}>
             <Ionicons name="car" size={22} color={AppColors.secondary} />
           </View>
-          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{data?.activeDrivers ?? 0}</Text>
+          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
+            {data?.activeDrivers ?? 0}
+          </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Active Drivers</Text>
         </View>
 
-        <View style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: AppColors.yellow }]}>
+        <View
+          style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: AppColors.yellow }]}
+        >
           <View style={[styles.kpiIconWrapper, { backgroundColor: AppColors.yellow + '20' }]}>
             <Ionicons name="restaurant" size={22} color={AppColors.yellow} />
           </View>
-          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{data?.totalRestaurants ?? 0}</Text>
+          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
+            {data?.totalRestaurants ?? 0}
+          </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Restaurants</Text>
         </View>
 
-        <View style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: AppColors.primary }]}>
+        <View
+          style={[styles.kpiCard, { backgroundColor: theme.card, borderColor: AppColors.primary }]}
+        >
           <View style={[styles.kpiIconWrapper, { backgroundColor: AppColors.primary + '20' }]}>
             <Ionicons name="bag-handle" size={22} color={AppColors.primary} />
           </View>
-          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>{data?.activeListings ?? 0}</Text>
+          <Text style={[styles.kpiValue, { color: theme.textPrimary }]}>
+            {data?.activeListings ?? 0}
+          </Text>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Marketplace Ads</Text>
         </View>
       </View>
 
       {/* Revenue Snapshot Card */}
-      <View style={[styles.revenueCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+      <View
+        style={[styles.revenueCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+      >
         <View style={styles.revenueHeader}>
           <Ionicons name="wallet-outline" size={18} color={AppColors.primary} />
           <Text style={styles.revenueHeaderText}>FINANCIAL SUMMARY</Text>
@@ -169,16 +208,24 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
         <View style={styles.revenueRow}>
           <View style={styles.revenueCol}>
             <Text style={[styles.revenueSublabel, { color: theme.textSecondary }]}>Food Sales</Text>
-            <Text style={[styles.revenueValue, { color: theme.textPrimary }]}>₹{data?.grossFoodSales?.toLocaleString() ?? 0}</Text>
+            <Text style={[styles.revenueValue, { color: theme.textPrimary }]}>
+              ₹{data?.grossFoodSales?.toLocaleString() ?? 0}
+            </Text>
           </View>
           <View style={[styles.revenueDivider, { backgroundColor: theme.border }]} />
           <View style={styles.revenueCol}>
-            <Text style={[styles.revenueSublabel, { color: theme.textSecondary }]}>Ride Volume</Text>
-            <Text style={[styles.revenueValue, { color: theme.textPrimary }]}>₹{data?.grossRideFares?.toLocaleString() ?? 0}</Text>
+            <Text style={[styles.revenueSublabel, { color: theme.textSecondary }]}>
+              Ride Volume
+            </Text>
+            <Text style={[styles.revenueValue, { color: theme.textPrimary }]}>
+              ₹{data?.grossRideFares?.toLocaleString() ?? 0}
+            </Text>
           </View>
           <View style={[styles.revenueDivider, { backgroundColor: theme.border }]} />
           <View style={styles.revenueCol}>
-            <Text style={[styles.revenueSublabel, { color: AppColors.primary }]}>Recorded Commission</Text>
+            <Text style={[styles.revenueSublabel, { color: AppColors.primary }]}>
+              Recorded Commission
+            </Text>
             <Text style={[styles.revenueValue, { color: AppColors.primary }]}>
               ₹{data?.platformRevenue?.toLocaleString() ?? 0}
             </Text>
@@ -187,10 +234,15 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
       </View>
 
       {/* Quick Navigation Cards */}
-      <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>MANAGEMENT SECTIONS</Text>
+      <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>
+        MANAGEMENT SECTIONS
+      </Text>
       <View style={styles.navGrid}>
         <TouchableOpacity
-          style={[styles.navCard, { backgroundColor: isDark ? '#2D2006' : '#FFFBEB', borderColor: '#F59E0B' }]}
+          style={[
+            styles.navCard,
+            { backgroundColor: isDark ? '#2D2006' : '#FFFBEB', borderColor: '#F59E0B' },
+          ]}
           onPress={async () => {
             const isMfa = await storage.isMasterAdminMfaVerified();
             if (isMfa) {
@@ -206,8 +258,17 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           </View>
           <View style={styles.navCardInfo}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text style={[styles.navCardTitle, { color: '#D97706', fontWeight: '800' }]}>Master Admin Controls</Text>
-              <View style={{ backgroundColor: '#D97706', paddingHorizontal: 6, paddingVertical: 1, borderRadius: 4 }}>
+              <Text style={[styles.navCardTitle, { color: '#D97706', fontWeight: '800' }]}>
+                Master Admin Controls
+              </Text>
+              <View
+                style={{
+                  backgroundColor: '#D97706',
+                  paddingHorizontal: 6,
+                  paddingVertical: 1,
+                  borderRadius: 4,
+                }}
+              >
                 <Text style={{ fontSize: 9, color: '#FFFFFF', fontWeight: '800' }}>MFA</Text>
               </View>
             </View>
@@ -226,8 +287,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="notifications" size={24} color="#F43F5E" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Push Notifications (FCM)</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Targeted campaigns, segments & history</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Push Notifications (FCM)
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Targeted campaigns, segments & history
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -242,7 +307,9 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           </View>
           <View style={styles.navCardInfo}>
             <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Users & Roles</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Manage accounts, roles, and status</Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Manage accounts, roles, and status
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -256,8 +323,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="list-outline" size={24} color="#F97316" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Food & Marketplace Listings</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Search, edit, activate or delete on one page</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Food & Marketplace Listings
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Search, edit, activate or delete on one page
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -272,7 +343,9 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           </View>
           <View style={styles.navCardInfo}>
             <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Restaurants</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Directory, approvals, and menus</Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Directory, approvals, and menus
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -286,8 +359,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="car-outline" size={24} color={AppColors.secondary} />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Drivers & Captains</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Verification, vehicle reg, and duty</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Drivers & Captains
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Verification, vehicle reg, and duty
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -302,7 +379,9 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
           </View>
           <View style={styles.navCardInfo}>
             <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Orders & Rides</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Live orders tracking and ride records</Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Live orders tracking and ride records
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -316,8 +395,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="card-outline" size={24} color="#10B981" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Payments & Payouts</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Razorpay settlements and gross intake</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Payments & Payouts
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Razorpay settlements and gross intake
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -340,7 +423,9 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             ) : null}
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Role Applications</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Role Applications
+            </Text>
             <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
               {(data?.pendingRoleApplications ?? 0) > 0
                 ? `${data?.pendingRoleApplications} waiting for approval`
@@ -359,8 +444,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="pricetag-outline" size={24} color="#EC4899" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Coupons & Promos</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Create, edit discounts & hotel limits</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Coupons & Promos
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Create, edit discounts & hotel limits
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -374,8 +463,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="calculator-outline" size={24} color="#F59E0B" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Hotel Commission & Settlement</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Ledger balances, rates & payout batches</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Hotel Commission & Settlement
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Ledger balances, rates & payout batches
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -389,8 +482,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="speedometer-outline" size={24} color="#06B6D4" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Ride Fare Configuration</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Per-km, base fare, surge & vehicle tiers</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Ride Fare Configuration
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Per-km, base fare, surge & vehicle tiers
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -404,8 +501,12 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
             <Ionicons name="settings-outline" size={24} color="#8B5CF6" />
           </View>
           <View style={styles.navCardInfo}>
-            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>Settings & Broadcast</Text>
-            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>Platform toggles and push alerts</Text>
+            <Text style={[styles.navCardTitle, { color: theme.textPrimary }]}>
+              Settings & Broadcast
+            </Text>
+            <Text style={[styles.navCardSubtitle, { color: theme.textSecondary }]}>
+              Platform toggles and push alerts
+            </Text>
           </View>
           <Ionicons name="chevron-forward" size={18} color={theme.textSecondary} />
         </TouchableOpacity>
@@ -413,25 +514,30 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
 
       {/* Recent Platform Activities */}
       <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>RECENT ACTIVITIES</Text>
-      {(!data?.recentActivities || data.recentActivities.length === 0) ? (
-        <View style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
-          <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No recent activity logged</Text>
+      {!data?.recentActivities || data.recentActivities.length === 0 ? (
+        <View
+          style={[styles.emptyCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+        >
+          <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+            No recent activity logged
+          </Text>
         </View>
       ) : (
         data.recentActivities.map((act: AdminActivity) => (
-          <View key={act.id} style={[styles.activityItem, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <View
+            key={act.id}
+            style={[
+              styles.activityItem,
+              { backgroundColor: theme.card, borderColor: theme.border },
+            ]}
+          >
             <View
               style={[
                 styles.activityBadge,
                 { backgroundColor: getModuleBadgeColor(act.module) + '20' },
               ]}
             >
-              <Text
-                style={[
-                  styles.activityBadgeText,
-                  { color: getModuleBadgeColor(act.module) },
-                ]}
-              >
+              <Text style={[styles.activityBadgeText, { color: getModuleBadgeColor(act.module) }]}>
                 {act.module}
               </Text>
             </View>
@@ -446,9 +552,7 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
                 })}
               </Text>
             </View>
-            {act.amount !== undefined && (
-              <Text style={styles.activityAmount}>₹{act.amount}</Text>
-            )}
+            {act.amount !== undefined && <Text style={styles.activityAmount}>₹{act.amount}</Text>}
           </View>
         ))
       )}

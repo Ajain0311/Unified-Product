@@ -14,10 +14,7 @@ export function HotelHomeScreen() {
   );
   return (
     <Frame title={t('Find a stay', 'होटल खोजें')} busy={busy} reload={refresh}>
-      <Action
-        label={t('My stays', 'मेरी बुकिंग')}
-        onPress={() => nav.navigate('HotelMyBookings')}
-      />
+      <Action label={t('My stays', 'मेरी बुकिंग')} onPress={() => nav.navigate('HotelMyBookings')} />
       <TextInput
         style={field}
         placeholderTextColor={theme.textSecondary}
@@ -26,9 +23,7 @@ export function HotelHomeScreen() {
         onChangeText={setQuery}
       />
       {error || (!filtered.length && !busy) ? (
-        <Text style={text}>
-          {error || t('No matching rooms.', 'कोई कमरा नहीं मिला।')}
-        </Text>
+        <Text style={text}>{error || t('No matching rooms.', 'कोई कमरा नहीं मिला।')}</Text>
       ) : null}
       {filtered.map((r) => (
         <View style={card} key={r.id}>
@@ -40,9 +35,7 @@ export function HotelHomeScreen() {
           </Text>
           <Action
             label={'₹' + r.nightlyRate + t(' / night · View', ' / रात · देखें')}
-            onPress={() =>
-              nav.navigate('HotelDetail', { hotelId: String(r.id) })
-            }
+            onPress={() => nav.navigate('HotelDetail', { hotelId: String(r.id) })}
           />
         </View>
       ))}

@@ -14,11 +14,6 @@ export const polyfillAlert = () => {
       return originalAlert(title, message, buttons, options);
     }
 
-    useAlertStore.getState().showAlert(
-      title,
-      message,
-      buttons as any,
-      options
-    );
+    useAlertStore.getState().showAlert(title, message, buttons as any, options);
   };
 };

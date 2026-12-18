@@ -62,7 +62,8 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
     if (s === 'PENDING' || s === 'CONFIRMED') return 0;
     if (s === 'ACCEPTED' || s === 'PREPARING') return 1;
     if (s === 'READY' || s === 'READYFORPICKUP') return 2;
-    if (s === 'OUT_FOR_DELIVERY' || s === 'PICKED_UP' || s === 'PICKEDUP' || s === 'ONTHEWAY') return 3;
+    if (s === 'OUT_FOR_DELIVERY' || s === 'PICKED_UP' || s === 'PICKEDUP' || s === 'ONTHEWAY')
+      return 3;
     if (s === 'DELIVERED' || s === 'COMPLETED') return 4;
     return 0;
   };
@@ -73,7 +74,8 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
     if (s === 'ACCEPTED') return 'Restaurant Confirmed Your Order';
     if (s === 'PREPARING') return 'Chef is Cooking Your Fresh Meal';
     if (s === 'READY') return 'Order Packed — Restaurant delivering soon';
-    if (s === 'OUT_FOR_DELIVERY' || s === 'PICKED_UP' || s === 'PICKEDUP') return 'Restaurant is on the way to your door';
+    if (s === 'OUT_FOR_DELIVERY' || s === 'PICKED_UP' || s === 'PICKEDUP')
+      return 'Restaurant is on the way to your door';
     if (s === 'DELIVERED') return 'Order Delivered! Enjoy Your Food';
     if (s === 'CANCELLED') return 'Order Cancelled';
     return 'Processing Your Order';
@@ -94,11 +96,12 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
           const items = Array.isArray(raw) ? raw : [];
           if (items.length > 0) {
             // Find first active order, or fallback to the latest order
-            const active = items.find((o: any) =>
-              ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(
-                String(o.status || '').toUpperCase()
-              )
-            ) || items[0];
+            const active =
+              items.find((o: any) =>
+                ['PENDING', 'ACCEPTED', 'PREPARING', 'READY', 'OUT_FOR_DELIVERY'].includes(
+                  String(o.status || '').toUpperCase(),
+                ),
+              ) || items[0];
             activeNumericId = active.id;
             if (isMounted) {
               setOrderNumericId(active.id);
@@ -168,7 +171,8 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
                   }
                   if (refreshed.restaurantName) setRestaurantName(refreshed.restaurantName);
                   if (refreshed.restaurantPhone) setRestaurantPhone(refreshed.restaurantPhone);
-                  if (refreshed.restaurantAddress) setRestaurantAddress(refreshed.restaurantAddress);
+                  if (refreshed.restaurantAddress)
+                    setRestaurantAddress(refreshed.restaurantAddress);
                   if (refreshed.deliveryAddress) setDeliveryAddress(refreshed.deliveryAddress);
                 }
               })
@@ -213,27 +217,23 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
       Alert.alert('Notice', 'Cannot cancel an unverified order.');
       return;
     }
-    Alert.alert(
-      'Cancel Order',
-      'Are you sure you want to cancel this food order?',
-      [
-        { text: 'Keep Order', style: 'cancel' },
-        {
-          text: 'Yes, Cancel',
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              await apiClient.post(ApiEndpoints.food.cancelOrder(orderNumericId));
-              setOrderStatus('CANCELLED');
-              Alert.alert('Order Cancelled', 'Your food order has been cancelled.');
-            } catch (err: any) {
-              const msg = err.response?.data?.message || 'Unable to cancel order at this stage.';
-              Alert.alert('Cannot Cancel', msg);
-            }
-          },
+    Alert.alert('Cancel Order', 'Are you sure you want to cancel this food order?', [
+      { text: 'Keep Order', style: 'cancel' },
+      {
+        text: 'Yes, Cancel',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await apiClient.post(ApiEndpoints.food.cancelOrder(orderNumericId));
+            setOrderStatus('CANCELLED');
+            Alert.alert('Order Cancelled', 'Your food order has been cancelled.');
+          } catch (err: any) {
+            const msg = err.response?.data?.message || 'Unable to cancel order at this stage.';
+            Alert.alert('Cannot Cancel', msg);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   const steps = [
@@ -301,7 +301,8 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
           <Ionicons name="fast-food-outline" size={64} color={theme.textTertiary} />
           <Text style={styles.emptyTitle}>No Active Orders</Text>
           <Text style={styles.emptySubtitle}>
-            You do not have any active food orders in progress. Order your favorite dishes from top restaurants!
+            You do not have any active food orders in progress. Order your favorite dishes from top
+            restaurants!
           </Text>
           <AppButton
             text="Explore Restaurants"
@@ -335,7 +336,9 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
           </Text>
           <Text style={styles.appBarSubtitle}>{restaurantName}</Text>
         </View>
-        <View style={[styles.statusChip, isCancelled && { backgroundColor: 'rgba(239, 68, 68, 0.2)' }]}>
+        <View
+          style={[styles.statusChip, isCancelled && { backgroundColor: 'rgba(239, 68, 68, 0.2)' }]}
+        >
           <Text style={[styles.statusChipText, isCancelled && { color: '#EF4444' }]}>
             {orderStatus.toUpperCase()}
           </Text>
@@ -352,7 +355,13 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
         >
           <View style={styles.etaIconCircle}>
             <Ionicons
-              name={isCancelled ? 'close-circle' : currentStepIndex >= 4 ? 'checkmark-circle' : 'bicycle'}
+              name={
+                isCancelled
+                  ? 'close-circle'
+                  : currentStepIndex >= 4
+                    ? 'checkmark-circle'
+                    : 'bicycle'
+              }
               size={28}
               color="#FFFFFF"
             />
@@ -423,8 +432,8 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
                 const iconColor = step.isCurrent
                   ? theme.primary
                   : step.isCompleted
-                  ? theme.secondary
-                  : theme.textTertiary;
+                    ? theme.secondary
+                    : theme.textTertiary;
 
                 return (
                   <View key={idx}>
@@ -469,9 +478,7 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
                         style={[
                           styles.stepConnector,
                           {
-                            backgroundColor: step.isCompleted
-                              ? theme.secondary
-                              : theme.cardBorder,
+                            backgroundColor: step.isCompleted ? theme.secondary : theme.cardBorder,
                           },
                         ]}
                       />
@@ -499,7 +506,9 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
         {/* Ordered Food Items List & Bill Breakdown */}
         {items.length > 0 ? (
           <View style={styles.orderSummaryCard}>
-            <Text style={styles.cardHeaderTitle}>Order Summary ({items.length} item{items.length > 1 ? 's' : ''})</Text>
+            <Text style={styles.cardHeaderTitle}>
+              Order Summary ({items.length} item{items.length > 1 ? 's' : ''})
+            </Text>
             {items.map((it: any, index: number) => (
               <View key={index} style={styles.itemRow}>
                 <View style={styles.itemQuantityBadge}>
@@ -514,7 +523,9 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
                     <Text style={styles.itemAddonsText}>{it.addonsSummary}</Text>
                   ) : null}
                 </View>
-                <Text style={styles.itemPriceText}>₹{it.totalPrice?.toFixed(0) || (it.unitPrice * it.quantity).toFixed(0)}</Text>
+                <Text style={styles.itemPriceText}>
+                  ₹{it.totalPrice?.toFixed(0) || (it.unitPrice * it.quantity).toFixed(0)}
+                </Text>
               </View>
             ))}
 
@@ -528,7 +539,9 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
             {couponDiscount > 0 ? (
               <View style={styles.billRow}>
                 <Text style={[styles.billLabel, { color: theme.secondary }]}>Coupon Discount</Text>
-                <Text style={[styles.billValue, { color: theme.secondary }]}>-₹{couponDiscount.toFixed(0)}</Text>
+                <Text style={[styles.billValue, { color: theme.secondary }]}>
+                  -₹{couponDiscount.toFixed(0)}
+                </Text>
               </View>
             ) : null}
             <View style={styles.billRow}>
@@ -547,7 +560,10 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
               <Text style={styles.grandTotalValue}>₹{grandTotal.toFixed(0)}</Text>
             </View>
             <Text style={styles.paymentMethodCaption}>
-              Payment: {orderData?.paymentMethod === 'ONLINE' ? `Online · ${orderData?.paymentStatus || ''}` : 'Cash On Delivery'}
+              Payment:{' '}
+              {orderData?.paymentMethod === 'ONLINE'
+                ? `Online · ${orderData?.paymentStatus || ''}`
+                : 'Cash On Delivery'}
               {orderData?.driverName ? ` · Captain ${orderData.driverName}` : ''}
             </Text>
           </View>
@@ -599,396 +615,396 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
 
 const createStyles = (theme: ThemePalette, isDark: boolean) =>
   StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: theme.background,
-  },
-  appBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: theme.cardBorder,
-    backgroundColor: theme.surface,
-    gap: 12,
-  },
-  appBarTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: theme.textPrimary,
-  },
-  appBarSubtitle: {
-    fontSize: 12,
-    color: theme.textTertiary,
-    marginTop: 1,
-  },
-  statusChip: {
-    backgroundColor: isDark ? 'rgba(255, 90, 31, 0.2)' : '#FFF3EE',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 8,
-  },
-  statusChipText: {
-    color: theme.primary,
-    fontSize: 11,
-    fontWeight: '800',
-  },
-  scrollContent: {
-    paddingHorizontal: 16,
-    paddingVertical: 16,
-    paddingBottom: 40,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  loadingText: {
-    color: theme.textSecondary,
-    fontSize: 14,
-    marginTop: 12,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 32,
-  },
-  emptyTitle: {
-    color: theme.textPrimary,
-    fontSize: 20,
-    fontWeight: '800',
-    marginTop: 16,
-  },
-  emptySubtitle: {
-    color: theme.textSecondary,
-    fontSize: 14,
-    textAlign: 'center',
-    marginTop: 8,
-    lineHeight: 20,
-  },
-  etaCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderRadius: 20,
-    padding: 20,
-    marginBottom: 16,
-    ...shadowStyle({
-      color: '#EA580C',
-      offsetY: 6,
-      opacity: 0.3,
-      radius: 18,
-      elevation: 6,
-    }),
-  },
-  etaIconCircle: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 16,
-  },
-  etaTextCol: {
-    flex: 1,
-  },
-  etaCaption: {
-    color: 'rgba(255, 255, 255, 0.85)',
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  etaMainText: {
-    color: '#FFFFFF',
-    fontSize: 20,
-    fontWeight: '900',
-    marginTop: 2,
-  },
-  etaSubText: {
-    color: 'rgba(255, 255, 255, 0.9)',
-    fontSize: 13,
-    marginTop: 2,
-  },
-  restaurantCard: {
-    backgroundColor: theme.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    padding: 16,
-    marginBottom: 16,
-  },
-  cardHeaderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 12,
-  },
-  sectionBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  sectionBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: theme.primary,
-    letterSpacing: 0.5,
-  },
-  restaurantBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 14,
-  },
-  restaurantAvatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 14,
-    backgroundColor: isDark ? 'rgba(255, 90, 31, 0.2)' : '#FFF3EE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  restaurantInfoCol: {
-    flex: 1,
-  },
-  restaurantTitleText: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: theme.textPrimary,
-  },
-  restaurantAddressText: {
-    fontSize: 12,
-    color: theme.textSecondary,
-    marginTop: 2,
-    lineHeight: 16,
-  },
-  phoneRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-    marginTop: 4,
-  },
-  phoneHighlightText: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.secondary,
-  },
-  callOwnerButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#059669',
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    ...shadowStyle({
-      color: '#059669',
-      offsetY: 2,
-      opacity: 0.2,
-      radius: 4,
-      elevation: 3,
-    }),
-  },
-  callOwnerButtonText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  progressCard: {
-    backgroundColor: theme.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    padding: 20,
-    marginBottom: 16,
-  },
-  cardHeaderTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: theme.textPrimary,
-    marginBottom: 16,
-  },
-  stepperContainer: {
-    paddingLeft: 4,
-  },
-  stepRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-  },
-  stepIconCircle: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 14,
-  },
-  innerDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-  },
-  stepTextCol: {
-    flex: 1,
-  },
-  stepTitle: {
-    fontSize: 14,
-  },
-  stepSubtitle: {
-    fontSize: 12,
-    color: theme.textTertiary,
-    marginTop: 2,
-  },
-  stepConnector: {
-    width: 2,
-    height: 22,
-    marginLeft: 11,
-    marginVertical: 4,
-  },
-  addressCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: theme.card,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    padding: 14,
-    marginBottom: 16,
-    gap: 12,
-  },
-  addressIconBox: {
-    width: 40,
-    height: 40,
-    borderRadius: 10,
-    backgroundColor: `${theme.secondary}22`,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addressKicker: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: theme.secondary,
-    letterSpacing: 0.5,
-  },
-  addressBodyText: {
-    fontSize: 13,
-    color: theme.textPrimary,
-    marginTop: 2,
-    lineHeight: 18,
-  },
-  orderSummaryCard: {
-    backgroundColor: theme.card,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: theme.cardBorder,
-    padding: 18,
-    marginBottom: 16,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    marginBottom: 12,
-    gap: 10,
-  },
-  itemQuantityBadge: {
-    backgroundColor: `${theme.primary}22`,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 6,
-  },
-  itemQuantityText: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: theme.primary,
-  },
-  itemNameText: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: theme.textPrimary,
-  },
-  itemVariantText: {
-    fontSize: 12,
-    color: theme.textSecondary,
-    marginTop: 1,
-  },
-  itemAddonsText: {
-    fontSize: 11,
-    color: theme.textTertiary,
-    marginTop: 1,
-  },
-  itemPriceText: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: theme.textPrimary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: theme.cardBorder,
-    marginVertical: 8,
-  },
-  billRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 3,
-  },
-  billLabel: {
-    fontSize: 13,
-    color: theme.textSecondary,
-  },
-  billValue: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: theme.textPrimary,
-  },
-  grandTotalLabel: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: theme.textPrimary,
-  },
-  grandTotalValue: {
-    fontSize: 17,
-    fontWeight: '900',
-    color: theme.primary,
-  },
-  paymentMethodCaption: {
-    fontSize: 11,
-    color: theme.textTertiary,
-    marginTop: 4,
-    fontStyle: 'italic',
-  },
-  returnButton: {
-    marginBottom: 20,
-  },
-  cancelOrderButton: {
-    paddingVertical: 14,
-    borderRadius: AppRadius.lg,
-    backgroundColor: 'rgba(239, 68, 68, 0.12)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 68, 68, 0.3)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  cancelOrderButtonText: {
-    color: '#EF4444',
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  rateOrderButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: AppRadius.lg,
-    backgroundColor: '#F59E0B',
-    marginBottom: 12,
-  },
-  rateOrderButtonText: {
-    color: '#FFFFFF',
-    fontSize: 15,
-    fontWeight: '700',
-  },
-});
+    safeArea: {
+      flex: 1,
+      backgroundColor: theme.background,
+    },
+    appBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: 16,
+      paddingVertical: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: theme.cardBorder,
+      backgroundColor: theme.surface,
+      gap: 12,
+    },
+    appBarTitle: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: theme.textPrimary,
+    },
+    appBarSubtitle: {
+      fontSize: 12,
+      color: theme.textTertiary,
+      marginTop: 1,
+    },
+    statusChip: {
+      backgroundColor: isDark ? 'rgba(255, 90, 31, 0.2)' : '#FFF3EE',
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+      borderRadius: 8,
+    },
+    statusChipText: {
+      color: theme.primary,
+      fontSize: 11,
+      fontWeight: '800',
+    },
+    scrollContent: {
+      paddingHorizontal: 16,
+      paddingVertical: 16,
+      paddingBottom: 40,
+    },
+    centerContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 24,
+    },
+    loadingText: {
+      color: theme.textSecondary,
+      fontSize: 14,
+      marginTop: 12,
+    },
+    emptyContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: 32,
+    },
+    emptyTitle: {
+      color: theme.textPrimary,
+      fontSize: 20,
+      fontWeight: '800',
+      marginTop: 16,
+    },
+    emptySubtitle: {
+      color: theme.textSecondary,
+      fontSize: 14,
+      textAlign: 'center',
+      marginTop: 8,
+      lineHeight: 20,
+    },
+    etaCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderRadius: 20,
+      padding: 20,
+      marginBottom: 16,
+      ...shadowStyle({
+        color: '#EA580C',
+        offsetY: 6,
+        opacity: 0.3,
+        radius: 18,
+        elevation: 6,
+      }),
+    },
+    etaIconCircle: {
+      width: 52,
+      height: 52,
+      borderRadius: 26,
+      backgroundColor: 'rgba(255, 255, 255, 0.2)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 16,
+    },
+    etaTextCol: {
+      flex: 1,
+    },
+    etaCaption: {
+      color: 'rgba(255, 255, 255, 0.85)',
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    etaMainText: {
+      color: '#FFFFFF',
+      fontSize: 20,
+      fontWeight: '900',
+      marginTop: 2,
+    },
+    etaSubText: {
+      color: 'rgba(255, 255, 255, 0.9)',
+      fontSize: 13,
+      marginTop: 2,
+    },
+    restaurantCard: {
+      backgroundColor: theme.card,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: theme.cardBorder,
+      padding: 16,
+      marginBottom: 16,
+    },
+    cardHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 12,
+    },
+    sectionBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    sectionBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: theme.primary,
+      letterSpacing: 0.5,
+    },
+    restaurantBody: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginBottom: 14,
+    },
+    restaurantAvatar: {
+      width: 50,
+      height: 50,
+      borderRadius: 14,
+      backgroundColor: isDark ? 'rgba(255, 90, 31, 0.2)' : '#FFF3EE',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 14,
+    },
+    restaurantInfoCol: {
+      flex: 1,
+    },
+    restaurantTitleText: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: theme.textPrimary,
+    },
+    restaurantAddressText: {
+      fontSize: 12,
+      color: theme.textSecondary,
+      marginTop: 2,
+      lineHeight: 16,
+    },
+    phoneRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+      marginTop: 4,
+    },
+    phoneHighlightText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.secondary,
+    },
+    callOwnerButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#059669',
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      ...shadowStyle({
+        color: '#059669',
+        offsetY: 2,
+        opacity: 0.2,
+        radius: 4,
+        elevation: 3,
+      }),
+    },
+    callOwnerButtonText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    progressCard: {
+      backgroundColor: theme.card,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: theme.cardBorder,
+      padding: 20,
+      marginBottom: 16,
+    },
+    cardHeaderTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: theme.textPrimary,
+      marginBottom: 16,
+    },
+    stepperContainer: {
+      paddingLeft: 4,
+    },
+    stepRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+    },
+    stepIconCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginRight: 14,
+    },
+    innerDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+    },
+    stepTextCol: {
+      flex: 1,
+    },
+    stepTitle: {
+      fontSize: 14,
+    },
+    stepSubtitle: {
+      fontSize: 12,
+      color: theme.textTertiary,
+      marginTop: 2,
+    },
+    stepConnector: {
+      width: 2,
+      height: 22,
+      marginLeft: 11,
+      marginVertical: 4,
+    },
+    addressCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: theme.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: theme.cardBorder,
+      padding: 14,
+      marginBottom: 16,
+      gap: 12,
+    },
+    addressIconBox: {
+      width: 40,
+      height: 40,
+      borderRadius: 10,
+      backgroundColor: `${theme.secondary}22`,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    addressKicker: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: theme.secondary,
+      letterSpacing: 0.5,
+    },
+    addressBodyText: {
+      fontSize: 13,
+      color: theme.textPrimary,
+      marginTop: 2,
+      lineHeight: 18,
+    },
+    orderSummaryCard: {
+      backgroundColor: theme.card,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: theme.cardBorder,
+      padding: 18,
+      marginBottom: 16,
+    },
+    itemRow: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      marginBottom: 12,
+      gap: 10,
+    },
+    itemQuantityBadge: {
+      backgroundColor: `${theme.primary}22`,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 6,
+    },
+    itemQuantityText: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: theme.primary,
+    },
+    itemNameText: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: theme.textPrimary,
+    },
+    itemVariantText: {
+      fontSize: 12,
+      color: theme.textSecondary,
+      marginTop: 1,
+    },
+    itemAddonsText: {
+      fontSize: 11,
+      color: theme.textTertiary,
+      marginTop: 1,
+    },
+    itemPriceText: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: theme.textPrimary,
+    },
+    divider: {
+      height: 1,
+      backgroundColor: theme.cardBorder,
+      marginVertical: 8,
+    },
+    billRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginVertical: 3,
+    },
+    billLabel: {
+      fontSize: 13,
+      color: theme.textSecondary,
+    },
+    billValue: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: theme.textPrimary,
+    },
+    grandTotalLabel: {
+      fontSize: 15,
+      fontWeight: '900',
+      color: theme.textPrimary,
+    },
+    grandTotalValue: {
+      fontSize: 17,
+      fontWeight: '900',
+      color: theme.primary,
+    },
+    paymentMethodCaption: {
+      fontSize: 11,
+      color: theme.textTertiary,
+      marginTop: 4,
+      fontStyle: 'italic',
+    },
+    returnButton: {
+      marginBottom: 20,
+    },
+    cancelOrderButton: {
+      paddingVertical: 14,
+      borderRadius: AppRadius.lg,
+      backgroundColor: 'rgba(239, 68, 68, 0.12)',
+      borderWidth: 1,
+      borderColor: 'rgba(239, 68, 68, 0.3)',
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+    },
+    cancelOrderButtonText: {
+      color: '#EF4444',
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    rateOrderButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 14,
+      borderRadius: AppRadius.lg,
+      backgroundColor: '#F59E0B',
+      marginBottom: 12,
+    },
+    rateOrderButtonText: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '700',
+    },
+  });

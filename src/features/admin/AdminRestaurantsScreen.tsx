@@ -82,7 +82,7 @@ export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ 
       });
 
       setRestaurants((prev) =>
-        prev.map((r) => (r.id === item.id ? { ...r, isActive: updatedStatus } : r))
+        prev.map((r) => (r.id === item.id ? { ...r, isActive: updatedStatus } : r)),
       );
       Alert.alert('Status Updated', `${item.name} is now ${updatedStatus ? 'ACTIVE' : 'INACTIVE'}`);
     } catch (err: any) {
@@ -179,12 +179,20 @@ export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Restaurants</Text>
-        <TouchableOpacity style={[styles.addBtn, { backgroundColor: theme.primary }]} onPress={() => setShowAddModal(true)}>
+        <TouchableOpacity
+          style={[styles.addBtn, { backgroundColor: theme.primary }]}
+          onPress={() => setShowAddModal(true)}
+        >
           <Ionicons name="add" size={20} color="#FFFFFF" />
           <Text style={styles.addBtnText}>Add</Text>
         </TouchableOpacity>
@@ -192,7 +200,12 @@ export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ 
 
       {/* Search Input */}
       <View style={[styles.searchContainer, { backgroundColor: theme.surface }]}>
-        <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: theme.background, borderColor: theme.cardBorder },
+          ]}
+        >
           <Ionicons name="search" size={18} color={theme.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: theme.textPrimary }]}
@@ -236,124 +249,197 @@ export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ 
             <View style={styles.emptyContainer}>
               <Ionicons name="restaurant-outline" size={48} color={AppColors.border} />
               <Text style={styles.emptyTitle}>No Restaurants Found</Text>
-              <Text style={styles.emptySubtitle}>Tap &quot;+ Add&quot; above to register a restaurant</Text>
+              <Text style={styles.emptySubtitle}>
+                Tap &quot;+ Add&quot; above to register a restaurant
+              </Text>
             </View>
           }
         />
       )}
 
       {/* Add Restaurant Modal */}
-      <Modal visible={showAddModal} transparent animationType="slide" onRequestClose={() => setShowAddModal(false)}>
+      <Modal
+        visible={showAddModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowAddModal(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>Add New Restaurant</Text>
-              <TouchableOpacity onPress={() => setShowAddModal(false)} style={styles.modalCloseBtn}>
-                <Ionicons name="close" size={22} color={theme.textPrimary} />
-              </TouchableOpacity>
-            </View>
-            <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Restaurant Name *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                placeholder="e.g. Royal Heritage Dhaba"
-                placeholderTextColor={theme.textTertiary}
-                value={name}
-                onChangeText={setName}
-              />
-
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Description</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                placeholder="Cuisine, specialties..."
-                placeholderTextColor={theme.textTertiary}
-                value={description}
-                onChangeText={setDescription}
-              />
-
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Contact Phone</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                placeholder="10-digit mobile number"
-                placeholderTextColor={theme.textTertiary}
-                value={phone}
-                onChangeText={setPhone}
-                keyboardType="phone-pad"
-              />
-
-              <View style={styles.inputRow}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>City</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    placeholder="City"
-                    placeholderTextColor={theme.textTertiary}
-                    value={city}
-                    onChangeText={setCity}
-                  />
-                </View>
-                <View style={{ flex: 1, marginLeft: 8 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Address Line</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    placeholder="Market / Area"
-                    placeholderTextColor={theme.textTertiary}
-                    value={address}
-                    onChangeText={setAddress}
-                  />
-                </View>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Add New Restaurant
+                </Text>
+                <TouchableOpacity
+                  onPress={() => setShowAddModal(false)}
+                  style={styles.modalCloseBtn}
+                >
+                  <Ionicons name="close" size={22} color={theme.textPrimary} />
+                </TouchableOpacity>
               </View>
-
-              <View style={styles.inputRow}>
-                <View style={{ flex: 1, marginRight: 8 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Min Order (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    placeholder="100"
-                    placeholderTextColor={theme.textTertiary}
-                    value={minOrder}
-                    onChangeText={setMinOrder}
-                    keyboardType="numeric"
-                  />
-                </View>
-                <View style={{ flex: 1, marginLeft: 8 }}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Delivery Fee (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    placeholder="30"
-                    placeholderTextColor={theme.textTertiary}
-                    value={deliveryFee}
-                    onChangeText={setDeliveryFee}
-                    keyboardType="numeric"
-                  />
-                </View>
-              </View>
-
-              <View style={styles.vegSwitchRow}>
-                <Text style={[styles.vegSwitchLabel, { color: theme.textPrimary }]}>Pure Vegetarian Restaurant</Text>
-                <Switch
-                  value={isVeg}
-                  onValueChange={setIsVeg}
-                  trackColor={{ false: theme.cardBorder, true: theme.secondary }}
-                  thumbColor="#FFFFFF"
+              <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Restaurant Name *
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  placeholder="e.g. Royal Heritage Dhaba"
+                  placeholderTextColor={theme.textTertiary}
+                  value={name}
+                  onChangeText={setName}
                 />
-              </View>
 
-              <TouchableOpacity
-                style={[styles.submitBtn, { backgroundColor: theme.primary }]}
-                onPress={handleAddRestaurant}
-                disabled={isSaving}
-              >
-                {isSaving ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.submitBtnText}>Create & Publish Restaurant</Text>
-                )}
-              </TouchableOpacity>
-            </ScrollView>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Description</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  placeholder="Cuisine, specialties..."
+                  placeholderTextColor={theme.textTertiary}
+                  value={description}
+                  onChangeText={setDescription}
+                />
+
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Contact Phone
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  placeholder="10-digit mobile number"
+                  placeholderTextColor={theme.textTertiary}
+                  value={phone}
+                  onChangeText={setPhone}
+                  keyboardType="phone-pad"
+                />
+
+                <View style={styles.inputRow}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>City</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      placeholder="City"
+                      placeholderTextColor={theme.textTertiary}
+                      value={city}
+                      onChangeText={setCity}
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Address Line
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      placeholder="Market / Area"
+                      placeholderTextColor={theme.textTertiary}
+                      value={address}
+                      onChangeText={setAddress}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.inputRow}>
+                  <View style={{ flex: 1, marginRight: 8 }}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Min Order (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      placeholder="100"
+                      placeholderTextColor={theme.textTertiary}
+                      value={minOrder}
+                      onChangeText={setMinOrder}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                  <View style={{ flex: 1, marginLeft: 8 }}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Delivery Fee (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      placeholder="30"
+                      placeholderTextColor={theme.textTertiary}
+                      value={deliveryFee}
+                      onChangeText={setDeliveryFee}
+                      keyboardType="numeric"
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.vegSwitchRow}>
+                  <Text style={[styles.vegSwitchLabel, { color: theme.textPrimary }]}>
+                    Pure Vegetarian Restaurant
+                  </Text>
+                  <Switch
+                    value={isVeg}
+                    onValueChange={setIsVeg}
+                    trackColor={{ false: theme.cardBorder, true: theme.secondary }}
+                    thumbColor="#FFFFFF"
+                  />
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.submitBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleAddRestaurant}
+                  disabled={isSaving}
+                >
+                  {isSaving ? (
+                    <ActivityIndicator size="small" color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.submitBtnText}>Create & Publish Restaurant</Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </View>

@@ -170,7 +170,9 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
       return;
     }
     if ((isAdmin || isMasterAdmin) && !isPasswordValid) {
-      setError(isMasterAdmin ? 'Please enter your master password' : 'Please enter your admin password');
+      setError(
+        isMasterAdmin ? 'Please enter your master password' : 'Please enter your admin password',
+      );
       return;
     }
     if (isNewUser && (!fullName.trim() || fullName.trim().length < 2)) {
@@ -272,7 +274,12 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
             {/* Error Message */}
             {error ? (
               <View style={styles.errorBox}>
-                <Ionicons name="alert-circle" size={16} color="#EF4444" style={{ marginRight: 6 }} />
+                <Ionicons
+                  name="alert-circle"
+                  size={16}
+                  color="#EF4444"
+                  style={{ marginRight: 6 }}
+                />
                 <Text style={styles.errorText}>{error}</Text>
               </View>
             ) : null}
@@ -307,7 +314,12 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
                     autoFocus
                   />
                   {isPhoneValid && (
-                    <Ionicons name="checkmark-circle" size={20} color="#10B981" style={{ marginRight: 10 }} />
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={20}
+                      color="#10B981"
+                      style={{ marginRight: 10 }}
+                    />
                   )}
                 </View>
 
@@ -339,7 +351,10 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
               <View style={styles.body}>
                 <View style={styles.phoneChangeRow}>
                   <Text style={[styles.sentText, { color: theme.textSecondary }]}>
-                    Code sent to <Text style={{ fontWeight: '700', color: theme.textPrimary }}>+91 {cleanNumber}</Text>
+                    Code sent to{' '}
+                    <Text style={{ fontWeight: '700', color: theme.textPrimary }}>
+                      +91 {cleanNumber}
+                    </Text>
                   </Text>
                   <TouchableOpacity onPress={() => setStep('PHONE')}>
                     <Text style={[styles.changeText, { color: theme.primary }]}>Change</Text>
@@ -347,7 +362,12 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
                 </View>
 
                 {devOtp ? (
-                  <View style={[styles.devOtpBox, { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' }]}>
+                  <View
+                    style={[
+                      styles.devOtpBox,
+                      { backgroundColor: isDark ? 'rgba(16, 185, 129, 0.15)' : '#ECFDF5' },
+                    ]}
+                  >
                     <Ionicons name="key-outline" size={14} color="#10B981" />
                     <Text style={styles.devOtpText}>
                       Test OTP: <Text style={{ fontWeight: '800' }}>{devOtp}</Text>
@@ -377,7 +397,11 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
                     >
                       <TextInput
                         style={[styles.passwordInput, { color: theme.textPrimary }]}
-                        placeholder={isMasterAdmin ? 'Enter master password' : 'Enter admin password (e.g. Admin@123)'}
+                        placeholder={
+                          isMasterAdmin
+                            ? 'Enter master password'
+                            : 'Enter admin password (e.g. Admin@123)'
+                        }
                         placeholderTextColor={theme.textTertiary}
                         secureTextEntry={!showPassword}
                         value={adminPassword}
@@ -400,7 +424,9 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
 
                 {isNewUser ? (
                   <View style={{ marginBottom: 14 }}>
-                    <Text style={[styles.label, { color: theme.textSecondary }]}>YOUR FULL NAME</Text>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>
+                      YOUR FULL NAME
+                    </Text>
                     <TextInput
                       style={[
                         styles.nameInput,
@@ -418,7 +444,9 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
                   </View>
                 ) : null}
 
-                <Text style={[styles.label, { color: theme.textSecondary }]}>ENTER 6-DIGIT OTP</Text>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  ENTER 6-DIGIT OTP
+                </Text>
                 <TextInput
                   style={[
                     styles.otpInput,
@@ -444,15 +472,24 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
                     </Text>
                   ) : (
                     <TouchableOpacity onPress={handleResend} disabled={isLoading}>
-                      <Text style={[styles.resendAction, { color: theme.primary }]}>Resend OTP</Text>
+                      <Text style={[styles.resendAction, { color: theme.primary }]}>
+                        Resend OTP
+                      </Text>
                     </TouchableOpacity>
                   )}
                 </View>
 
                 <TouchableOpacity
-                  style={[styles.primaryBtn, (!isOtpValid || ((isAdmin || isMasterAdmin) && !isPasswordValid) || isLoading) && { opacity: 0.6 }]}
+                  style={[
+                    styles.primaryBtn,
+                    (!isOtpValid ||
+                      ((isAdmin || isMasterAdmin) && !isPasswordValid) ||
+                      isLoading) && { opacity: 0.6 },
+                  ]}
                   onPress={handleVerifyOtp}
-                  disabled={!isOtpValid || ((isAdmin || isMasterAdmin) && !isPasswordValid) || isLoading}
+                  disabled={
+                    !isOtpValid || ((isAdmin || isMasterAdmin) && !isPasswordValid) || isLoading
+                  }
                   activeOpacity={0.88}
                 >
                   <LinearGradient
@@ -466,7 +503,11 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
                     ) : (
                       <View style={styles.btnRow}>
                         <Text style={styles.btnText}>
-                          {isMasterAdmin ? 'Login as Master Admin' : isAdmin ? 'Login as Admin' : 'Verify & Continue'}
+                          {isMasterAdmin
+                            ? 'Login as Master Admin'
+                            : isAdmin
+                              ? 'Login as Admin'
+                              : 'Verify & Continue'}
                         </Text>
                         <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
                       </View>

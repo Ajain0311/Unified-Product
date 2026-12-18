@@ -1,5 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Animated, Easing, LayoutChangeEvent, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import {
+  Animated,
+  Easing,
+  LayoutChangeEvent,
+  StyleSheet,
+  Text,
+  TextStyle,
+  View,
+  ViewStyle,
+} from 'react-native';
 
 type MarqueeTextProps = {
   text: string;
@@ -63,11 +72,7 @@ export const MarqueeText: React.FC<MarqueeTextProps> = ({
   return (
     <View style={[styles.clip, style]} onLayout={onBoxLayout}>
       {/* Hidden measure pass */}
-      <Text
-        style={[styles.measure, textStyle]}
-        onLayout={onTextLayout}
-        numberOfLines={1}
-      >
+      <Text style={[styles.measure, textStyle]} onLayout={onTextLayout} numberOfLines={1}>
         {text}
       </Text>
 

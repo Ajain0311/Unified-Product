@@ -22,7 +22,12 @@ interface AlertState {
   isVisible: boolean;
   config: AlertConfig | null;
   queue: AlertConfig[];
-  showAlert: (title: string, message?: string, buttons?: AlertButton[], options?: AlertOptions) => void;
+  showAlert: (
+    title: string,
+    message?: string,
+    buttons?: AlertButton[],
+    options?: AlertOptions,
+  ) => void;
   hideAlert: () => void;
 }
 
@@ -33,7 +38,7 @@ export const useAlertStore = create<AlertState>((set, get) => ({
   showAlert: (title, message, buttons, options) => {
     const newAlert = { title, message, buttons, options };
     const { isVisible, queue } = get();
-    
+
     if (isVisible) {
       set({ queue: [...queue, newAlert] });
     } else {

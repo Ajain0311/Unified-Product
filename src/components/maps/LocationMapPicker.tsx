@@ -12,11 +12,7 @@ import {
 import { MaterialIcons } from '@expo/vector-icons';
 import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { spacing } from '../../theme/spacing';
-import {
-  mapboxService,
-  MapPlaceSuggestion,
-  SelectedMapPlace,
-} from '../../services/mapboxService';
+import { mapboxService, MapPlaceSuggestion, SelectedMapPlace } from '../../services/mapboxService';
 import { CHITTORGARH_SERVICE_REGION } from '../../config/serviceRegion';
 import { configService } from '../../services/configService';
 
@@ -65,7 +61,7 @@ export const LocationMapPicker: React.FC<Props> = ({
           longitude: initialCoordinate.longitude,
           address: initialAddress || '',
         }
-      : null
+      : null,
   );
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cameraRef = useRef<any>(null);
@@ -95,7 +91,10 @@ export const LocationMapPicker: React.FC<Props> = ({
   const [previousCanSearch, setPreviousCanSearch] = useState(canSearch);
   if (previousCanSearch !== canSearch) {
     setPreviousCanSearch(canSearch);
-    if (!canSearch) { setSuggestions([]); setSearching(false); }
+    if (!canSearch) {
+      setSuggestions([]);
+      setSearching(false);
+    }
   }
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
@@ -111,7 +110,10 @@ export const LocationMapPicker: React.FC<Props> = ({
           const rows = await mapboxService.searchPlaces(query, proximity || selected || undefined);
           if (current) setSuggestions(rows);
         } catch (e) {
-          if (current) { setError(e instanceof Error ? e.message : 'Search failed'); setSuggestions([]); }
+          if (current) {
+            setError(e instanceof Error ? e.message : 'Search failed');
+            setSuggestions([]);
+          }
         } finally {
           if (current) setSearching(false);
         }
@@ -232,7 +234,10 @@ export const LocationMapPicker: React.FC<Props> = ({
                 data={suggestions}
                 keyExtractor={(item) => item.id}
                 renderItem={({ item }) => (
-                  <TouchableOpacity style={styles.suggestionRow} onPress={() => onSuggestionPress(item)}>
+                  <TouchableOpacity
+                    style={styles.suggestionRow}
+                    onPress={() => onSuggestionPress(item)}
+                  >
                     <MaterialIcons name="place" size={16} color={colors.primary} />
                     <View style={{ flex: 1 }}>
                       <Text style={styles.suggestionTitle} numberOfLines={1}>
@@ -252,7 +257,13 @@ export const LocationMapPicker: React.FC<Props> = ({
 
       {canUseNativeMap && MapView && Camera && PointAnnotation && tokenReady ? (
         <View style={[styles.mapBox, { height }]}>
-          <MapView style={StyleSheet.absoluteFill} styleURL={isDark ? "mapbox://styles/mapbox/dark-v11" : "mapbox://styles/mapbox/streets-v12"} onPress={onMapPress}>
+          <MapView
+            style={StyleSheet.absoluteFill}
+            styleURL={
+              isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12'
+            }
+            onPress={onMapPress}
+          >
             <Camera
               ref={cameraRef}
               zoomLevel={13}
@@ -290,83 +301,84 @@ export const LocationMapPicker: React.FC<Props> = ({
   );
 };
 
-const createStyles = (colors: LegacyPalette) => StyleSheet.create({
-  wrap: { marginBottom: spacing.md },
-  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 6 },
-  helper: { color: colors.textTertiary, fontSize: 12, marginBottom: 8 },
-  searchRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: colors.surfaceLight,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    marginBottom: 8,
-  },
-  searchInput: {
-    flex: 1,
-    color: colors.textPrimary,
-    paddingVertical: 11,
-  },
-  searchClearBtn: {
-    padding: 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  error: { color: colors.error, fontSize: 12, marginBottom: 6 },
-  suggestionBox: {
-    maxHeight: 180,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
-    backgroundColor: colors.surface,
-    marginBottom: 8,
-    overflow: 'hidden',
-  },
-  suggestionRow: {
-    flexDirection: 'row',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    alignItems: 'flex-start',
-  },
-  suggestionTitle: { color: colors.textPrimary, fontWeight: '700' },
-  suggestionSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
-  mapBox: {
-    borderRadius: 14,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceLight,
-  },
-  mapHint: {
-    position: 'absolute',
-    bottom: 8,
-    left: 8,
-    right: 8,
-    color: '#fff',
-    fontSize: 11,
-    backgroundColor: 'rgba(0,0,0,0.45)',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
-    overflow: 'hidden',
-    textAlign: 'center',
-  },
-  pin: { alignItems: 'center', justifyContent: 'center' },
-  webFallback: {
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surfaceLight,
-    padding: 12,
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'center',
-  },
-  webFallbackText: { color: colors.textSecondary, flex: 1, fontSize: 12, lineHeight: 18 },
-});
+const createStyles = (colors: LegacyPalette) =>
+  StyleSheet.create({
+    wrap: { marginBottom: spacing.md },
+    label: { color: colors.textSecondary, fontSize: 12, fontWeight: '700', marginBottom: 6 },
+    helper: { color: colors.textTertiary, fontSize: 12, marginBottom: 8 },
+    searchRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.surfaceLight,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      marginBottom: 8,
+    },
+    searchInput: {
+      flex: 1,
+      color: colors.textPrimary,
+      paddingVertical: 11,
+    },
+    searchClearBtn: {
+      padding: 4,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    error: { color: colors.error, fontSize: 12, marginBottom: 6 },
+    suggestionBox: {
+      maxHeight: 180,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: 12,
+      backgroundColor: colors.surface,
+      marginBottom: 8,
+      overflow: 'hidden',
+    },
+    suggestionRow: {
+      flexDirection: 'row',
+      gap: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      alignItems: 'flex-start',
+    },
+    suggestionTitle: { color: colors.textPrimary, fontWeight: '700' },
+    suggestionSub: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+    mapBox: {
+      borderRadius: 14,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceLight,
+    },
+    mapHint: {
+      position: 'absolute',
+      bottom: 8,
+      left: 8,
+      right: 8,
+      color: '#fff',
+      fontSize: 11,
+      backgroundColor: 'rgba(0,0,0,0.45)',
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: 8,
+      overflow: 'hidden',
+      textAlign: 'center',
+    },
+    pin: { alignItems: 'center', justifyContent: 'center' },
+    webFallback: {
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surfaceLight,
+      padding: 12,
+      flexDirection: 'row',
+      gap: 10,
+      alignItems: 'center',
+    },
+    webFallbackText: { color: colors.textSecondary, flex: 1, fontSize: 12, lineHeight: 18 },
+  });

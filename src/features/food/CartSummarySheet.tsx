@@ -58,7 +58,11 @@ export const CartSummarySheet: React.FC<CartSummarySheetProps> = ({
   const taxesAndPackaging = Math.round(discountedSubtotal * 0.05 * 100) / 100; // 5% GST
   const grandTotal = discountedSubtotal + deliveryFee + taxesAndPackaging;
   const hotelCount = Array.from(
-    new Set(cartItems.map((c) => c.restaurantId).filter((id): id is number => typeof id === 'number' && id > 0))
+    new Set(
+      cartItems
+        .map((c) => c.restaurantId)
+        .filter((id): id is number => typeof id === 'number' && id > 0),
+    ),
   ).length;
   const cartSubtitle =
     hotelCount > 1
@@ -74,7 +78,7 @@ export const CartSummarySheet: React.FC<CartSummarySheetProps> = ({
         code: couponCode.trim().toUpperCase(),
         orderAmount: itemTotal,
         module: 'FOOD',
-        restaurantId: hotelCount === 1 ? (restaurantId || cartItems[0]?.restaurantId) : undefined,
+        restaurantId: hotelCount === 1 ? restaurantId || cartItems[0]?.restaurantId : undefined,
       });
       const data = res.data?.data || res.data;
       if (data?.isValid) {
@@ -105,205 +109,227 @@ export const CartSummarySheet: React.FC<CartSummarySheetProps> = ({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <FormKeyboardAvoid>
-      <View style={styles.overlay}>
-        <View style={styles.sheetContainer}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View style={styles.headerTitles}>
-              <Text style={styles.title}>Your Cart Summary</Text>
-              <Text style={styles.subtitle}>{cartSubtitle}</Text>
+        <View style={styles.overlay}>
+          <View style={styles.sheetContainer}>
+            {/* Header */}
+            <View style={styles.header}>
+              <View style={styles.headerTitles}>
+                <Text style={styles.title}>Your Cart Summary</Text>
+                <Text style={styles.subtitle}>{cartSubtitle}</Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+                <Ionicons name="close" size={24} color={theme.textSecondary} />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-              <Ionicons name="close" size={24} color={theme.textSecondary} />
-            </TouchableOpacity>
-          </View>
 
-          <View style={styles.divider} />
+            <View style={styles.divider} />
 
-          <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
-            {/* Items List */}
-            <View style={styles.itemsList}>
-              {cartItems.map((item, idx) => (
-                <View key={idx} style={styles.itemCard}>
-                  <View style={styles.itemInfo}>
-                    <Text style={styles.itemTitle}>{item.name}</Text>
-                    {Boolean(item.portionName && item.portionName.length > 0) && (
-                      <Text style={styles.itemPortion}>{item.portionName}</Text>
-                    )}
-                    {Boolean(item.addons && item.addons.length > 0) && (
-                      <Text style={styles.itemAddons}>{item.addons.join(', ')}</Text>
-                    )}
-                  </View>
-                  <View style={styles.itemRightRow}>
-                    <View style={styles.cartStepperBox}>
-                      <TouchableOpacity
-                        style={styles.cartStepperBtn}
-                        onPress={() => updateQuantity(item.cartLineKey || item.foodItemId, -1)}
-                        activeOpacity={0.7}
-                      >
-                        <Ionicons name="remove" size={14} color={theme.primary} />
-                      </TouchableOpacity>
-                      <Text style={styles.cartStepperQty}>{item.quantity}</Text>
-                      <TouchableOpacity
-                        style={styles.cartStepperBtn}
-                        onPress={() => updateQuantity(item.cartLineKey || item.foodItemId, 1)}
-                        activeOpacity={0.7}
-                      >
-                        <Ionicons name="add" size={14} color={theme.primary} />
-                      </TouchableOpacity>
+            <ScrollView style={styles.scrollArea} showsVerticalScrollIndicator={false}>
+              {/* Items List */}
+              <View style={styles.itemsList}>
+                {cartItems.map((item, idx) => (
+                  <View key={idx} style={styles.itemCard}>
+                    <View style={styles.itemInfo}>
+                      <Text style={styles.itemTitle}>{item.name}</Text>
+                      {Boolean(item.portionName && item.portionName.length > 0) && (
+                        <Text style={styles.itemPortion}>{item.portionName}</Text>
+                      )}
+                      {Boolean(item.addons && item.addons.length > 0) && (
+                        <Text style={styles.itemAddons}>{item.addons.join(', ')}</Text>
+                      )}
                     </View>
-                    <Text style={styles.itemPrice}>
-                      {AppConstants.currency}
-                      {item.totalPrice.toFixed(0)}
-                    </Text>
+                    <View style={styles.itemRightRow}>
+                      <View style={styles.cartStepperBox}>
+                        <TouchableOpacity
+                          style={styles.cartStepperBtn}
+                          onPress={() => updateQuantity(item.cartLineKey || item.foodItemId, -1)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="remove" size={14} color={theme.primary} />
+                        </TouchableOpacity>
+                        <Text style={styles.cartStepperQty}>{item.quantity}</Text>
+                        <TouchableOpacity
+                          style={styles.cartStepperBtn}
+                          onPress={() => updateQuantity(item.cartLineKey || item.foodItemId, 1)}
+                          activeOpacity={0.7}
+                        >
+                          <Ionicons name="add" size={14} color={theme.primary} />
+                        </TouchableOpacity>
+                      </View>
+                      <Text style={styles.itemPrice}>
+                        {AppConstants.currency}
+                        {item.totalPrice.toFixed(0)}
+                      </Text>
+                    </View>
                   </View>
-                </View>
-              ))}
-            </View>
-
-            {/* Coupon Code Section */}
-            <View style={styles.couponSection}>
-              <View style={styles.couponInputRow}>
-                <View style={styles.couponInputBox}>
-                  <Ionicons name="pricetag-outline" size={18} color={theme.primary} style={{ marginRight: 8 }} />
-                  <TextInput
-                    style={styles.couponInput}
-                    placeholder="Enter Coupon (e.g. WELCOME50)"
-                    placeholderTextColor={theme.textTertiary}
-                    value={couponCode}
-                    onChangeText={setCouponCode}
-                    autoCapitalize="characters"
-                    editable={!appliedCoupon && !isValidatingCoupon}
-                  />
-                </View>
-                {appliedCoupon ? (
-                  <TouchableOpacity style={styles.removeCouponBtn} onPress={handleRemoveCoupon}>
-                    <Text style={styles.removeCouponText}>Remove</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={[styles.applyCouponBtn, (!couponCode.trim() || isValidatingCoupon) && { opacity: 0.6 }]}
-                    onPress={handleApplyCoupon}
-                    disabled={!couponCode.trim() || isValidatingCoupon}
-                  >
-                    {isValidatingCoupon ? (
-                      <ActivityIndicator size="small" color="#FFFFFF" />
-                    ) : (
-                      <Text style={styles.applyCouponText}>Apply</Text>
-                    )}
-                  </TouchableOpacity>
-                )}
-              </View>
-
-              {couponMessage ? (
-                <Text style={[styles.couponMessageText, appliedCoupon ? styles.couponSuccess : styles.couponError]}>
-                  {couponMessage}
-                </Text>
-              ) : null}
-            </View>
-
-            {/* Bill Breakdown */}
-            <View style={styles.billBox}>
-              <View style={styles.billRow}>
-                <Text style={styles.billLabel}>Item Total</Text>
-                <Text style={styles.billValue}>
-                  {AppConstants.currency}
-                  {itemTotal.toFixed(0)}
-                </Text>
-              </View>
-
-              {discountAmount > 0 && (
-                <View style={styles.billRow}>
-                  <Text style={[styles.billLabel, { color: theme.secondary }]}>Coupon Discount ({appliedCoupon})</Text>
-                  <Text style={[styles.billValue, { color: theme.secondary }]}>
-                    -{AppConstants.currency}{discountAmount.toFixed(0)}
-                  </Text>
-                </View>
-              )}
-
-              <View style={styles.billRow}>
-                <Text style={styles.billLabel}>Delivery Partner Fee</Text>
-                {deliveryFee === 0 ? (
-                  <Text style={[styles.billValue, styles.freeDeliveryText]}>FREE</Text>
-                ) : (
-                  <Text style={styles.billValue}>
-                    {AppConstants.currency}{deliveryFee.toFixed(0)}
-                  </Text>
-                )}
-              </View>
-
-              <View style={styles.billRow}>
-                <Text style={styles.billLabel}>Govt. Taxes & Restaurant Packaging</Text>
-                <Text style={styles.billValue}>
-                  {AppConstants.currency}
-                  {taxesAndPackaging.toFixed(0)}
-                </Text>
-              </View>
-
-              <Text style={[styles.billLabel, { marginBottom: 8 }]}>Payment</Text>
-              <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
-                {(['COD', 'ONLINE'] as const).map((method) => (
-                  <TouchableOpacity
-                    key={method}
-                    onPress={() => setPaymentMethod(method)}
-                    style={{
-                      flex: 1,
-                      paddingVertical: 10,
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      borderColor: paymentMethod === method ? theme.primary : theme.cardBorder,
-                      backgroundColor: paymentMethod === method ? (isDark ? 'rgba(255, 90, 31, 0.2)' : '#FFF3EE') : 'transparent',
-                      alignItems: 'center',
-                    }}
-                  >
-                    <Text style={{ color: theme.textPrimary, fontWeight: '600' }}>
-                      {method === 'COD' ? 'Cash on delivery' : 'Pay online'}
-                    </Text>
-                  </TouchableOpacity>
                 ))}
               </View>
 
-              <View style={styles.billDivider} />
+              {/* Coupon Code Section */}
+              <View style={styles.couponSection}>
+                <View style={styles.couponInputRow}>
+                  <View style={styles.couponInputBox}>
+                    <Ionicons
+                      name="pricetag-outline"
+                      size={18}
+                      color={theme.primary}
+                      style={{ marginRight: 8 }}
+                    />
+                    <TextInput
+                      style={styles.couponInput}
+                      placeholder="Enter Coupon (e.g. WELCOME50)"
+                      placeholderTextColor={theme.textTertiary}
+                      value={couponCode}
+                      onChangeText={setCouponCode}
+                      autoCapitalize="characters"
+                      editable={!appliedCoupon && !isValidatingCoupon}
+                    />
+                  </View>
+                  {appliedCoupon ? (
+                    <TouchableOpacity style={styles.removeCouponBtn} onPress={handleRemoveCoupon}>
+                      <Text style={styles.removeCouponText}>Remove</Text>
+                    </TouchableOpacity>
+                  ) : (
+                    <TouchableOpacity
+                      style={[
+                        styles.applyCouponBtn,
+                        (!couponCode.trim() || isValidatingCoupon) && { opacity: 0.6 },
+                      ]}
+                      onPress={handleApplyCoupon}
+                      disabled={!couponCode.trim() || isValidatingCoupon}
+                    >
+                      {isValidatingCoupon ? (
+                        <ActivityIndicator size="small" color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.applyCouponText}>Apply</Text>
+                      )}
+                    </TouchableOpacity>
+                  )}
+                </View>
 
-              <View style={styles.grandTotalRow}>
-                <Text style={styles.grandTotalLabel}>Grand Total</Text>
-                <Text style={styles.grandTotalValue}>
-                  {AppConstants.currency}
-                  {grandTotal.toFixed(0)}
-                </Text>
+                {couponMessage ? (
+                  <Text
+                    style={[
+                      styles.couponMessageText,
+                      appliedCoupon ? styles.couponSuccess : styles.couponError,
+                    ]}
+                  >
+                    {couponMessage}
+                  </Text>
+                ) : null}
               </View>
+
+              {/* Bill Breakdown */}
+              <View style={styles.billBox}>
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>Item Total</Text>
+                  <Text style={styles.billValue}>
+                    {AppConstants.currency}
+                    {itemTotal.toFixed(0)}
+                  </Text>
+                </View>
+
+                {discountAmount > 0 && (
+                  <View style={styles.billRow}>
+                    <Text style={[styles.billLabel, { color: theme.secondary }]}>
+                      Coupon Discount ({appliedCoupon})
+                    </Text>
+                    <Text style={[styles.billValue, { color: theme.secondary }]}>
+                      -{AppConstants.currency}
+                      {discountAmount.toFixed(0)}
+                    </Text>
+                  </View>
+                )}
+
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>Delivery Partner Fee</Text>
+                  {deliveryFee === 0 ? (
+                    <Text style={[styles.billValue, styles.freeDeliveryText]}>FREE</Text>
+                  ) : (
+                    <Text style={styles.billValue}>
+                      {AppConstants.currency}
+                      {deliveryFee.toFixed(0)}
+                    </Text>
+                  )}
+                </View>
+
+                <View style={styles.billRow}>
+                  <Text style={styles.billLabel}>Govt. Taxes & Restaurant Packaging</Text>
+                  <Text style={styles.billValue}>
+                    {AppConstants.currency}
+                    {taxesAndPackaging.toFixed(0)}
+                  </Text>
+                </View>
+
+                <Text style={[styles.billLabel, { marginBottom: 8 }]}>Payment</Text>
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
+                  {(['COD', 'ONLINE'] as const).map((method) => (
+                    <TouchableOpacity
+                      key={method}
+                      onPress={() => setPaymentMethod(method)}
+                      style={{
+                        flex: 1,
+                        paddingVertical: 10,
+                        borderRadius: 10,
+                        borderWidth: 1,
+                        borderColor: paymentMethod === method ? theme.primary : theme.cardBorder,
+                        backgroundColor:
+                          paymentMethod === method
+                            ? isDark
+                              ? 'rgba(255, 90, 31, 0.2)'
+                              : '#FFF3EE'
+                            : 'transparent',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <Text style={{ color: theme.textPrimary, fontWeight: '600' }}>
+                        {method === 'COD' ? 'Cash on delivery' : 'Pay online'}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                <View style={styles.billDivider} />
+
+                <View style={styles.grandTotalRow}>
+                  <Text style={styles.grandTotalLabel}>Grand Total</Text>
+                  <Text style={styles.grandTotalValue}>
+                    {AppConstants.currency}
+                    {grandTotal.toFixed(0)}
+                  </Text>
+                </View>
+              </View>
+            </ScrollView>
+
+            {/* Action Bar */}
+            <View style={styles.actionsBar}>
+              <TouchableOpacity
+                style={styles.clearButton}
+                onPress={() => {
+                  onClear();
+                  handleRemoveCoupon();
+                  onClose();
+                }}
+                activeOpacity={0.8}
+              >
+                <Text style={styles.clearButtonText}>Clear</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.placeOrderButton, isSubmitting && { opacity: 0.7 }]}
+                onPress={() => onOrderPlaced(appliedCoupon || undefined, paymentMethod)}
+                disabled={isSubmitting}
+                activeOpacity={0.85}
+              >
+                <Text style={styles.placeOrderText}>
+                  {isSubmitting
+                    ? 'Placing Order...'
+                    : `Place Food Order    ${AppConstants.currency}${grandTotal.toFixed(0)}`}
+                </Text>
+              </TouchableOpacity>
             </View>
-          </ScrollView>
-
-          {/* Action Bar */}
-          <View style={styles.actionsBar}>
-            <TouchableOpacity
-              style={styles.clearButton}
-              onPress={() => {
-                onClear();
-                handleRemoveCoupon();
-                onClose();
-              }}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.clearButtonText}>Clear</Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.placeOrderButton, isSubmitting && { opacity: 0.7 }]}
-              onPress={() => onOrderPlaced(appliedCoupon || undefined, paymentMethod)}
-              disabled={isSubmitting}
-              activeOpacity={0.85}
-            >
-              <Text style={styles.placeOrderText}>
-                {isSubmitting
-                  ? 'Placing Order...'
-                  : `Place Food Order    ${AppConstants.currency}${grandTotal.toFixed(0)}`}
-              </Text>
-            </TouchableOpacity>
           </View>
         </View>
-      </View>
       </FormKeyboardAvoid>
     </Modal>
   );

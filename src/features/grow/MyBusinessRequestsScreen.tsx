@@ -53,14 +53,20 @@ export const MyBusinessRequestsScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchRequests(); }, 0);
+    const timer = setTimeout(() => {
+      void fetchRequests();
+    }, 0);
     return () => clearTimeout(timer);
   }, []);
 
   const getStatusBadge = (status: string) => {
     const s = (status || '').toUpperCase();
     if (s === 'APPROVED' || s === 'COMPLETED') {
-      return { bg: '#DEF7EC', text: '#03543F', label: s === 'COMPLETED' ? 'Live in Catalogue' : 'Approved' };
+      return {
+        bg: '#DEF7EC',
+        text: '#03543F',
+        label: s === 'COMPLETED' ? 'Live in Catalogue' : 'Approved',
+      };
     }
     if (s === 'UNDER_REVIEW') {
       return { bg: '#FEF3C7', text: '#92400E', label: 'Under Review' };
@@ -105,14 +111,21 @@ export const MyBusinessRequestsScreen: React.FC = () => {
         </Text>
 
         {item.adminNotes ? (
-          <View style={[styles.feedbackBox, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.feedbackBox,
+              { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+            ]}
+          >
             <View style={styles.feedbackHeader}>
               <Ionicons name="chatbubble-ellipses-outline" size={14} color={theme.accent} />
               <Text style={[styles.feedbackTitle, { color: theme.textPrimary }]}>
                 Operations Desk Feedback
               </Text>
             </View>
-            <Text style={[styles.feedbackText, { color: theme.textSecondary }]}>{item.adminNotes}</Text>
+            <Text style={[styles.feedbackText, { color: theme.textSecondary }]}>
+              {item.adminNotes}
+            </Text>
           </View>
         ) : null}
 
@@ -120,9 +133,7 @@ export const MyBusinessRequestsScreen: React.FC = () => {
           <Text style={[styles.dateText, { color: theme.textTertiary }]}>
             Submitted on {dateFormatted}
           </Text>
-          <Text style={[styles.phoneText, { color: theme.textTertiary }]}>
-            {item.contactPhone}
-          </Text>
+          <Text style={[styles.phoneText, { color: theme.textTertiary }]}>{item.contactPhone}</Text>
         </View>
       </View>
     );
@@ -140,13 +151,17 @@ export const MyBusinessRequestsScreen: React.FC = () => {
           <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>My Business Proposals</Text>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            My Business Proposals
+          </Text>
           <Text style={[styles.headerSubtitle, { color: theme.textTertiary }]}>
             Onboarding & Product Requests
           </Text>
         </View>
         <TouchableOpacity
-          onPress={() => navigation.navigate('SubmitBusinessRequest', { defaultType: 'NEW_PRODUCT' })}
+          onPress={() =>
+            navigation.navigate('SubmitBusinessRequest', { defaultType: 'NEW_PRODUCT' })
+          }
           style={[styles.newBtn, { backgroundColor: theme.accent }]}
           activeOpacity={0.8}
         >
@@ -158,12 +173,14 @@ export const MyBusinessRequestsScreen: React.FC = () => {
       {loading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="small" color={theme.accent} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading proposals...</Text>
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+            Loading proposals...
+          </Text>
         </View>
       ) : (
         <FlatList
           data={requests}
-          keyExtractor={item => String(item.id)}
+          keyExtractor={(item) => String(item.id)}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           refreshControl={
@@ -185,10 +202,13 @@ export const MyBusinessRequestsScreen: React.FC = () => {
                 No Business Requests Submitted Yet
               </Text>
               <Text style={[styles.emptyDesc, { color: theme.textSecondary }]}>
-                Want to sell water supplies, beverages, register a restaurant, or propose a new product? Submit a proposal to start growing with SuperApp.
+                Want to sell water supplies, beverages, register a restaurant, or propose a new
+                product? Submit a proposal to start growing with SuperApp.
               </Text>
               <TouchableOpacity
-                onPress={() => navigation.navigate('SubmitBusinessRequest', { defaultType: 'NEW_PRODUCT' })}
+                onPress={() =>
+                  navigation.navigate('SubmitBusinessRequest', { defaultType: 'NEW_PRODUCT' })
+                }
                 style={[styles.emptyCta, { backgroundColor: theme.accent }]}
                 activeOpacity={0.8}
               >

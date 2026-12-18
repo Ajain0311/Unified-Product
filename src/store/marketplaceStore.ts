@@ -41,4 +41,3 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     set({ favorites: [], customListings: [] });
   },
 }));
-

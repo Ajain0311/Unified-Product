@@ -16,10 +16,14 @@ function loadRazorpayScript(): Promise<void> {
   }
 
   return new Promise((resolve, reject) => {
-    const existing = document.querySelector('script[src="https://checkout.razorpay.com/v1/checkout.js"]');
+    const existing = document.querySelector(
+      'script[src="https://checkout.razorpay.com/v1/checkout.js"]',
+    );
     if (existing) {
       existing.addEventListener('load', () => resolve());
-      existing.addEventListener('error', () => reject(new Error('Could not load Razorpay checkout script')));
+      existing.addEventListener('error', () =>
+        reject(new Error('Could not load Razorpay checkout script')),
+      );
       return;
     }
 
@@ -34,7 +38,7 @@ function loadRazorpayScript(): Promise<void> {
 
 export async function openRazorpayCheckout(
   order: PaymentOrderResult,
-  userDetails?: { name?: string; email?: string; contact?: string }
+  userDetails?: { name?: string; email?: string; contact?: string },
 ): Promise<RazorpayCheckoutSuccessResult> {
   const key = order.keyId || process.env.EXPO_PUBLIC_RAZORPAY_KEY_ID;
   if (!key) {
@@ -48,13 +52,21 @@ export async function openRazorpayCheckout(
   const amount = Math.round(order.amount * 100);
   if (!Number.isSafeInteger(amount) || amount <= 0) throw new Error('Invalid payment amount.');
   const options = {
-    key, amount, currency: order.currency || 'INR', name: 'Zupify',
-    description: 'Order payment', order_id: order.orderId,
-    prefill: userDetails || {}, theme: { color: '#FF6B35' },
+    key,
+    amount,
+    currency: order.currency || 'INR',
+    name: 'Zupify',
+    description: 'Order payment',
+    order_id: order.orderId,
+    prefill: userDetails || {},
+    theme: { color: '#FF6B35' },
   };
   const validate = (response: RazorpayCheckoutSuccessResult) => {
-    if (!response?.razorpay_payment_id || !response.razorpay_signature ||
-        response.razorpay_order_id !== order.orderId) {
+    if (
+      !response?.razorpay_payment_id ||
+      !response.razorpay_signature ||
+      response.razorpay_order_id !== order.orderId
+    ) {
       throw new Error('Payment could not be confirmed. Check order status before retrying.');
     }
     return response;
@@ -80,7 +92,11 @@ export async function openRazorpayCheckout(
     const webOptions = {
       ...options,
       handler: (response: RazorpayCheckoutSuccessResult) => {
-        try { resolve(validate(response)); } catch (error) { reject(error); }
+        try {
+          resolve(validate(response));
+        } catch (error) {
+          reject(error);
+        }
       },
       modal: { ondismiss: () => reject(new Error('Payment modal closed by user')) },
     };

@@ -38,11 +38,13 @@ class NetworkService {
         this.handleConnectionChange(connected, reachable, state.type);
       });
 
-      NetInfo.fetch().then((state) => {
-        const connected = state.isConnected ?? true;
-        const reachable = state.isInternetReachable ?? connected;
-        this.handleConnectionChange(connected, reachable, state.type);
-      }).catch(() => {});
+      NetInfo.fetch()
+        .then((state) => {
+          const connected = state.isConnected ?? true;
+          const reachable = state.isInternetReachable ?? connected;
+          this.handleConnectionChange(connected, reachable, state.type);
+        })
+        .catch(() => {});
     } catch {
       // Fallback if native module not linked
       this.isConnected = true;
@@ -51,7 +53,11 @@ class NetworkService {
     }
   }
 
-  private handleConnectionChange(connected: boolean, reachable: boolean | null, type: string = 'unknown') {
+  private handleConnectionChange(
+    connected: boolean,
+    reachable: boolean | null,
+    type: string = 'unknown',
+  ) {
     const wasOffline = !this.isConnected || this.isInternetReachable === false;
     this.isConnected = connected;
     this.isInternetReachable = reachable;

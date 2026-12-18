@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Image,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../theme/themeStore';
@@ -44,93 +38,101 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
   return (
     <View style={styles.container}>
       <View style={styles.topRow}>
-      {/* Official RJ09 Sewa Brand Logo */}
-      <View style={[styles.brandLogoBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
-        <Image
-          source={require('../../../assets/icon.png')}
-          style={styles.brandLogo}
-          resizeMode="contain"
-        />
-      </View>
-
-      {/* Right Quick Actions */}
-      <View style={styles.actionsRow}>
-        {/* Language Switch */}
-        {allowUserLanguageSwitch && (
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              AppShadows.subtle,
-            ]}
-            accessibilityRole="button" accessibilityLabel="Change language"
-            onPress={toggleLanguage}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.langText, { color: theme.primary }]}>
-              {language === 'hi' ? 'EN' : 'हि'}
-            </Text>
-          </TouchableOpacity>
-        )}
-
-        {/* Theme Toggle */}
-        {allowUserThemeSwitch && (
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              AppShadows.subtle,
-            ]}
-            accessibilityRole="button" accessibilityLabel="Switch color theme"
-            onPress={toggleTheme}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name={isDark ? 'sunny' : 'moon'}
-              size={18}
-              color={isDark ? '#F59E0B' : '#475569'}
-            />
-          </TouchableOpacity>
-        )}
-
-        {/* Notifications */}
-        <TouchableOpacity
+        {/* Official RJ09 Sewa Brand Logo */}
+        <View
           style={[
-            styles.actionButton,
+            styles.brandLogoBox,
             { backgroundColor: theme.card, borderColor: theme.cardBorder },
             AppShadows.subtle,
           ]}
-          accessibilityRole="button" accessibilityLabel={`Notifications, ${unreadCount} unread`}
-          onPress={onPressNotifications}
-          activeOpacity={0.8}
         >
-          <Ionicons name="notifications-outline" size={19} color={theme.textPrimary} />
-          {unreadCount > 0 && (
-            <View style={styles.badge}>
-              <Text style={styles.badgeText}>
-                {unreadCount > 99 ? '99+' : unreadCount}
-              </Text>
-            </View>
-          )}
-        </TouchableOpacity>
+          <Image
+            source={require('../../../assets/icon.png')}
+            style={styles.brandLogo}
+            resizeMode="contain"
+          />
+        </View>
 
-        {/* Profile Avatar */}
-        <TouchableOpacity
-          style={[styles.avatarButton, AppShadows.subtle]}
-          accessibilityRole="button" accessibilityLabel="Profile"
-          onPress={onPressProfile}
-          activeOpacity={0.8}
-        >
-          <LinearGradient
-            colors={['#4F46E5', '#7C3AED']}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={styles.avatarGradient}
+        {/* Right Quick Actions */}
+        <View style={styles.actionsRow}>
+          {/* Language Switch */}
+          {allowUserLanguageSwitch && (
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                AppShadows.subtle,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Change language"
+              onPress={toggleLanguage}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.langText, { color: theme.primary }]}>
+                {language === 'hi' ? 'EN' : 'हि'}
+              </Text>
+            </TouchableOpacity>
+          )}
+
+          {/* Theme Toggle */}
+          {allowUserThemeSwitch && (
+            <TouchableOpacity
+              style={[
+                styles.actionButton,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                AppShadows.subtle,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Switch color theme"
+              onPress={toggleTheme}
+              activeOpacity={0.8}
+            >
+              <Ionicons
+                name={isDark ? 'sunny' : 'moon'}
+                size={18}
+                color={isDark ? '#F59E0B' : '#475569'}
+              />
+            </TouchableOpacity>
+          )}
+
+          {/* Notifications */}
+          <TouchableOpacity
+            style={[
+              styles.actionButton,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              AppShadows.subtle,
+            ]}
+            accessibilityRole="button"
+            accessibilityLabel={`Notifications, ${unreadCount} unread`}
+            onPress={onPressNotifications}
+            activeOpacity={0.8}
           >
-            <Text style={styles.avatarText}>{getInitials()}</Text>
-          </LinearGradient>
-        </TouchableOpacity>
-      </View>
+            <Ionicons name="notifications-outline" size={19} color={theme.textPrimary} />
+            {unreadCount > 0 && (
+              <View style={styles.badge}>
+                <Text style={styles.badgeText}>{unreadCount > 99 ? '99+' : unreadCount}</Text>
+              </View>
+            )}
+          </TouchableOpacity>
+
+          {/* Profile Avatar */}
+          <TouchableOpacity
+            style={[styles.avatarButton, AppShadows.subtle]}
+            accessibilityRole="button"
+            accessibilityLabel="Profile"
+            onPress={onPressProfile}
+            activeOpacity={0.8}
+          >
+            <LinearGradient
+              colors={['#4F46E5', '#7C3AED']}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={styles.avatarGradient}
+            >
+              <Text style={styles.avatarText}>{getInitials()}</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        </View>
       </View>
       {/* Location Selector */}
       <TouchableOpacity
@@ -142,14 +144,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           },
           AppShadows.subtle,
         ]}
-        accessibilityRole="button" accessibilityLabel={`Delivery location: ${deliverTo}`}
+        accessibilityRole="button"
+        accessibilityLabel={`Delivery location: ${deliverTo}`}
         onPress={onPressLocation}
         activeOpacity={0.8}
       >
-        <LinearGradient
-          colors={['#FF5A1F', '#FF8A5C']}
-          style={styles.locationIconBox}
-        >
+        <LinearGradient colors={['#FF5A1F', '#FF8A5C']} style={styles.locationIconBox}>
           <Ionicons name="location-sharp" size={16} color="#FFFFFF" />
         </LinearGradient>
 
@@ -160,17 +160,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
             </Text>
           </View>
           <View style={styles.addressRow}>
-            <Text
-              style={[styles.addressText, { color: theme.textPrimary }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.addressText, { color: theme.textPrimary }]} numberOfLines={1}>
               {deliverTo}
             </Text>
             <Ionicons name="chevron-down" size={13} color={theme.textTertiary} />
           </View>
         </View>
       </TouchableOpacity>
-
     </View>
   );
 };

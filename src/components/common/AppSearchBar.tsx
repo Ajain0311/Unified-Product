@@ -41,28 +41,33 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
         style,
       ]}
     >
-      <Ionicons
-        name="search-outline"
-        size={19}
-        color={theme.textTertiary}
-        style={styles.icon}
-      />
-      {editable ? <TextInput
-        accessibilityLabel={placeholder}
-        autoCorrect={false}
-        testID={testID}
-        value={value}
-        onChangeText={onChangeText}
-        placeholder={placeholder}
-        placeholderTextColor={theme.textTertiary}
-        style={[styles.input, { color: theme.textPrimary }]}
-        editable={editable}
-        onSubmitEditing={onSubmitEditing}
-        returnKeyType="search"
-      /> : <Text numberOfLines={1} style={[styles.input, { color: theme.textSecondary, lineHeight: 48 }]}>{value || placeholder}</Text>}
+      <Ionicons name="search-outline" size={19} color={theme.textTertiary} style={styles.icon} />
+      {editable ? (
+        <TextInput
+          accessibilityLabel={placeholder}
+          autoCorrect={false}
+          testID={testID}
+          value={value}
+          onChangeText={onChangeText}
+          placeholder={placeholder}
+          placeholderTextColor={theme.textTertiary}
+          style={[styles.input, { color: theme.textPrimary }]}
+          editable={editable}
+          onSubmitEditing={onSubmitEditing}
+          returnKeyType="search"
+        />
+      ) : (
+        <Text
+          numberOfLines={1}
+          style={[styles.input, { color: theme.textSecondary, lineHeight: 48 }]}
+        >
+          {value || placeholder}
+        </Text>
+      )}
       {editable && Boolean(value && value.length > 0) && (
         <TouchableOpacity
-          accessibilityRole="button" accessibilityLabel="Clear search"
+          accessibilityRole="button"
+          accessibilityLabel="Clear search"
           onPress={() => {
             if (onChangeText) onChangeText('');
             if (onClear) onClear();
@@ -78,7 +83,12 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
 
   if (onPress && !editable) {
     return (
-      <TouchableOpacity activeOpacity={0.88} onPress={onPress} accessibilityRole="button" accessibilityLabel={placeholder}>
+      <TouchableOpacity
+        activeOpacity={0.88}
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={placeholder}
+      >
         {content}
       </TouchableOpacity>
     );

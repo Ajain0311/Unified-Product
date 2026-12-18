@@ -5,7 +5,8 @@ type AuthenticationErrorShape = {
   response?: { status?: unknown; data?: { message?: unknown } };
 };
 
-const AUTHENTICATION_MESSAGE = /\b(authentication required|authentication expired|unauthorized|not authenticated|login required)\b/i;
+const AUTHENTICATION_MESSAGE =
+  /\b(authentication required|authentication expired|unauthorized|not authenticated|login required)\b/i;
 
 export function isAuthenticationError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -16,5 +17,7 @@ export function isAuthenticationError(error: unknown): boolean {
     .filter((value): value is string => typeof value === 'string')
     .join(' ');
 
-  return candidate.isUnauthorized === true || statusCode === 401 || AUTHENTICATION_MESSAGE.test(message);
+  return (
+    candidate.isUnauthorized === true || statusCode === 401 || AUTHENTICATION_MESSAGE.test(message)
+  );
 }

@@ -52,7 +52,12 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({ text, status, color, t
   const statusColor = getStatusColor();
 
   return (
-    <View style={[styles.badge, { backgroundColor: theme.surfaceLight, borderColor: statusColor, borderWidth: 1 }]}>
+    <View
+      style={[
+        styles.badge,
+        { backgroundColor: theme.surfaceLight, borderColor: statusColor, borderWidth: 1 },
+      ]}
+    >
       <Text style={[styles.text, { color: textColor || statusColor }]}>
         {label.replace(/_/g, ' ')}
       </Text>

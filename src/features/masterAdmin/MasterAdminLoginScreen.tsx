@@ -14,7 +14,10 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/themeStore';
-import { masterAdminService, MasterAdminTotpSetupResponse } from '../../services/masterAdminService';
+import {
+  masterAdminService,
+  MasterAdminTotpSetupResponse,
+} from '../../services/masterAdminService';
 import { useRoleStore } from '../../store/roleStore';
 import { useAuthStore } from '../../store/authStore';
 import { storage } from '../../services/storage';
@@ -25,7 +28,10 @@ interface MasterAdminLoginScreenProps {
   route?: any;
 }
 
-export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ navigation, route }) => {
+export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({
+  navigation,
+  route,
+}) => {
   const { theme } = useAppTheme();
   const switchRole = useRoleStore((s) => s.switchRole);
 
@@ -60,7 +66,10 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
     }
 
     if (useRecoveryCode && !recoveryCode.trim()) {
-      Alert.alert('Recovery Code Required', 'Please enter one of your 8-digit emergency recovery codes.');
+      Alert.alert(
+        'Recovery Code Required',
+        'Please enter one of your 8-digit emergency recovery codes.',
+      );
       return;
     }
 
@@ -93,7 +102,10 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
           fullName: apiUser?.fullName || 'Master Administrator',
           email: apiUser?.email || null,
           profileImageUrl: null,
-          roles: apiUser?.roles && apiUser.roles.length > 0 ? apiUser.roles : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
+          roles:
+            apiUser?.roles && apiUser.roles.length > 0
+              ? apiUser.roles
+              : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
         };
         await storage.setUserData(userData);
         useAuthStore.setState({
@@ -107,11 +119,16 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
         await switchRole('MASTER_ADMIN');
         navigation.replace('MasterAdminControlPanel');
       } else {
-        Alert.alert('Authentication Failed', response.message || 'Invalid credentials or Authenticator code.');
+        Alert.alert(
+          'Authentication Failed',
+          response.message || 'Invalid credentials or Authenticator code.',
+        );
       }
     } catch (err: any) {
       const errorMsg =
-        err.response?.data?.message || err.message || 'Unable to authenticate. Check server connection.';
+        err.response?.data?.message ||
+        err.message ||
+        'Unable to authenticate. Check server connection.';
       Alert.alert('Authentication Error', errorMsg);
     } finally {
       setIsSubmitting(false);
@@ -120,7 +137,10 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
 
   const handleConfirmEnrollment = async () => {
     if (!enrollmentConfirmCode.trim() || enrollmentConfirmCode.trim().length !== 6) {
-      Alert.alert('Invalid Code', 'Please enter the 6-digit code displayed in your Authenticator app.');
+      Alert.alert(
+        'Invalid Code',
+        'Please enter the 6-digit code displayed in your Authenticator app.',
+      );
       return;
     }
 
@@ -132,7 +152,7 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
         enrollmentConfirmCode.trim(),
         candidateSecret,
         enrollmentToken || undefined,
-        candidateCodes
+        candidateCodes,
       );
 
       if (res.success && res.token) {
@@ -145,7 +165,10 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
           fullName: apiUser?.fullName || 'Master Administrator',
           email: apiUser?.email || null,
           profileImageUrl: null,
-          roles: apiUser?.roles && apiUser.roles.length > 0 ? apiUser.roles : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
+          roles:
+            apiUser?.roles && apiUser.roles.length > 0
+              ? apiUser.roles
+              : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
         };
         await storage.setUserData(userData);
         useAuthStore.setState({
@@ -165,7 +188,7 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
               text: 'Open Control Panel',
               onPress: () => navigation.replace('MasterAdminControlPanel'),
             },
-          ]
+          ],
         );
       } else {
         Alert.alert('Verification Failed', res.message || 'Invalid code from Authenticator app.');
@@ -185,7 +208,10 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
         style={styles.keyboardAvoid}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* Header */}
           <View style={styles.header}>
             <TouchableOpacity
@@ -207,18 +233,33 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
 
           {!isEnrolling ? (
             /* Standard Login Form */
-            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
               <View style={styles.noticeBox}>
                 <Ionicons name="shield-checkmark" size={18} color="#D97706" />
                 <Text style={styles.noticeText}>
-                  Requires Password + Authenticator (TOTP) or Emergency Code. Phone OTP is strictly barred.
+                  Requires Password + Authenticator (TOTP) or Emergency Code. Phone OTP is strictly
+                  barred.
                 </Text>
               </View>
 
               {/* Username or Email */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Email or Mobile</Text>
-              <View style={[styles.inputWrapper, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Ionicons name="mail-outline" size={18} color={theme.textTertiary} style={styles.inputIcon} />
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                Email or Mobile
+              </Text>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  { backgroundColor: theme.background, borderColor: theme.border },
+                ]}
+              >
+                <Ionicons
+                  name="mail-outline"
+                  size={18}
+                  color={theme.textTertiary}
+                  style={styles.inputIcon}
+                />
                 <TextInput
                   style={[styles.textInput, { color: theme.textPrimary }]}
                   placeholder="admin@superapp.com"
@@ -231,9 +272,21 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
               </View>
 
               {/* Password */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>Master Password</Text>
-              <View style={[styles.inputWrapper, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Ionicons name="lock-closed-outline" size={18} color={theme.textTertiary} style={styles.inputIcon} />
+              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>
+                Master Password
+              </Text>
+              <View
+                style={[
+                  styles.inputWrapper,
+                  { backgroundColor: theme.background, borderColor: theme.border },
+                ]}
+              >
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={18}
+                  color={theme.textTertiary}
+                  style={styles.inputIcon}
+                />
                 <TextInput
                   style={[styles.textInput, { color: theme.textPrimary }]}
                   placeholder="••••••••••••"
@@ -242,7 +295,10 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
                   onChangeText={setPassword}
                   secureTextEntry={!showPassword}
                 />
-                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeButton}>
+                <TouchableOpacity
+                  onPress={() => setShowPassword(!showPassword)}
+                  style={styles.eyeButton}
+                >
                   <Ionicons
                     name={showPassword ? 'eye-off-outline' : 'eye-outline'}
                     size={18}
@@ -254,7 +310,14 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
               {/* TOTP or Recovery Code */}
               {!useRecoveryCode ? (
                 <>
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginTop: 14,
+                    }}
+                  >
                     <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
                       Authenticator 6-Digit Code (TOTP)
                     </Text>
@@ -263,9 +326,17 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
                     </Text>
                   </View>
                   <View
-                    style={[styles.inputWrapper, { backgroundColor: theme.background, borderColor: theme.border }]}
+                    style={[
+                      styles.inputWrapper,
+                      { backgroundColor: theme.background, borderColor: theme.border },
+                    ]}
                   >
-                    <Ionicons name="phone-portrait-outline" size={18} color="#D97706" style={styles.inputIcon} />
+                    <Ionicons
+                      name="phone-portrait-outline"
+                      size={18}
+                      color="#D97706"
+                      style={styles.inputIcon}
+                    />
                     <TextInput
                       style={[styles.textInput, styles.totpInput, { color: theme.textPrimary }]}
                       placeholder="123456"
@@ -283,9 +354,17 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
                     Emergency Recovery Code (Single-Use)
                   </Text>
                   <View
-                    style={[styles.inputWrapper, { backgroundColor: theme.background, borderColor: '#EF4444' }]}
+                    style={[
+                      styles.inputWrapper,
+                      { backgroundColor: theme.background, borderColor: '#EF4444' },
+                    ]}
                   >
-                    <Ionicons name="warning-outline" size={18} color="#EF4444" style={styles.inputIcon} />
+                    <Ionicons
+                      name="warning-outline"
+                      size={18}
+                      color="#EF4444"
+                      style={styles.inputIcon}
+                    />
                     <TextInput
                       style={[styles.textInput, { color: theme.textPrimary }]}
                       placeholder="e.g. 1a2b-3c4d"
@@ -321,7 +400,12 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="shield-checkmark" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                    <Ionicons
+                      name="shield-checkmark"
+                      size={18}
+                      color="#FFFFFF"
+                      style={{ marginRight: 8 }}
+                    />
                     <Text style={styles.submitButtonText}>Authenticate Master Session</Text>
                   </>
                 )}
@@ -329,11 +413,14 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
             </View>
           ) : (
             /* First-Time MFA Enrollment Flow */
-            <View style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[styles.card, { backgroundColor: theme.surface, borderColor: theme.border }]}
+            >
               <View style={[styles.noticeBox, { backgroundColor: '#FEF3C7' }]}>
                 <Ionicons name="qr-code-outline" size={20} color="#D97706" />
                 <Text style={[styles.noticeText, { color: '#92400E' }]}>
-                  First-Time Setup: Scan this key in Google or Microsoft Authenticator, save backup codes, and verify.
+                  First-Time Setup: Scan this key in Google or Microsoft Authenticator, save backup
+                  codes, and verify.
                 </Text>
               </View>
 
@@ -351,8 +438,14 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
               </Text>
               <View style={styles.recoveryGrid}>
                 {enrollmentData?.recoveryCodes.map((code, index) => (
-                  <View key={index} style={[styles.recoveryPill, { backgroundColor: theme.background }]}>
-                    <Text style={[styles.recoveryPillText, { color: theme.textPrimary }]} selectable>
+                  <View
+                    key={index}
+                    style={[styles.recoveryPill, { backgroundColor: theme.background }]}
+                  >
+                    <Text
+                      style={[styles.recoveryPillText, { color: theme.textPrimary }]}
+                      selectable
+                    >
                       {code}
                     </Text>
                   </View>
@@ -362,8 +455,18 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
               <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 16 }]}>
                 Enter 6-Digit Authenticator Code to Confirm
               </Text>
-              <View style={[styles.inputWrapper, { backgroundColor: theme.background, borderColor: theme.border }]}>
-                <Ionicons name="keypad-outline" size={18} color="#D97706" style={styles.inputIcon} />
+              <View
+                style={[
+                  styles.inputWrapper,
+                  { backgroundColor: theme.background, borderColor: theme.border },
+                ]}
+              >
+                <Ionicons
+                  name="keypad-outline"
+                  size={18}
+                  color="#D97706"
+                  style={styles.inputIcon}
+                />
                 <TextInput
                   style={[styles.textInput, styles.totpInput, { color: theme.textPrimary }]}
                   placeholder="123456"
@@ -385,7 +488,12 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={18}
+                      color="#FFFFFF"
+                      style={{ marginRight: 8 }}
+                    />
                     <Text style={styles.submitButtonText}>Confirm & Activate Authenticator</Text>
                   </>
                 )}

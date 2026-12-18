@@ -158,7 +158,8 @@ export const BUSINESS_MODULES: BusinessModuleConfig[] = [
     icon: 'water',
     route: 'B2BWaterSupplies',
     gradient: ['#0284C7', '#38BDF8'],
-    descriptionEn: 'Wholesale mineral water crates, glass bottles & bar soda for hotels & restaurants',
+    descriptionEn:
+      'Wholesale mineral water crates, glass bottles & bar soda for hotels & restaurants',
     descriptionHi: 'होटलों, बार्स और रेस्तरां के लिए थोक पानी की बोतलें एवं आपूर्ति',
     isReady: true,
     isEnabled: false,
@@ -180,7 +181,9 @@ export const useEcosystemModuleStore = create<EcosystemModuleStoreState>((set) =
   version: 0,
   setRemoteModules: (remoteModules: any[]) => {
     set((state) => ({ rawRemoteModules: remoteModules, version: state.version + 1 }));
-    AsyncStorage.setItem('superapp_cached_remote_modules', JSON.stringify(remoteModules)).catch(() => {});
+    AsyncStorage.setItem('superapp_cached_remote_modules', JSON.stringify(remoteModules)).catch(
+      () => {},
+    );
   },
   loadCachedModules: async () => {
     try {
@@ -198,9 +201,7 @@ export const useEcosystemModuleStore = create<EcosystemModuleStoreState>((set) =
 /**
  * Filter enabled modules for active user role
  */
-export function getAvailableModules(
-  activeRole: string = 'CUSTOMER'
-): BusinessModuleConfig[] {
+export function getAvailableModules(activeRole: string = 'CUSTOMER'): BusinessModuleConfig[] {
   return BUSINESS_MODULES.filter((m) => {
     if (!m.isEnabled || !m.isReady) return false;
     if (!m.rolesAllowed) return true;
@@ -212,9 +213,7 @@ export function getAvailableModules(
  * Resolves ecosystem modules dynamically respecting Master Admin remote configuration
  * (active killswitch status, visibility, and custom sort order).
  */
-export function resolveConfiguredModules(
-  activeRole: string = 'CUSTOMER'
-): BusinessModuleConfig[] {
+export function resolveConfiguredModules(activeRole: string = 'CUSTOMER'): BusinessModuleConfig[] {
   const storeModules = useEcosystemModuleStore.getState().rawRemoteModules;
   const remoteModules = storeModules || configService.getPlatformControls()?.modules;
   if (!remoteModules || remoteModules.length === 0) {
@@ -245,7 +244,11 @@ export function resolveConfiguredModules(
         isEnabled: remote.isEnabled,
       });
     } else {
-      if (base.isEnabled && base.isReady && (!base.rolesAllowed || base.rolesAllowed.includes(activeRole as any))) {
+      if (
+        base.isEnabled &&
+        base.isReady &&
+        (!base.rolesAllowed || base.rolesAllowed.includes(activeRole as any))
+      ) {
         resolved.push(base);
       }
     }

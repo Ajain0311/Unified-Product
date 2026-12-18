@@ -42,7 +42,7 @@ function formatDate(value?: string) {
 
 export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
   const { theme } = useAppTheme();
-  const token = useAuthStore(s => s.token);
+  const token = useAuthStore((s) => s.token);
   const [items, setItems] = useState<any[]>([]);
   const [pendingCount, setPendingCount] = useState(0);
   const [statusFilter, setStatusFilter] = useState<'PENDING' | 'ALL'>('PENDING');
@@ -76,10 +76,7 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
           setPendingCount(Array.isArray(pendingData) ? pendingData.length : 0);
         }
       } catch (e: any) {
-        const msg =
-          e?.response?.data?.message ||
-          e?.message ||
-          'Could not load role applications';
+        const msg = e?.response?.data?.message || e?.message || 'Could not load role applications';
         setError(msg);
         setItems([]);
       } finally {
@@ -87,13 +84,13 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
         setRefreshing(false);
       }
     },
-    [statusFilter]
+    [statusFilter],
   );
 
   useFocusEffect(
     useCallback(() => {
       load();
-    }, [load])
+    }, [load]),
   );
 
   const approve = (id: number) => {
@@ -135,17 +132,29 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+    <SafeAreaView
+      style={[styles.container, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
         <View style={{ flex: 1 }}>
           <View style={styles.titleRow}>
-            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Role Applications</Text>
+            <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+              Role Applications
+            </Text>
             {pendingCount > 0 ? (
               <View style={[styles.headerBadge, { backgroundColor: theme.primary }]}>
-                <Text style={styles.headerBadgeText}>{pendingCount > 99 ? '99+' : pendingCount}</Text>
+                <Text style={styles.headerBadgeText}>
+                  {pendingCount > 99 ? '99+' : pendingCount}
+                </Text>
               </View>
             ) : null}
           </View>
@@ -157,14 +166,34 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
         </View>
       </View>
 
-      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder, borderBottomWidth: 1 }]}>
+      <View
+        style={[
+          styles.tabBar,
+          {
+            backgroundColor: theme.surface,
+            borderBottomColor: theme.cardBorder,
+            borderBottomWidth: 1,
+          },
+        ]}
+      >
         {(['PENDING', 'ALL'] as const).map((t) => (
           <TouchableOpacity
             key={t}
-            style={[styles.tabItem, statusFilter === t && [styles.tabItemActive, { borderBottomColor: theme.primary }]]}
+            style={[
+              styles.tabItem,
+              statusFilter === t && [styles.tabItemActive, { borderBottomColor: theme.primary }],
+            ]}
             onPress={() => setStatusFilter(t)}
           >
-            <Text style={[styles.tabText, { color: theme.textSecondary }, statusFilter === t && { color: theme.primary }]}>{t}</Text>
+            <Text
+              style={[
+                styles.tabText,
+                { color: theme.textSecondary },
+                statusFilter === t && { color: theme.primary },
+              ]}
+            >
+              {t}
+            </Text>
             {t === 'PENDING' && pendingCount > 0 ? (
               <View style={[styles.tabBadge, { backgroundColor: theme.primary }]}>
                 <Text style={styles.tabBadgeText}>{pendingCount > 99 ? '99+' : pendingCount}</Text>
@@ -183,7 +212,10 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
         <View style={styles.center}>
           <Ionicons name="alert-circle-outline" size={42} color="#EF4444" />
           <Text style={styles.errorText}>{error}</Text>
-          <TouchableOpacity style={[styles.retryBtn, { backgroundColor: theme.primary }]} onPress={() => load()}>
+          <TouchableOpacity
+            style={[styles.retryBtn, { backgroundColor: theme.primary }]}
+            onPress={() => load()}
+          >
             <Text style={styles.btnText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -215,14 +247,24 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
             items.map((a) => {
               const docUrl = absUrl(a.licenseImageUrl || a.businessDocumentImageUrl);
               return (
-                <View key={a.id} style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+                <View
+                  key={a.id}
+                  style={[
+                    styles.card,
+                    { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                  ]}
+                >
                   <View style={styles.cardHeader}>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.name, { color: theme.textPrimary }]}>
                         {a.userName || 'Citizen'} • {a.userMobile || '—'}
                       </Text>
-                      <Text style={[styles.role, { color: theme.primary }]}>{roleLabel(a.requestedRole)}</Text>
-                      <Text style={[styles.submitted, { color: theme.textTertiary }]}>Submitted {formatDate(a.createdAt)}</Text>
+                      <Text style={[styles.role, { color: theme.primary }]}>
+                        {roleLabel(a.requestedRole)}
+                      </Text>
+                      <Text style={[styles.submitted, { color: theme.textTertiary }]}>
+                        Submitted {formatDate(a.createdAt)}
+                      </Text>
                     </View>
                     <View
                       style={[
@@ -248,7 +290,7 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
                       License: {a.licenseNumber || '—'}
                       {'\n'}
                       Vehicle: {a.vehicleType || '—'} • {a.vehicleRegistrationNumber || '—'}
-                      {(a.vehicleMake || a.vehicleModel)
+                      {a.vehicleMake || a.vehicleModel
                         ? `\n${[a.vehicleMake, a.vehicleModel].filter(Boolean).join(' ')}`
                         : ''}
                     </Text>
@@ -264,7 +306,9 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
                   )}
 
                   {a.applicantNotes ? (
-                    <Text style={[styles.notes, { color: theme.textTertiary }]}>Notes: {a.applicantNotes}</Text>
+                    <Text style={[styles.notes, { color: theme.textTertiary }]}>
+                      Notes: {a.applicantNotes}
+                    </Text>
                   ) : null}
 
                   {docUrl ? (
@@ -275,7 +319,9 @@ export const AdminRoleApplicationsScreen: React.FC<{ navigation: any }> = ({ nav
                       accessibilityLabel="Uploaded verification document"
                     />
                   ) : (
-                    <Text style={[styles.meta, { color: theme.textTertiary }]}>No document link available</Text>
+                    <Text style={[styles.meta, { color: theme.textTertiary }]}>
+                      No document link available
+                    </Text>
                   )}
 
                   {a.status === 'PENDING' ? (

@@ -24,14 +24,17 @@ class ReviewService {
   async submitReview(payload: CreateReviewPayload): Promise<ReviewItem> {
     const res = await apiClient.post<{ success: boolean; data: ReviewItem }>(
       ApiEndpoints.common.reviews,
-      payload
+      payload,
     );
     return res.data;
   }
 
-  async getReviews(targetType: 'RESTAURANT' | 'DRIVER' | 'LISTING', targetId: number): Promise<ReviewItem[]> {
+  async getReviews(
+    targetType: 'RESTAURANT' | 'DRIVER' | 'LISTING',
+    targetId: number,
+  ): Promise<ReviewItem[]> {
     const res = await apiClient.get<{ success: boolean; data: ReviewItem[] }>(
-      `${ApiEndpoints.common.reviews}?targetType=${targetType}&targetId=${targetId}`
+      `${ApiEndpoints.common.reviews}?targetType=${targetType}&targetId=${targetId}`,
     );
     return res.data || [];
   }

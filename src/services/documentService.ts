@@ -20,11 +20,10 @@ function absoluteImageUrl(path: string): string {
 
 class DocumentService {
   async upload(uri: string, fileName = 'photo.jpg', assign?: 'profile'): Promise<StoredDocument> {
-    const manipResult = await ImageManipulator.manipulateAsync(
-      uri,
-      [{ resize: { width: 1200 } }],
-      { compress: 0.8, format: ImageManipulator.SaveFormat.JPEG }
-    );
+    const manipResult = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1200 } }], {
+      compress: 0.8,
+      format: ImageManipulator.SaveFormat.JPEG,
+    });
 
     const form = new FormData();
     if (Platform.OS === 'web') {

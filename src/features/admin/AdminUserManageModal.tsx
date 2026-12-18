@@ -26,7 +26,11 @@ interface AdminUserManageModalProps {
 
 const AVAILABLE_ROLES = [
   { key: 'CUSTOMER', label: 'Customer', icon: 'person-outline' as const },
-  { key: 'RESTAURANT_OWNER', label: 'Restaurant Owner / Chef', icon: 'restaurant-outline' as const },
+  {
+    key: 'RESTAURANT_OWNER',
+    label: 'Restaurant Owner / Chef',
+    icon: 'restaurant-outline' as const,
+  },
   { key: 'DRIVER', label: 'Delivery Partner / Rider', icon: 'bicycle-outline' as const },
   { key: 'MARKETPLACE_SELLER', label: 'Seller', icon: 'pricetag-outline' as const },
   { key: 'ADMIN', label: 'Admin', icon: 'shield-checkmark-outline' as const },
@@ -75,7 +79,7 @@ export const AdminUserManageModal: React.FC<AdminUserManageModalProps> = ({
         'Role Updated',
         hasRole
           ? `Removed ${roleName} from user #${user.id}`
-          : `Assigned ${roleName} to user #${user.id}`
+          : `Assigned ${roleName} to user #${user.id}`,
       );
     } catch (err: any) {
       Alert.alert('Error', err.message || 'Could not update role');
@@ -132,138 +136,154 @@ export const AdminUserManageModal: React.FC<AdminUserManageModalProps> = ({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <FormKeyboardAvoid>
-      <View style={styles.overlay}>
-        <View style={styles.container}>
-          {/* Header */}
-          <View style={styles.header}>
-            <View>
-              <Text style={styles.title}>Manage User #{user.id}</Text>
-              <Text style={styles.subtitle}>{user.fullName || 'User'} • {user.mobileNumber}</Text>
+        <View style={styles.overlay}>
+          <View style={styles.container}>
+            {/* Header */}
+            <View style={styles.header}>
+              <View>
+                <Text style={styles.title}>Manage User #{user.id}</Text>
+                <Text style={styles.subtitle}>
+                  {user.fullName || 'User'} • {user.mobileNumber}
+                </Text>
+              </View>
+              <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+                <Ionicons name="close" size={22} color="#FFFFFF" />
+              </TouchableOpacity>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
-              <Ionicons name="close" size={22} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
 
-          <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-            {/* Account Status Card */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionHeader}>ACCOUNT STATUS</Text>
-              <View style={styles.statusRow}>
-                <View style={styles.statusInfo}>
-                  <View
-                    style={[
-                      styles.statusDot,
-                      { backgroundColor: user.isActive ? AppColors.secondary : AppColors.red },
-                    ]}
-                  />
-                  <Text style={styles.statusLabel}>
-                    {user.isActive ? 'Active & Authorized' : 'Suspended / Banned'}
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    { backgroundColor: user.isActive ? '#371818' : '#143820' },
-                  ]}
-                  onPress={handleToggleStatus}
-                  disabled={loadingStatus}
-                >
-                  {loadingStatus ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text
+            <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
+              {/* Account Status Card */}
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionHeader}>ACCOUNT STATUS</Text>
+                <View style={styles.statusRow}>
+                  <View style={styles.statusInfo}>
+                    <View
                       style={[
-                        styles.actionBtnText,
-                        { color: user.isActive ? AppColors.red : AppColors.secondary },
+                        styles.statusDot,
+                        { backgroundColor: user.isActive ? AppColors.secondary : AppColors.red },
                       ]}
-                    >
-                      {user.isActive ? 'Suspend User' : 'Unban User'}
+                    />
+                    <Text style={styles.statusLabel}>
+                      {user.isActive ? 'Active & Authorized' : 'Suspended / Banned'}
                     </Text>
-                  )}
-                </TouchableOpacity>
+                  </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      { backgroundColor: user.isActive ? '#371818' : '#143820' },
+                    ]}
+                    onPress={handleToggleStatus}
+                    disabled={loadingStatus}
+                  >
+                    {loadingStatus ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text
+                        style={[
+                          styles.actionBtnText,
+                          { color: user.isActive ? AppColors.red : AppColors.secondary },
+                        ]}
+                      >
+                        {user.isActive ? 'Suspend User' : 'Unban User'}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
               </View>
-            </View>
 
-            {/* Roles Management Card — checkboxes, save immediately */}
-            <View style={styles.sectionCard}>
-              <Text style={styles.sectionHeader}>ASSIGNED ROLES</Text>
-              <Text style={styles.sectionNote}>
-                Check or uncheck a role to assign or remove it immediately.
-              </Text>
-              <View style={styles.rolesList}>
-                {AVAILABLE_ROLES.map((role) => {
-                  const isAssigned = currentRoles.includes(role.key);
-                  const isLoading = loadingRole === role.key;
-                  const lockedCustomer = role.key === 'CUSTOMER' && isAssigned;
+              {/* Roles Management Card — checkboxes, save immediately */}
+              <View style={styles.sectionCard}>
+                <Text style={styles.sectionHeader}>ASSIGNED ROLES</Text>
+                <Text style={styles.sectionNote}>
+                  Check or uncheck a role to assign or remove it immediately.
+                </Text>
+                <View style={styles.rolesList}>
+                  {AVAILABLE_ROLES.map((role) => {
+                    const isAssigned = currentRoles.includes(role.key);
+                    const isLoading = loadingRole === role.key;
+                    const lockedCustomer = role.key === 'CUSTOMER' && isAssigned;
 
-                  return (
-                    <TouchableOpacity
-                      key={role.key}
-                      style={styles.roleItem}
-                      onPress={() => !isLoading && handleToggleRole(role.key)}
-                      disabled={isLoading || lockedCustomer}
-                      activeOpacity={0.7}
-                    >
-                      <View style={styles.roleLeft}>
-                        <Ionicons
-                          name={role.icon}
-                          size={18}
-                          color={isAssigned ? AppColors.primary : AppColors.textSecondary}
-                        />
-                        <Text style={[styles.roleLabel, isAssigned && styles.roleLabelActive]}>
-                          {role.label}
-                        </Text>
-                      </View>
-                      {isLoading ? (
-                        <ActivityIndicator size="small" color={AppColors.primary} />
-                      ) : (
-                        <View
-                          style={[
-                            styles.checkbox,
-                            isAssigned && styles.checkboxChecked,
-                            lockedCustomer && styles.checkboxLocked,
-                          ]}
-                        >
-                          {isAssigned ? (
-                            <Ionicons name="checkmark" size={16} color="#FFFFFF" />
-                          ) : null}
+                    return (
+                      <TouchableOpacity
+                        key={role.key}
+                        style={styles.roleItem}
+                        onPress={() => !isLoading && handleToggleRole(role.key)}
+                        disabled={isLoading || lockedCustomer}
+                        activeOpacity={0.7}
+                      >
+                        <View style={styles.roleLeft}>
+                          <Ionicons
+                            name={role.icon}
+                            size={18}
+                            color={isAssigned ? AppColors.primary : AppColors.textSecondary}
+                          />
+                          <Text style={[styles.roleLabel, isAssigned && styles.roleLabelActive]}>
+                            {role.label}
+                          </Text>
                         </View>
-                      )}
-                    </TouchableOpacity>
-                  );
-                })}
+                        {isLoading ? (
+                          <ActivityIndicator size="small" color={AppColors.primary} />
+                        ) : (
+                          <View
+                            style={[
+                              styles.checkbox,
+                              isAssigned && styles.checkboxChecked,
+                              lockedCustomer && styles.checkboxLocked,
+                            ]}
+                          >
+                            {isAssigned ? (
+                              <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+                            ) : null}
+                          </View>
+                        )}
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
               </View>
-            </View>
 
-            {/* Reset Admin Password Card */}
-            {currentRoles.includes('ADMIN') && (
-              <View style={[styles.sectionCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-                <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>SET / RESET ADMIN PASSWORD</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                  placeholder="Enter new admin password"
-                  placeholderTextColor={theme.textTertiary}
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  secureTextEntry
-                />
-                <TouchableOpacity
-                  style={[styles.primaryButton, { backgroundColor: theme.primary }]}
-                  onPress={handleResetPassword}
-                  disabled={isResettingPassword}
+              {/* Reset Admin Password Card */}
+              {currentRoles.includes('ADMIN') && (
+                <View
+                  style={[
+                    styles.sectionCard,
+                    { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+                  ]}
                 >
-                  {isResettingPassword ? (
-                    <ActivityIndicator size="small" color="#FFFFFF" />
-                  ) : (
-                    <Text style={styles.primaryButtonText}>Save Admin Password</Text>
-                  )}
-                </TouchableOpacity>
-              </View>
-            )}
-          </ScrollView>
+                  <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>
+                    SET / RESET ADMIN PASSWORD
+                  </Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: theme.background,
+                        color: theme.textPrimary,
+                        borderColor: theme.cardBorder,
+                      },
+                    ]}
+                    placeholder="Enter new admin password"
+                    placeholderTextColor={theme.textTertiary}
+                    value={newPassword}
+                    onChangeText={setNewPassword}
+                    secureTextEntry
+                  />
+                  <TouchableOpacity
+                    style={[styles.primaryButton, { backgroundColor: theme.primary }]}
+                    onPress={handleResetPassword}
+                    disabled={isResettingPassword}
+                  >
+                    {isResettingPassword ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <Text style={styles.primaryButtonText}>Save Admin Password</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              )}
+            </ScrollView>
+          </View>
         </View>
-      </View>
       </FormKeyboardAvoid>
     </Modal>
   );

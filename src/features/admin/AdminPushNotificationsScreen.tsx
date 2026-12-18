@@ -91,7 +91,9 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void fetchCampaigns(); }, 0);
+    const timer = setTimeout(() => {
+      void fetchCampaigns();
+    }, 0);
     return () => clearTimeout(timer);
   }, [fetchCampaigns]);
 
@@ -136,7 +138,7 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
       if (res.success) {
         Alert.alert(
           'Campaign Dispatched',
-          `Notification successfully created and targeted to ${res.data?.totalTargeted ?? 'target'} recipients.`
+          `Notification successfully created and targeted to ${res.data?.totalTargeted ?? 'target'} recipients.`,
         );
         setTitle('');
         setBody('');
@@ -162,7 +164,9 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
         </TouchableOpacity>
         <View style={styles.headerTitleBox}>
           <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Push Notifications</Text>
-          <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>FCM Mobile Broadcast & Targeting</Text>
+          <Text style={[styles.headerSubtitle, { color: theme.textSecondary }]}>
+            FCM Mobile Broadcast & Targeting
+          </Text>
         </View>
         <TouchableOpacity style={styles.refreshBtn} onPress={fetchCampaigns}>
           <Ionicons name="reload" size={20} color={theme.primary} />
@@ -180,7 +184,12 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
             size={16}
             color={activeTab === 'COMPOSE' ? '#FFF' : theme.textSecondary}
           />
-          <Text style={[styles.tabBtnText, { color: activeTab === 'COMPOSE' ? '#FFF' : theme.textSecondary }]}>
+          <Text
+            style={[
+              styles.tabBtnText,
+              { color: activeTab === 'COMPOSE' ? '#FFF' : theme.textSecondary },
+            ]}
+          >
             Compose Campaign
           </Text>
         </TouchableOpacity>
@@ -193,7 +202,12 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
             size={16}
             color={activeTab === 'HISTORY' ? '#FFF' : theme.textSecondary}
           />
-          <Text style={[styles.tabBtnText, { color: activeTab === 'HISTORY' ? '#FFF' : theme.textSecondary }]}>
+          <Text
+            style={[
+              styles.tabBtnText,
+              { color: activeTab === 'HISTORY' ? '#FFF' : theme.textSecondary },
+            ]}
+          >
             Campaign History
           </Text>
         </TouchableOpacity>
@@ -206,7 +220,9 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
           showsVerticalScrollIndicator={false}
         >
           {/* Target Audience Selector */}
-          <Text style={[styles.inputLabel, { color: theme.textPrimary }]}>1. SELECT AUDIENCE SEGMENT</Text>
+          <Text style={[styles.inputLabel, { color: theme.textPrimary }]}>
+            1. SELECT AUDIENCE SEGMENT
+          </Text>
           <View style={styles.audienceGrid}>
             {AUDIENCE_OPTIONS.map((opt) => {
               const isSelected = selectedAudiences.includes(opt.id);
@@ -231,7 +247,10 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
                   <Text
                     style={[
                       styles.audienceText,
-                      { color: isSelected ? theme.primary : theme.textPrimary, fontWeight: isSelected ? '700' : '500' },
+                      {
+                        color: isSelected ? theme.primary : theme.textPrimary,
+                        fontWeight: isSelected ? '700' : '500',
+                      },
                     ]}
                   >
                     {opt.label}
@@ -242,12 +261,21 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
           </View>
 
           {/* Notification Details Form */}
-          <Text style={[styles.inputLabel, { color: theme.textPrimary, marginTop: 18 }]}>2. NOTIFICATION CONTENT</Text>
-          
+          <Text style={[styles.inputLabel, { color: theme.textPrimary, marginTop: 18 }]}>
+            2. NOTIFICATION CONTENT
+          </Text>
+
           <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
             <Text style={[styles.fieldTitle, { color: theme.textSecondary }]}>Title</Text>
             <TextInput
-              style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBg,
+                  color: theme.textPrimary,
+                  borderColor: theme.border,
+                },
+              ]}
               placeholder="e.g. Special Offer: 20% OFF Mandphiya Dining!"
               placeholderTextColor={theme.textSecondary}
               value={title}
@@ -255,9 +283,18 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
               maxLength={150}
             />
 
-            <Text style={[styles.fieldTitle, { color: theme.textSecondary, marginTop: 12 }]}>Message Body</Text>
+            <Text style={[styles.fieldTitle, { color: theme.textSecondary, marginTop: 12 }]}>
+              Message Body
+            </Text>
             <TextInput
-              style={[styles.textArea, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]}
+              style={[
+                styles.textArea,
+                {
+                  backgroundColor: theme.inputBg,
+                  color: theme.textPrimary,
+                  borderColor: theme.border,
+                },
+              ]}
               placeholder="Enter engaging notification text for customers..."
               placeholderTextColor={theme.textSecondary}
               value={body}
@@ -267,18 +304,36 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
               maxLength={500}
             />
 
-            <Text style={[styles.fieldTitle, { color: theme.textSecondary, marginTop: 12 }]}>Optional Image URL</Text>
+            <Text style={[styles.fieldTitle, { color: theme.textSecondary, marginTop: 12 }]}>
+              Optional Image URL
+            </Text>
             <TextInput
-              style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBg,
+                  color: theme.textPrimary,
+                  borderColor: theme.border,
+                },
+              ]}
               placeholder="https://... (banner or promo image)"
               placeholderTextColor={theme.textSecondary}
               value={imageUrl}
               onChangeText={setImageUrl}
             />
 
-            <Text style={[styles.fieldTitle, { color: theme.textSecondary, marginTop: 12 }]}>Deep-Link Screen Target</Text>
+            <Text style={[styles.fieldTitle, { color: theme.textSecondary, marginTop: 12 }]}>
+              Deep-Link Screen Target
+            </Text>
             <TextInput
-              style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.border }]}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBg,
+                  color: theme.textPrimary,
+                  borderColor: theme.border,
+                },
+              ]}
               placeholder="MainTabs (or FoodDelivery, RideBooking, Bazaar)"
               placeholderTextColor={theme.textSecondary}
               value={deepLink}
@@ -287,8 +342,12 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
           </View>
 
           {/* Live Mobile Push Preview */}
-          <Text style={[styles.inputLabel, { color: theme.textPrimary, marginTop: 18 }]}>3. LIVE NOTIFICATION PREVIEW</Text>
-          <View style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+          <Text style={[styles.inputLabel, { color: theme.textPrimary, marginTop: 18 }]}>
+            3. LIVE NOTIFICATION PREVIEW
+          </Text>
+          <View
+            style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.border }]}
+          >
             <View style={styles.previewHeader}>
               <View style={styles.previewAppBadge}>
                 <Ionicons name="sparkles" size={12} color="#FFF" />
@@ -301,7 +360,8 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
               {title.trim() || 'Notification Title Preview'}
             </Text>
             <Text style={[styles.previewBody, { color: theme.textSecondary }]}>
-              {body.trim() || 'Notification body message will be rendered here for user attention...'}
+              {body.trim() ||
+                'Notification body message will be rendered here for user attention...'}
             </Text>
 
             {imageUrl.trim().length > 0 && (
@@ -315,7 +375,10 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
 
           {/* Action Button */}
           <TouchableOpacity
-            style={[styles.submitBtn, { backgroundColor: theme.primary, opacity: loading ? 0.7 : 1 }]}
+            style={[
+              styles.submitBtn,
+              { backgroundColor: theme.primary, opacity: loading ? 0.7 : 1 },
+            ]}
             onPress={handleSendCampaign}
             disabled={loading}
             activeOpacity={0.8}
@@ -335,29 +398,60 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
           style={styles.scrollContent}
           contentContainerStyle={{ paddingBottom: 40 }}
           refreshControl={
-            <RefreshControl refreshing={refreshing} onRefresh={() => { setRefreshing(true); fetchCampaigns(); }} tintColor={theme.primary} />
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => {
+                setRefreshing(true);
+                fetchCampaigns();
+              }}
+              tintColor={theme.primary}
+            />
           }
           showsVerticalScrollIndicator={false}
         >
           {campaigns.length === 0 ? (
-            <View style={[styles.emptyBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View
+              style={[styles.emptyBox, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
               <Ionicons name="notifications-off-outline" size={38} color={theme.textSecondary} />
-              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No Notification Campaigns</Text>
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>
+                No Notification Campaigns
+              </Text>
               <Text style={[styles.emptySub, { color: theme.textSecondary }]}>
                 Compose a targeted campaign to broadcast notifications.
               </Text>
             </View>
           ) : (
             campaigns.map((c) => (
-              <View key={c.id} style={[styles.historyCard, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View
+                key={c.id}
+                style={[
+                  styles.historyCard,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                ]}
+              >
                 <View style={styles.historyTopRow}>
-                  <View style={[styles.statusBadge, { backgroundColor: c.status === 'SENT' ? '#10B98120' : '#F59E0B20' }]}>
-                    <Text style={[styles.statusText, { color: c.status === 'SENT' ? '#10B981' : '#F59E0B' }]}>
+                  <View
+                    style={[
+                      styles.statusBadge,
+                      { backgroundColor: c.status === 'SENT' ? '#10B98120' : '#F59E0B20' },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.statusText,
+                        { color: c.status === 'SENT' ? '#10B981' : '#F59E0B' },
+                      ]}
+                    >
                       {c.status}
                     </Text>
                   </View>
                   <Text style={[styles.historyDate, { color: theme.textSecondary }]}>
-                    {new Date(c.createdAt).toLocaleDateString()} {new Date(c.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    {new Date(c.createdAt).toLocaleDateString()}{' '}
+                    {new Date(c.createdAt).toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
                   </Text>
                 </View>
 
@@ -367,12 +461,16 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
                 {/* Metrics Breakdown */}
                 <View style={[styles.metricsRow, { borderColor: theme.border }]}>
                   <View style={styles.metricCol}>
-                    <Text style={[styles.metricVal, { color: theme.textPrimary }]}>{c.totalTargeted}</Text>
+                    <Text style={[styles.metricVal, { color: theme.textPrimary }]}>
+                      {c.totalTargeted}
+                    </Text>
                     <Text style={[styles.metricLbl, { color: theme.textSecondary }]}>Targeted</Text>
                   </View>
                   <View style={styles.metricCol}>
                     <Text style={[styles.metricVal, { color: '#10B981' }]}>{c.acceptedByFcm}</Text>
-                    <Text style={[styles.metricLbl, { color: theme.textSecondary }]}>FCM Accepted</Text>
+                    <Text style={[styles.metricLbl, { color: theme.textSecondary }]}>
+                      FCM Accepted
+                    </Text>
                   </View>
                   <View style={styles.metricCol}>
                     <Text style={[styles.metricVal, { color: '#EF4444' }]}>{c.deviceFailed}</Text>

@@ -82,7 +82,9 @@ export const VendorMenuScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void loadMenu(); }, 0);
+    const timer = setTimeout(() => {
+      void loadMenu();
+    }, 0);
     return () => clearTimeout(timer);
   }, [loadMenu]);
 
@@ -220,9 +222,9 @@ export const VendorMenuScreen: React.FC = () => {
         prev.map((cat) => ({
           ...cat,
           items: (cat.items || []).map((i: any) =>
-            i.id === item.id ? { ...i, isAvailable: nextAvailable } : i
+            i.id === item.id ? { ...i, isAvailable: nextAvailable } : i,
           ),
-        }))
+        })),
       );
     } catch (e: any) {
       Alert.alert('Update Failed', e.message || 'Could not update availability');
@@ -306,7 +308,10 @@ export const VendorMenuScreen: React.FC = () => {
             <Ionicons name="restaurant-outline" size={48} color={colors.textTertiary} />
             <Text style={styles.emptyTitle}>No menu yet</Text>
             <Text style={styles.emptySubtitle}>Create a category, then tap Add Food.</Text>
-            <TouchableOpacity style={[styles.primaryBtn, { marginTop: 16 }]} onPress={() => setCategoryModal(true)}>
+            <TouchableOpacity
+              style={[styles.primaryBtn, { marginTop: 16 }]}
+              onPress={() => setCategoryModal(true)}
+            >
               <Text style={styles.primaryBtnText}>Create Category</Text>
             </TouchableOpacity>
           </View>
@@ -332,16 +337,33 @@ export const VendorMenuScreen: React.FC = () => {
                   return (
                     <View key={item.id} style={styles.dishCard}>
                       {item.imageUrl ? (
-                        <Image source={{ uri: absoluteImageUrl(item.imageUrl) }} style={styles.thumb} />
+                        <Image
+                          source={{ uri: absoluteImageUrl(item.imageUrl) }}
+                          style={styles.thumb}
+                        />
                       ) : (
                         <View style={[styles.thumb, styles.thumbPlaceholder]}>
-                          <Ionicons name="fast-food-outline" size={20} color={colors.textTertiary} />
+                          <Ionicons
+                            name="fast-food-outline"
+                            size={20}
+                            color={colors.textTertiary}
+                          />
                         </View>
                       )}
                       <View style={styles.dishDetails}>
                         <View style={styles.dishNameRow}>
-                          <View style={[styles.vegBadge, { borderColor: item.isVeg ? '#10B981' : '#EF4444' }]}>
-                            <View style={[styles.vegDot, { backgroundColor: item.isVeg ? '#10B981' : '#EF4444' }]} />
+                          <View
+                            style={[
+                              styles.vegBadge,
+                              { borderColor: item.isVeg ? '#10B981' : '#EF4444' },
+                            ]}
+                          >
+                            <View
+                              style={[
+                                styles.vegDot,
+                                { backgroundColor: item.isVeg ? '#10B981' : '#EF4444' },
+                              ]}
+                            />
                           </View>
                           <Text style={styles.dishName} numberOfLines={1}>
                             {item.name}
@@ -359,18 +381,29 @@ export const VendorMenuScreen: React.FC = () => {
                           <Text style={styles.dishPrice}>₹{base}</Text>
                         )}
                         <View style={styles.rowActions}>
-                          <TouchableOpacity style={styles.miniBtn} onPress={() => openEdit(item, cat.id)}>
+                          <TouchableOpacity
+                            style={styles.miniBtn}
+                            onPress={() => openEdit(item, cat.id)}
+                          >
                             <Ionicons name="pencil" size={14} color="#FFF" />
                             <Text style={styles.miniBtnText}>Edit</Text>
                           </TouchableOpacity>
-                          <TouchableOpacity style={[styles.miniBtn, styles.deleteBtn]} onPress={() => handleDelete(item)}>
+                          <TouchableOpacity
+                            style={[styles.miniBtn, styles.deleteBtn]}
+                            onPress={() => handleDelete(item)}
+                          >
                             <Ionicons name="trash-outline" size={14} color="#FFF" />
                             <Text style={styles.miniBtnText}>Delete</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
                       <View style={styles.stockToggleBox}>
-                        <Text style={[styles.stockLabel, { color: item.isAvailable ? '#10B981' : '#EF4444' }]}>
+                        <Text
+                          style={[
+                            styles.stockLabel,
+                            { color: item.isAvailable ? '#10B981' : '#EF4444' },
+                          ]}
+                        >
                           {item.isAvailable ? 'ON' : 'OFF'}
                         </Text>
                         {isToggling ? (
@@ -394,148 +427,226 @@ export const VendorMenuScreen: React.FC = () => {
       </ScrollView>
 
       {/* Add / Edit Food Modal */}
-      <Modal visible={modalVisible} animationType="slide" transparent onRequestClose={() => setModalVisible(false)}>
+      <Modal
+        visible={modalVisible}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setModalVisible(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalCard}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>{form.id ? 'Edit Food Item' : 'Add Food Item'}</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={22} color="#FFF" />
-              </TouchableOpacity>
-            </View>
-            <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: 24 }}>
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Name *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                value={form.name}
-                onChangeText={(t) => setForm((f) => ({ ...f, name: t }))}
-                placeholder="e.g. Paneer Butter Masala"
-                placeholderTextColor={theme.textTertiary}
-              />
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Description</Text>
-              <TextInput
-                style={[styles.input, { minHeight: 64, backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                value={form.description}
-                onChangeText={(t) => setForm((f) => ({ ...f, description: t }))}
-                multiline
-                placeholder="Short description"
-                placeholderTextColor={theme.textTertiary}
-              />
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Category *</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 8 }}>
-                {categories.map((c) => (
-                  <TouchableOpacity
-                    key={c.id}
-                    style={[styles.chip, { backgroundColor: theme.card, borderColor: theme.cardBorder }, form.restaurantCategoryId === c.id && styles.chipActive]}
-                    onPress={() => setForm((f) => ({ ...f, restaurantCategoryId: c.id }))}
-                  >
-                    <Text style={[styles.chipText, { color: theme.textSecondary }, form.restaurantCategoryId === c.id && styles.chipTextActive]}>
-                      {c.name}
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </ScrollView>
-              <View style={styles.row}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Price (₹) *</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={form.basePrice}
-                    onChangeText={(t) => setForm((f) => ({ ...f, basePrice: t }))}
-                    keyboardType="decimal-pad"
-                    placeholder="120"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Discount %</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={form.discountPercent}
-                    onChangeText={(t) => setForm((f) => ({ ...f, discountPercent: t }))}
-                    keyboardType="decimal-pad"
-                    placeholder="0–100"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalCard}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>
+                  {form.id ? 'Edit Food Item' : 'Add Food Item'}
+                </Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)}>
+                  <Ionicons name="close" size={22} color="#FFF" />
+                </TouchableOpacity>
               </View>
-              {previewDiscount != null ? (
-                <View style={styles.previewBanner}>
-                  <Text style={styles.previewBannerText}>
-                    {form.discountPercent}% OFF → Customer pays ₹{previewDiscount}
-                  </Text>
-                </View>
-              ) : null}
-              <View style={styles.switchRow}>
-                <Text style={styles.labelInline}>Veg</Text>
-                <Switch
-                  value={form.isVeg}
-                  onValueChange={(v) => setForm((f) => ({ ...f, isVeg: v }))}
-                  trackColor={{ false: '#334155', true: '#10B98150' }}
-                  thumbColor={form.isVeg ? '#10B981' : '#94A3B8'}
-                />
-                <Text style={[styles.labelInline, { marginLeft: 16 }]}>Available</Text>
-                <Switch
-                  value={form.isAvailable}
-                  onValueChange={(v) => setForm((f) => ({ ...f, isAvailable: v }))}
-                  trackColor={{ false: '#334155', true: '#10B98150' }}
-                  thumbColor={form.isAvailable ? '#10B981' : '#EF4444'}
-                />
-              </View>
-              <TouchableOpacity style={styles.uploadBtn} onPress={pickImage} disabled={uploading}>
-                {uploading ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <>
-                    <Ionicons name="image-outline" size={18} color="#FFF" />
-                    <Text style={styles.uploadText}>{form.imageUrl ? 'Change image' : 'Add image'}</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              {form.imageUrl ? (
-                <Image source={{ uri: absoluteImageUrl(form.imageUrl) }} style={styles.previewImage} />
-              ) : null}
-              <TouchableOpacity
-                style={[styles.saveBtn, (saving || uploading) && { opacity: 0.7 }]}
-                onPress={handleSaveItem}
-                disabled={saving || uploading}
+              <ScrollView
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ paddingBottom: 24 }}
               >
-                {saving ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveBtnText}>Save Item</Text>}
-              </TouchableOpacity>
-            </ScrollView>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>Name *</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={form.name}
+                  onChangeText={(t) => setForm((f) => ({ ...f, name: t }))}
+                  placeholder="e.g. Paneer Butter Masala"
+                  placeholderTextColor={theme.textTertiary}
+                />
+                <Text style={[styles.label, { color: theme.textSecondary }]}>Description</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      minHeight: 64,
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={form.description}
+                  onChangeText={(t) => setForm((f) => ({ ...f, description: t }))}
+                  multiline
+                  placeholder="Short description"
+                  placeholderTextColor={theme.textTertiary}
+                />
+                <Text style={[styles.label, { color: theme.textSecondary }]}>Category *</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  style={{ marginBottom: 8 }}
+                >
+                  {categories.map((c) => (
+                    <TouchableOpacity
+                      key={c.id}
+                      style={[
+                        styles.chip,
+                        { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                        form.restaurantCategoryId === c.id && styles.chipActive,
+                      ]}
+                      onPress={() => setForm((f) => ({ ...f, restaurantCategoryId: c.id }))}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: theme.textSecondary },
+                          form.restaurantCategoryId === c.id && styles.chipTextActive,
+                        ]}
+                      >
+                        {c.name}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </ScrollView>
+                <View style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Price (₹) *</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={form.basePrice}
+                      onChangeText={(t) => setForm((f) => ({ ...f, basePrice: t }))}
+                      keyboardType="decimal-pad"
+                      placeholder="120"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Discount %</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={form.discountPercent}
+                      onChangeText={(t) => setForm((f) => ({ ...f, discountPercent: t }))}
+                      keyboardType="decimal-pad"
+                      placeholder="0–100"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+                {previewDiscount != null ? (
+                  <View style={styles.previewBanner}>
+                    <Text style={styles.previewBannerText}>
+                      {form.discountPercent}% OFF → Customer pays ₹{previewDiscount}
+                    </Text>
+                  </View>
+                ) : null}
+                <View style={styles.switchRow}>
+                  <Text style={styles.labelInline}>Veg</Text>
+                  <Switch
+                    value={form.isVeg}
+                    onValueChange={(v) => setForm((f) => ({ ...f, isVeg: v }))}
+                    trackColor={{ false: '#334155', true: '#10B98150' }}
+                    thumbColor={form.isVeg ? '#10B981' : '#94A3B8'}
+                  />
+                  <Text style={[styles.labelInline, { marginLeft: 16 }]}>Available</Text>
+                  <Switch
+                    value={form.isAvailable}
+                    onValueChange={(v) => setForm((f) => ({ ...f, isAvailable: v }))}
+                    trackColor={{ false: '#334155', true: '#10B98150' }}
+                    thumbColor={form.isAvailable ? '#10B981' : '#EF4444'}
+                  />
+                </View>
+                <TouchableOpacity style={styles.uploadBtn} onPress={pickImage} disabled={uploading}>
+                  {uploading ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <>
+                      <Ionicons name="image-outline" size={18} color="#FFF" />
+                      <Text style={styles.uploadText}>
+                        {form.imageUrl ? 'Change image' : 'Add image'}
+                      </Text>
+                    </>
+                  )}
+                </TouchableOpacity>
+                {form.imageUrl ? (
+                  <Image
+                    source={{ uri: absoluteImageUrl(form.imageUrl) }}
+                    style={styles.previewImage}
+                  />
+                ) : null}
+                <TouchableOpacity
+                  style={[styles.saveBtn, (saving || uploading) && { opacity: 0.7 }]}
+                  onPress={handleSaveItem}
+                  disabled={saving || uploading}
+                >
+                  {saving ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.saveBtnText}>Save Item</Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
 
       {/* Category Modal */}
-      <Modal visible={categoryModal} transparent animationType="fade" onRequestClose={() => setCategoryModal(false)}>
+      <Modal
+        visible={categoryModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setCategoryModal(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { maxHeight: 280, backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>New Category</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-              value={newCategoryName}
-              onChangeText={setNewCategoryName}
-              placeholder="e.g. Starters, Main Course"
-              placeholderTextColor={theme.textTertiary}
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity onPress={() => setCategoryModal(false)}>
-                <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.primaryBtn, { backgroundColor: theme.primary }]} onPress={handleAddCategory} disabled={savingCategory}>
-                {savingCategory ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>Create</Text>
-                )}
-              </TouchableOpacity>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalCard, { maxHeight: 280, backgroundColor: theme.surface }]}>
+              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>New Category</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+                value={newCategoryName}
+                onChangeText={setNewCategoryName}
+                placeholder="e.g. Starters, Main Course"
+                placeholderTextColor={theme.textTertiary}
+              />
+              <View style={styles.modalActions}>
+                <TouchableOpacity onPress={() => setCategoryModal(false)}>
+                  <Text style={{ color: theme.textSecondary, fontWeight: '700' }}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.primaryBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleAddCategory}
+                  disabled={savingCategory}
+                >
+                  {savingCategory ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>Create</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </SafeAreaView>
@@ -596,7 +707,11 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   thumb: { width: 56, height: 56, borderRadius: 10 },
-  thumbPlaceholder: { backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
+  thumbPlaceholder: {
+    backgroundColor: colors.background,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   dishDetails: { flex: 1 },
   dishNameRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   vegBadge: {
@@ -611,7 +726,12 @@ const styles = StyleSheet.create({
   dishName: { ...typography.h4, color: colors.textPrimary, flex: 1 },
   priceRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
   dishPrice: { fontSize: 15, fontWeight: '800', color: '#10B981', marginTop: 4 },
-  strike: { fontSize: 12, color: colors.textTertiary, textDecorationLine: 'line-through', marginTop: 4 },
+  strike: {
+    fontSize: 12,
+    color: colors.textTertiary,
+    textDecorationLine: 'line-through',
+    marginTop: 4,
+  },
   discountBanner: {
     backgroundColor: '#EF444420',
     paddingHorizontal: 6,
@@ -636,7 +756,12 @@ const styles = StyleSheet.create({
   stockLabel: { fontSize: 10, fontWeight: '800', marginBottom: 2 },
   emptyBox: { alignItems: 'center', paddingVertical: spacing.xxl },
   emptyTitle: { ...typography.h4, color: colors.textPrimary, marginTop: spacing.md },
-  emptySubtitle: { ...typography.caption, color: colors.textSecondary, textAlign: 'center', marginTop: 4 },
+  emptySubtitle: {
+    ...typography.caption,
+    color: colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 4,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.7)',
@@ -649,9 +774,20 @@ const styles = StyleSheet.create({
     padding: 16,
     maxHeight: '92%',
   },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
   modalTitle: { color: '#FFF', fontSize: 17, fontWeight: '800' },
-  label: { color: colors.textSecondary, fontSize: 12, fontWeight: '600', marginTop: 10, marginBottom: 4 },
+  label: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 10,
+    marginBottom: 4,
+  },
   labelInline: { color: colors.textSecondary, fontSize: 13, fontWeight: '600' },
   input: {
     backgroundColor: colors.background,
@@ -704,5 +840,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   saveBtnText: { color: '#FFF', fontWeight: '800', fontSize: 15 },
-  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', alignItems: 'center', gap: 16, marginTop: 16 },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 16,
+    marginTop: 16,
+  },
 });

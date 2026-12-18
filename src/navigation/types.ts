@@ -91,11 +91,13 @@ export type RootStackParamList = {
   B2BWaterSupplies: undefined;
   WaterSupplierDashboard: undefined;
   GrowWithSuperApp: undefined;
-  SubmitBusinessRequest: {
-    defaultType?: string;
-    defaultTitle?: string;
-    defaultCategory?: string;
-  } | undefined;
+  SubmitBusinessRequest:
+    | {
+        defaultType?: string;
+        defaultTitle?: string;
+        defaultCategory?: string;
+      }
+    | undefined;
   MyBusinessRequests: undefined;
   AdminBusinessRequests: undefined;
   MasterAdminLogin: { identifier?: string } | undefined;

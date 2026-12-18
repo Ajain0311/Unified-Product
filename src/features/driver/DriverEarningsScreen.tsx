@@ -37,7 +37,9 @@ export const DriverEarningsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const timer = setTimeout(() => { void loadEarnings(); }, 0);
+    const timer = setTimeout(() => {
+      void loadEarnings();
+    }, 0);
     return () => clearTimeout(timer);
   }, [loadEarnings]);
 
@@ -64,14 +66,25 @@ export const DriverEarningsScreen: React.FC = () => {
     <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
       <ScrollView
         contentContainerStyle={styles.container}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); loadEarnings(); }} tintColor="#10B981" />}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              setIsRefreshing(true);
+              loadEarnings();
+            }}
+            tintColor="#10B981"
+          />
+        }
       >
         <View style={styles.header}>
           <View style={styles.headerTop}>
             <ScreenBackButton accessibilityLabel="Back" />
             <View style={{ flex: 1 }}>
               <Text style={styles.title}>Earnings & Settlements</Text>
-              <Text style={styles.subtitle}>Direct settlements from your completed rides & food deliveries</Text>
+              <Text style={styles.subtitle}>
+                Direct settlements from your completed rides & food deliveries
+              </Text>
             </View>
           </View>
         </View>
@@ -153,7 +166,12 @@ export const DriverEarningsScreen: React.FC = () => {
                   <View>
                     <Text style={styles.settlementRef}>{s.referenceId}</Text>
                     <Text style={styles.settlementDate}>
-                      {new Date(s.date).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })} • {s.tripsCount} trips
+                      {new Date(s.date).toLocaleDateString([], {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })}{' '}
+                      • {s.tripsCount} trips
                     </Text>
                   </View>
                   <View style={styles.settledBadge}>
@@ -175,258 +193,259 @@ export const DriverEarningsScreen: React.FC = () => {
               </View>
             ))
           )
+        ) : trips.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Ionicons name="receipt-outline" size={32} color={colors.textTertiary} />
+            <Text style={styles.emptyText}>No completed trips yet today.</Text>
+          </View>
         ) : (
-          trips.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Ionicons name="receipt-outline" size={32} color={colors.textTertiary} />
-              <Text style={styles.emptyText}>No completed trips yet today.</Text>
-            </View>
-          ) : (
-            trips.map((trip) => (
-              <View key={trip.id} style={styles.tripReceiptRow}>
-                <View style={styles.receiptLeft}>
-                  <Text style={styles.receiptRideNum}>#{trip.rideNumber}</Text>
-                  <Text style={styles.receiptRoute} numberOfLines={1}>{trip.dropoffAddress}</Text>
-                </View>
-                <View style={styles.receiptRight}>
-                  <Text style={styles.receiptFare}>+₹{trip.fare}</Text>
-                  <Text style={styles.receiptStatus}>Settled</Text>
-                </View>
+          trips.map((trip) => (
+            <View key={trip.id} style={styles.tripReceiptRow}>
+              <View style={styles.receiptLeft}>
+                <Text style={styles.receiptRideNum}>#{trip.rideNumber}</Text>
+                <Text style={styles.receiptRoute} numberOfLines={1}>
+                  {trip.dropoffAddress}
+                </Text>
               </View>
-            ))
-          )
+              <View style={styles.receiptRight}>
+                <Text style={styles.receiptFare}>+₹{trip.fare}</Text>
+                <Text style={styles.receiptStatus}>Settled</Text>
+              </View>
+            </View>
+          ))
         )}
       </ScrollView>
     </SafeAreaView>
   );
 };
 
-const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  centerBox: {
-    flex: 1,
-    backgroundColor: colors.background,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  container: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  header: {
-    marginBottom: spacing.md,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  title: {
-    ...typography.h2,
-    color: colors.textPrimary,
-  },
-  subtitle: {
-    ...typography.bodySm,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  heroCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 20,
-    padding: spacing.lg,
-    marginBottom: spacing.md,
-    borderWidth: 1.5,
-    borderColor: '#10B981',
-  },
-  heroTopRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.xs,
-  },
-  heroLabel: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#10B981',
-    letterSpacing: 0.5,
-  },
-  settledBadge: {
-    backgroundColor: '#10B98120',
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-  },
-  settledBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  heroAmount: {
-    fontSize: 38,
-    fontWeight: '800',
-    color: colors.textPrimary,
-    marginVertical: 4,
-  },
-  heroSubtitle: {
-    ...typography.bodySm,
-    color: colors.textSecondary,
-  },
-  statsGrid: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    marginBottom: spacing.lg,
-  },
-  statCard: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  statIconBox: {
-    width: 36,
-    height: 36,
-    borderRadius: 10,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
-  },
-  statVal: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.textPrimary,
-  },
-  statLabel: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  statSub: {
-    fontSize: 11,
-    color: colors.textTertiary,
-    marginTop: 2,
-  },
-  tabBar: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    padding: 4,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tabItem: {
-    flex: 1,
-    paddingVertical: 10,
-    alignItems: 'center',
-    borderRadius: 8,
-  },
-  tabItemActive: {
-    backgroundColor: '#10B98125',
-  },
-  tabText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.textSecondary,
-  },
-  tabTextActive: {
-    color: '#10B981',
-    fontWeight: '700',
-  },
-  settlementCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  settlementTop: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  settlementRef: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  settlementDate: {
-    fontSize: 11,
-    color: colors.textTertiary,
-    marginTop: 2,
-  },
-  settlementValues: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginTop: 10,
-    paddingTop: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  sLabel: {
-    fontSize: 11,
-    color: colors.textSecondary,
-  },
-  sVal: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.textPrimary,
-    marginTop: 2,
-  },
-  emptyCard: {
-    backgroundColor: colors.surface,
-    padding: spacing.xl,
-    borderRadius: 16,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  emptyText: {
-    ...typography.bodySm,
-    color: colors.textTertiary,
-    marginTop: spacing.sm,
-  },
-  tripReceiptRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  receiptLeft: {
-    flex: 1,
-    marginRight: spacing.md,
-  },
-  receiptRideNum: {
-    ...typography.h4,
-    color: colors.textPrimary,
-  },
-  receiptRoute: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  receiptRight: {
-    alignItems: 'flex-end',
-  },
-  receiptFare: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  receiptStatus: {
-    fontSize: 10,
-    fontWeight: '700',
-    color: colors.textTertiary,
-    marginTop: 2,
-  },
-});
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    centerBox: {
+      flex: 1,
+      backgroundColor: colors.background,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    container: {
+      padding: spacing.md,
+      paddingBottom: spacing.xxl,
+    },
+    header: {
+      marginBottom: spacing.md,
+    },
+    headerTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    title: {
+      ...typography.h2,
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      ...typography.bodySm,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    heroCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 20,
+      padding: spacing.lg,
+      marginBottom: spacing.md,
+      borderWidth: 1.5,
+      borderColor: '#10B981',
+    },
+    heroTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: spacing.xs,
+    },
+    heroLabel: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: '#10B981',
+      letterSpacing: 0.5,
+    },
+    settledBadge: {
+      backgroundColor: '#10B98120',
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+    },
+    settledBadgeText: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: '#10B981',
+    },
+    heroAmount: {
+      fontSize: 38,
+      fontWeight: '800',
+      color: colors.textPrimary,
+      marginVertical: 4,
+    },
+    heroSubtitle: {
+      ...typography.bodySm,
+      color: colors.textSecondary,
+    },
+    statsGrid: {
+      flexDirection: 'row',
+      gap: spacing.sm,
+      marginBottom: spacing.lg,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statIconBox: {
+      width: 36,
+      height: 36,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: spacing.sm,
+    },
+    statVal: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.textPrimary,
+    },
+    statLabel: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    statSub: {
+      fontSize: 11,
+      color: colors.textTertiary,
+      marginTop: 2,
+    },
+    tabBar: {
+      flexDirection: 'row',
+      backgroundColor: colors.surface,
+      borderRadius: 12,
+      padding: 4,
+      marginBottom: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    tabItem: {
+      flex: 1,
+      paddingVertical: 10,
+      alignItems: 'center',
+      borderRadius: 8,
+    },
+    tabItemActive: {
+      backgroundColor: '#10B98125',
+    },
+    tabText: {
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.textSecondary,
+    },
+    tabTextActive: {
+      color: '#10B981',
+      fontWeight: '700',
+    },
+    settlementCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    settlementTop: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    settlementRef: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    settlementDate: {
+      fontSize: 11,
+      color: colors.textTertiary,
+      marginTop: 2,
+    },
+    settlementValues: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginTop: 10,
+      paddingTop: 8,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    sLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    sVal: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      marginTop: 2,
+    },
+    emptyCard: {
+      backgroundColor: colors.surface,
+      padding: spacing.xl,
+      borderRadius: 16,
+      alignItems: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    emptyText: {
+      ...typography.bodySm,
+      color: colors.textTertiary,
+      marginTop: spacing.sm,
+    },
+    tripReceiptRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      borderRadius: 14,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    receiptLeft: {
+      flex: 1,
+      marginRight: spacing.md,
+    },
+    receiptRideNum: {
+      ...typography.h4,
+      color: colors.textPrimary,
+    },
+    receiptRoute: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    receiptRight: {
+      alignItems: 'flex-end',
+    },
+    receiptFare: {
+      fontSize: 16,
+      fontWeight: '800',
+      color: '#10B981',
+    },
+    receiptStatus: {
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.textTertiary,
+      marginTop: 2,
+    },
+  });

@@ -44,22 +44,22 @@ export const CHITTORGARH_SERVICE_REGION: ServiceRegion = {
   },
   // Bounding box encompassing Chittorgarh, Nimbahera, Kapasan, Begun, Rawatbhata, Gangrar, Bhadesar
   bounds: {
-    minLatitude: 24.20,
-    maxLatitude: 25.40,
-    minLongitude: 74.10,
+    minLatitude: 24.2,
+    maxLatitude: 25.4,
+    minLongitude: 74.1,
     maxLongitude: 75.45,
   },
   keyLandmarks: [
     {
       name: 'Shri Sanwaliya Seth Mandir, Mandphiya',
-      latitude: 24.6600,
-      longitude: 74.4000,
+      latitude: 24.66,
+      longitude: 74.4,
       category: 'fort',
     },
     {
       name: 'Chittorgarh Fort',
       latitude: 24.8879,
-      longitude: 74.6450,
+      longitude: 74.645,
       category: 'fort',
     },
     {
@@ -103,8 +103,8 @@ export const MANDPHIYA_SERVICE_CONSTRAINTS = {
 
 export const MANDPHIYA_SERVICE_CENTER = {
   name: 'Mandphiya (Shri Sanwaliya Ji), Rajasthan',
-  latitude: 24.6600,
-  longitude: 74.4000,
+  latitude: 24.66,
+  longitude: 74.4,
   foodMaxDeliveryRadiusKm: MANDPHIYA_SERVICE_CONSTRAINTS.maxDeliveryRadiusKm,
   rideMaxDistanceKm: MANDPHIYA_SERVICE_CONSTRAINTS.maxRideDistanceKm,
   hotelDefaultRadiusKm: MANDPHIYA_SERVICE_CONSTRAINTS.defaultHotelRadiusKm,
@@ -117,7 +117,7 @@ export function calculateHaversineDistanceKm(
   lat1: number,
   lon1: number,
   lat2: number,
-  lon2: number
+  lon2: number,
 ): number {
   const earthRadiusKm = 6371;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -138,14 +138,14 @@ export function calculateHaversineDistanceKm(
 export function isWithinMandphiyaDeliveryRadius(
   latitude: number | null | undefined,
   longitude: number | null | undefined,
-  maxKm = MANDPHIYA_SERVICE_CENTER.foodMaxDeliveryRadiusKm
+  maxKm = MANDPHIYA_SERVICE_CENTER.foodMaxDeliveryRadiusKm,
 ): boolean {
   if (latitude == null || longitude == null) return false;
   const distance = calculateHaversineDistanceKm(
     MANDPHIYA_SERVICE_CENTER.latitude,
     MANDPHIYA_SERVICE_CENTER.longitude,
     latitude,
-    longitude
+    longitude,
   );
   return distance <= maxKm;
 }
@@ -156,7 +156,7 @@ export function isWithinMandphiyaDeliveryRadius(
 export function isWithinMandphiyaRideRadius(
   latitude: number | null | undefined,
   longitude: number | null | undefined,
-  maxKm = MANDPHIYA_SERVICE_CENTER.rideMaxDistanceKm
+  maxKm = MANDPHIYA_SERVICE_CENTER.rideMaxDistanceKm,
 ): boolean {
   return isWithinMandphiyaDeliveryRadius(latitude, longitude, maxKm);
 }
@@ -166,7 +166,7 @@ export function isWithinMandphiyaRideRadius(
  */
 export function isCoordinatesWithinServiceRegion(
   latitude: number | null | undefined,
-  longitude: number | null | undefined
+  longitude: number | null | undefined,
 ): boolean {
   if (latitude == null || longitude == null) return false;
   const { minLatitude, maxLatitude, minLongitude, maxLongitude } = ACTIVE_SERVICE_REGION.bounds;
@@ -183,7 +183,7 @@ export function isCoordinatesWithinServiceRegion(
  */
 export function getServiceRegionStatus(
   latitude: number | null | undefined,
-  longitude: number | null | undefined
+  longitude: number | null | undefined,
 ): {
   isServiceable: boolean;
   regionName: string;

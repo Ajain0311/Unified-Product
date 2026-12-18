@@ -72,11 +72,14 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
   const styles = useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
   const parsedParamId = Number(route.params?.restaurantId);
-  const restaurantNumericId = Number.isInteger(parsedParamId) && parsedParamId > 0 ? parsedParamId : null;
+  const restaurantNumericId =
+    Number.isInteger(parsedParamId) && parsedParamId > 0 ? parsedParamId : null;
   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState(0);
   const [isVegOnly, setIsVegOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeItemForCustomization, setActiveItemForCustomization] = useState<FoodItemRow | null>(null);
+  const [activeItemForCustomization, setActiveItemForCustomization] = useState<FoodItemRow | null>(
+    null,
+  );
   const [isCartVisible, setIsCartVisible] = useState(false);
   const [restaurantName, setRestaurantName] = useState('Restaurant');
   const [restaurantBusinessType, setRestaurantBusinessType] = useState('RESTAURANT');
@@ -98,7 +101,6 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
   const clearCart = useCartStore((state) => state.clearCart);
   const getItemTotal = useCartStore((state) => state.getItemTotal);
 
-
   const loadRestaurantData = () => {
     if (!restaurantNumericId) {
       setIsLoadingMenu(false);
@@ -117,10 +119,12 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
           if (data.rating) setRestaurantRating(Number(data.rating));
           if (data.deliveryFee !== undefined) setRestaurantDeliveryFee(Number(data.deliveryFee));
           // Subtitle should stay short — full description can blow up the app bar
-          const cuisineText = (data.cuisines || data.city || data.description || '').toString().trim();
+          const cuisineText = (data.cuisines || data.city || data.description || '')
+            .toString()
+            .trim();
           if (cuisineText) {
             setRestaurantCuisines(
-              cuisineText.length > 60 ? `${cuisineText.slice(0, 57)}…` : cuisineText
+              cuisineText.length > 60 ? `${cuisineText.slice(0, 57)}…` : cuisineText,
             );
           }
 
@@ -139,7 +143,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
               image: it.imageUrl || '',
               variants: it.variants || [],
               addons: it.addons || [],
-            }))
+            })),
           );
           const fromItems: FoodItemRow[] = Array.isArray(data.items)
             ? data.items.map((it: any) => ({
@@ -164,7 +168,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         }
       })
       .catch((err) => {
-        const msg = err?.response?.data?.message || err?.message || 'Unable to load menu. Please check your network connection.';
+        const msg =
+          err?.response?.data?.message ||
+          err?.message ||
+          'Unable to load menu. Please check your network connection.';
         setLoadError(msg);
       })
       .finally(() => {
@@ -173,7 +180,9 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
   };
 
   useEffect(() => {
-    const timer = setTimeout(() => { void loadRestaurantData(); }, 0);
+    const timer = setTimeout(() => {
+      void loadRestaurantData();
+    }, 0);
     return () => clearTimeout(timer);
   }, [restaurantNumericId]);
 
@@ -219,18 +228,21 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         cartItems
           .map((c) => c.restaurantId)
           .filter((id): id is number => typeof id === 'number' && id > 0)
-          .concat(restaurantNumericId ? [restaurantNumericId] : [])
-      )
+          .concat(restaurantNumericId ? [restaurantNumericId] : []),
+      ),
     );
     if (paymentMethod === 'ONLINE' && restaurantIds.length > 1) {
       Alert.alert(
         'Online payment',
-        'Online payment works for one hotel at a time. Use COD for multi-hotel carts, or remove other hotels from the cart.'
+        'Online payment works for one hotel at a time. Use COD for multi-hotel carts, or remove other hotels from the cart.',
       );
       return;
     }
     if (couponCode && restaurantIds.length > 1) {
-      Alert.alert('Coupon', 'Coupons apply to single-hotel checkouts only. Remove the coupon or keep one hotel in the cart.');
+      Alert.alert(
+        'Coupon',
+        'Coupons apply to single-hotel checkouts only. Remove the coupon or keep one hotel in the cart.',
+      );
       return;
     }
     setIsPlacingOrder(true);
@@ -260,7 +272,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
       };
       const checkoutFingerprint = JSON.stringify({ restaurantId: restaurantNumericId, payload });
       if (checkoutIdempotencyRef.current?.fingerprint !== checkoutFingerprint) {
-        checkoutIdempotencyRef.current = { fingerprint: checkoutFingerprint, key: createIdempotencyKey() };
+        checkoutIdempotencyRef.current = {
+          fingerprint: checkoutFingerprint,
+          key: createIdempotencyKey(),
+        };
       }
       const res = await apiClient.post<any>(ApiEndpoints.food.checkout, payload, {
         headers: { 'Idempotency-Key': checkoutIdempotencyRef.current.key },
@@ -283,9 +298,13 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         // Checkout normally creates the payment order. Only start one if it didn't.
         let pay = data.paymentOrder;
         if (!pay) {
-          const payRes = await apiClient.post<any>(ApiEndpoints.food.payOrder(orderNumericId), {}, {
-            headers: { 'Idempotency-Key': paymentKey('food-payment') },
-          });
+          const payRes = await apiClient.post<any>(
+            ApiEndpoints.food.payOrder(orderNumericId),
+            {},
+            {
+              headers: { 'Idempotency-Key': paymentKey('food-payment') },
+            },
+          );
           pay = payRes.data?.data || payRes.data;
         }
         if (!pay?.orderId || !pay?.keyId || pay.success === false) {
@@ -300,7 +319,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         });
         const verifiedBody = verified.data?.data || verified.data;
         if (!verifiedBody?.isVerified) {
-          throw new Error(verifiedBody?.message || 'Razorpay did not confirm this payment. The order stays unpaid.');
+          throw new Error(
+            verifiedBody?.message ||
+              'Razorpay did not confirm this payment. The order stays unpaid.',
+          );
         }
       }
       clearCart();
@@ -316,7 +338,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
       if (orders.length > 1) {
         Alert.alert(
           'Orders Placed!',
-          `${orders.length} kitchen orders created (one per hotel) under one coordinated delivery!`
+          `${orders.length} kitchen orders created (one per hotel) under one coordinated delivery!`,
         );
       }
       navigation.navigate('FoodOrderTracking', {
@@ -337,7 +359,8 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         });
         return;
       }
-      const errMsg = err?.response?.data?.message || err?.message || 'Failed to place order. Please try again.';
+      const errMsg =
+        err?.response?.data?.message || err?.message || 'Failed to place order. Please try again.';
       Alert.alert('Order Placement Failed', errMsg);
     } finally {
       setIsPlacingOrder(false);
@@ -354,7 +377,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
 
   const handleAddItem = (item: FoodItemRow, cartItemId: number) => {
     if (restaurantBusinessType === 'BAR') {
-      Alert.alert('Menu browsing only', 'Bar and lounge orders are not enabled. Please contact the venue directly.');
+      Alert.alert(
+        'Menu browsing only',
+        'Bar and lounge orders are not enabled. Please contact the venue directly.',
+      );
       return;
     }
     if (item.isAvailable === false) {
@@ -386,7 +412,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
     addons: string[],
     grandTotal: number,
     variantId?: number | null,
-    selectedAddonIds?: number[]
+    selectedAddonIds?: number[],
   ) => {
     if (!activeItemForCustomization) return;
     const cartItem: CartItem = {
@@ -435,7 +461,12 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         >
           {/* Real Search Dishes Input */}
           <View style={styles.searchBarBox}>
-            <Ionicons name="search-outline" size={18} color={theme.textTertiary} style={styles.searchIcon} />
+            <Ionicons
+              name="search-outline"
+              size={18}
+              color={theme.textTertiary}
+              style={styles.searchIcon}
+            />
             <TextInput
               style={styles.searchInput}
               placeholder="Search dishes or categories..."
@@ -447,7 +478,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
               clearButtonMode="while-editing"
             />
             {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+              <TouchableOpacity
+                onPress={() => setSearchQuery('')}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              >
                 <Ionicons name="close-circle" size={18} color={theme.textTertiary} />
               </TouchableOpacity>
             )}
@@ -464,9 +498,23 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
           )}
 
           {loadError && !isLoadingMenu && (
-            <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 32, paddingHorizontal: 20 }}>
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 32,
+                paddingHorizontal: 20,
+              }}
+            >
               <Ionicons name="alert-circle-outline" size={40} color={theme.error} />
-              <Text style={{ ...styles.dishName, color: theme.error, marginTop: 8, textAlign: 'center' }}>
+              <Text
+                style={{
+                  ...styles.dishName,
+                  color: theme.error,
+                  marginTop: 8,
+                  textAlign: 'center',
+                }}
+              >
                 {loadError}
               </Text>
               <TouchableOpacity
@@ -482,10 +530,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
           {!isLoadingMenu && !loadError && (
             <View style={styles.filterBarContainer}>
               <TouchableOpacity
-                style={[
-                  styles.vegFilterButton,
-                  isVegOnly && styles.vegFilterButtonActive,
-                ]}
+                style={[styles.vegFilterButton, isVegOnly && styles.vegFilterButtonActive]}
                 onPress={() => setIsVegOnly(!isVegOnly)}
                 activeOpacity={0.8}
                 accessibilityRole="switch"
@@ -499,7 +544,12 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
                   {language === 'hi' ? 'शाकाहारी' : 'Veg Only'}
                 </Text>
                 {isVegOnly && (
-                  <Ionicons name="checkmark-sharp" size={13} color="#10B981" style={{ marginLeft: 3 }} />
+                  <Ionicons
+                    name="checkmark-sharp"
+                    size={13}
+                    color="#10B981"
+                    style={{ marginLeft: 3 }}
+                  />
                 )}
               </TouchableOpacity>
 
@@ -519,7 +569,10 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
                         activeOpacity={0.8}
                       >
                         <Text
-                          style={[styles.categoryText, isSelected ? styles.categoryTextActive : null]}
+                          style={[
+                            styles.categoryText,
+                            isSelected ? styles.categoryTextActive : null,
+                          ]}
                         >
                           {cat}
                         </Text>
@@ -532,115 +585,168 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
           )}
 
           {/* Dishes List */}
-          {!isLoadingMenu && !loadError && filteredItems.map((item) => (
-            <View key={item.id} style={styles.dishCard}>
-              {/* Left Details */}
-              <View style={styles.dishDetails}>
-                <View style={styles.badgesRow}>
-                  <VegBadge isVeg={item.isVeg} size={15} />
-                  {item.isBestseller && (
-                    <View style={styles.bestsellerTag}>
-                      <Text style={styles.bestsellerText}>BESTSELLER</Text>
-                    </View>
-                  )}
-                  {item.isAvailable === false && (
-                    <View style={[styles.bestsellerTag, { backgroundColor: theme.surfaceLight, borderWidth: 1, borderColor: theme.error }]}>
-                      <Text style={[styles.bestsellerText, { color: theme.error }]}>SOLD OUT</Text>
-                    </View>
-                  )}
+          {!isLoadingMenu &&
+            !loadError &&
+            filteredItems.map((item) => (
+              <View key={item.id} style={styles.dishCard}>
+                {/* Left Details */}
+                <View style={styles.dishDetails}>
+                  <View style={styles.badgesRow}>
+                    <VegBadge isVeg={item.isVeg} size={15} />
+                    {item.isBestseller && (
+                      <View style={styles.bestsellerTag}>
+                        <Text style={styles.bestsellerText}>BESTSELLER</Text>
+                      </View>
+                    )}
+                    {item.isAvailable === false && (
+                      <View
+                        style={[
+                          styles.bestsellerTag,
+                          {
+                            backgroundColor: theme.surfaceLight,
+                            borderWidth: 1,
+                            borderColor: theme.error,
+                          },
+                        ]}
+                      >
+                        <Text style={[styles.bestsellerText, { color: theme.error }]}>
+                          SOLD OUT
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <Text style={styles.dishName}>{item.name}</Text>
+                  <Text style={styles.dishPrice}>
+                    {AppConstants.currency}
+                    {item.price.toFixed(0)}
+                  </Text>
+                  <Text style={styles.dishDesc} numberOfLines={2}>
+                    {item.description}
+                  </Text>
                 </View>
 
-                <Text style={styles.dishName}>{item.name}</Text>
-                <Text style={styles.dishPrice}>
-                  {AppConstants.currency}
-                  {item.price.toFixed(0)}
-                </Text>
-                <Text style={styles.dishDesc} numberOfLines={2}>
-                  {item.description}
-                </Text>
-              </View>
-
-              {/* Right Image + Add Button */}
-              <View style={styles.dishActionCol}>
-                <Image source={{ uri: resolveDishImage(item.image) }} style={styles.dishImage} />
-                {(() => {
-                  if (restaurantBusinessType === 'BAR') {
-                    return <Text style={[styles.customizableLabel, { color: theme.textTertiary, textAlign: 'center' }]}>VIEW MENU</Text>;
-                  }
-                  if (item.isAvailable === false) {
-                    return (
-                      <View style={[styles.addButton, { backgroundColor: theme.surfaceLight, borderColor: theme.cardBorder }]}>
-                        <Text style={[styles.addButtonText, { color: theme.textTertiary }]}>OUT</Text>
-                      </View>
-                    );
-                  }
-                  const qty = getItemQuantity(item.id);
-                  if (qty > 0) {
-                    return (
-                      <View style={styles.stepperContainer}>
-                        <TouchableOpacity
-                          style={styles.stepperBtn}
-                          onPress={() => updateQuantity(item.id, -1)}
-                          activeOpacity={0.7}
+                {/* Right Image + Add Button */}
+                <View style={styles.dishActionCol}>
+                  <Image source={{ uri: resolveDishImage(item.image) }} style={styles.dishImage} />
+                  {(() => {
+                    if (restaurantBusinessType === 'BAR') {
+                      return (
+                        <Text
+                          style={[
+                            styles.customizableLabel,
+                            { color: theme.textTertiary, textAlign: 'center' },
+                          ]}
                         >
-                          <Ionicons name="remove" size={16} color={theme.primary} />
-                        </TouchableOpacity>
-                        <Text style={styles.stepperQtyText}>{qty}</Text>
-                        <TouchableOpacity
-                          style={styles.stepperBtn}
-                          onPress={() => {
-                            if (item.isCustomizable) {
-                              setActiveItemForCustomization(item);
-                            } else {
-                              if (qty >= 30) {
-                                Alert.alert('Limit Reached', 'Maximum quantity of 30 items reached for this dish.');
-                                return;
+                          VIEW MENU
+                        </Text>
+                      );
+                    }
+                    if (item.isAvailable === false) {
+                      return (
+                        <View
+                          style={[
+                            styles.addButton,
+                            { backgroundColor: theme.surfaceLight, borderColor: theme.cardBorder },
+                          ]}
+                        >
+                          <Text style={[styles.addButtonText, { color: theme.textTertiary }]}>
+                            OUT
+                          </Text>
+                        </View>
+                      );
+                    }
+                    const qty = getItemQuantity(item.id);
+                    if (qty > 0) {
+                      return (
+                        <View style={styles.stepperContainer}>
+                          <TouchableOpacity
+                            style={styles.stepperBtn}
+                            onPress={() => updateQuantity(item.id, -1)}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="remove" size={16} color={theme.primary} />
+                          </TouchableOpacity>
+                          <Text style={styles.stepperQtyText}>{qty}</Text>
+                          <TouchableOpacity
+                            style={styles.stepperBtn}
+                            onPress={() => {
+                              if (item.isCustomizable) {
+                                setActiveItemForCustomization(item);
+                              } else {
+                                if (qty >= 30) {
+                                  Alert.alert(
+                                    'Limit Reached',
+                                    'Maximum quantity of 30 items reached for this dish.',
+                                  );
+                                  return;
+                                }
+                                updateQuantity(item.id, 1);
                               }
-                              updateQuantity(item.id, 1);
-                            }
-                          }}
-                          activeOpacity={0.7}
-                        >
-                          <Ionicons name="add" size={16} color={theme.primary} />
-                        </TouchableOpacity>
-                      </View>
+                            }}
+                            activeOpacity={0.7}
+                          >
+                            <Ionicons name="add" size={16} color={theme.primary} />
+                          </TouchableOpacity>
+                        </View>
+                      );
+                    }
+                    return (
+                      <TouchableOpacity
+                        style={styles.addButton}
+                        onPress={() => handleAddItem(item, Date.now())}
+                        activeOpacity={0.8}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Add ${item.name}`}
+                        testID={`add-dish-btn-${item.id}`}
+                      >
+                        <Text style={styles.addButtonText}>
+                          {language === 'hi' ? 'जोड़ें +' : 'ADD +'}
+                        </Text>
+                      </TouchableOpacity>
                     );
-                  }
-                  return (
-                    <TouchableOpacity
-                      style={styles.addButton}
-                      onPress={() => handleAddItem(item, Date.now())}
-                      activeOpacity={0.8}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Add ${item.name}`}
-                      testID={`add-dish-btn-${item.id}`}
-                    >
-                      <Text style={styles.addButtonText}>
-                        {language === 'hi' ? 'जोड़ें +' : 'ADD +'}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })()}
-                {item.isCustomizable && item.isAvailable !== false && (
-                  <Text style={styles.customizableLabel}>
-                    {language === 'hi' ? 'कस्टमाइज़ेबल' : 'CUSTOMISABLE'}
-                  </Text>
-                )}
+                  })()}
+                  {item.isCustomizable && item.isAvailable !== false && (
+                    <Text style={styles.customizableLabel}>
+                      {language === 'hi' ? 'कस्टमाइज़ेबल' : 'CUSTOMISABLE'}
+                    </Text>
+                  )}
+                </View>
               </View>
-            </View>
-          ))}
+            ))}
           {!isLoadingMenu && !loadError && filteredItems.length === 0 && (
-            <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 48, paddingHorizontal: 24 }}>
+            <View
+              style={{
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: 48,
+                paddingHorizontal: 24,
+              }}
+            >
               <Ionicons name="fast-food-outline" size={48} color={theme.textTertiary} />
-              <Text style={{ ...styles.dishName, marginTop: 12, color: theme.textSecondary, textAlign: 'center' }}>
+              <Text
+                style={{
+                  ...styles.dishName,
+                  marginTop: 12,
+                  color: theme.textSecondary,
+                  textAlign: 'center',
+                }}
+              >
                 No dishes found
               </Text>
-              <Text style={{ fontSize: 13, color: theme.textTertiary, marginTop: 4, textAlign: 'center' }}>
+              <Text
+                style={{
+                  fontSize: 13,
+                  color: theme.textTertiary,
+                  marginTop: 4,
+                  textAlign: 'center',
+                }}
+              >
                 {isVegOnly && !searchQuery
                   ? 'No vegetarian dishes found in this category. Try turning off the Veg Only filter.'
                   : searchQuery
-                  ? `No results matching "${searchQuery}"`
-                  : 'Please select another category or check back later.'}
+                    ? `No results matching "${searchQuery}"`
+                    : 'Please select another category or check back later.'}
               </Text>
               {isVegOnly && (
                 <TouchableOpacity

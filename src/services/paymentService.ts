@@ -30,7 +30,7 @@ class PaymentService {
   async verify(
     transactionId: string,
     orderId?: string,
-    signature?: string
+    signature?: string,
   ): Promise<PaymentVerificationResult> {
     return paymentApi.verify({
       transactionId,
@@ -47,7 +47,7 @@ class PaymentService {
     amount: number,
     method: string,
     module: PaymentModule,
-    userDetails?: { name?: string; email?: string; contact?: string }
+    userDetails?: { name?: string; email?: string; contact?: string },
   ): Promise<PaymentResult> {
     const kit = await this.getKit().catch(() => undefined);
     const order = await this.createOrder(amount, module);
@@ -57,7 +57,7 @@ class PaymentService {
       const verified = await this.verify(
         checkout.razorpay_payment_id,
         checkout.razorpay_order_id,
-        checkout.razorpay_signature
+        checkout.razorpay_signature,
       );
       const ok = verified.isVerified === true;
       return {

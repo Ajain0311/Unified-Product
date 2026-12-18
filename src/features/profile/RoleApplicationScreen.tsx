@@ -120,8 +120,8 @@ export const RoleApplicationScreen: React.FC = () => {
     route.params?.role === 'HOTEL_OWNER'
       ? 'HOTEL_OWNER'
       : route.params?.role === 'RESTAURANT_OWNER'
-      ? 'RESTAURANT_OWNER'
-      : 'DRIVER';
+        ? 'RESTAURANT_OWNER'
+        : 'DRIVER';
   const [activeTabRole, setActiveTabRole] = useState<RoleKind>(initialRole);
   const requestedRole = activeTabRole;
   const isDriver = requestedRole === 'DRIVER';
@@ -139,7 +139,10 @@ export const RoleApplicationScreen: React.FC = () => {
   const [hotelPhone, setHotelPhone] = useState('');
   const [businessType, setBusinessType] = useState<'RESTAURANT' | 'CAFE' | 'BAR'>('RESTAURANT');
   const [fetchingGps, setFetchingGps] = useState(false);
-  const [gpsCoordinates, setGpsCoordinates] = useState<{ latitude: number; longitude: number } | null>(null);
+  const [gpsCoordinates, setGpsCoordinates] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(null);
   const [notes, setNotes] = useState('');
   const [docUri, setDocUri] = useState<string | null>(null);
   const [docNo, setDocNo] = useState<string | null>(null);
@@ -153,7 +156,9 @@ export const RoleApplicationScreen: React.FC = () => {
 
   // Map & Place Search States
   const [isMapModalVisible, setIsMapModalVisible] = useState(false);
-  const [placeHits, setPlaceHits] = useState<{ label: string; latitude: number; longitude: number; city?: string }[]>([]);
+  const [placeHits, setPlaceHits] = useState<
+    { label: string; latitude: number; longitude: number; city?: string }[]
+  >([]);
   const [isSearchingPlaces, setIsSearchingPlaces] = useState(false);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -162,9 +167,9 @@ export const RoleApplicationScreen: React.FC = () => {
       isDriver
         ? 'Become a Rider / Captain'
         : isHotelOwner
-        ? 'Register as Hotel Partner'
-        : 'Open a Restaurant / Cafe',
-    [isDriver, isHotelOwner]
+          ? 'Register as Hotel Partner'
+          : 'Open a Restaurant / Cafe',
+    [isDriver, isHotelOwner],
   );
 
   const loadMine = useCallback(
@@ -199,30 +204,34 @@ export const RoleApplicationScreen: React.FC = () => {
           }
         }
       } catch (e: any) {
-        setLoadError(e?.response?.data?.message || e?.message || 'Could not load application status');
+        setLoadError(
+          e?.response?.data?.message || e?.message || 'Could not load application status',
+        );
       } finally {
         setLoadingApp(false);
         setRefreshing(false);
       }
     },
-    [requestedRole, isDriver]
+    [requestedRole, isDriver],
   );
 
   useFocusEffect(
     useCallback(() => {
       loadMine();
-    }, [loadMine])
+    }, [loadMine]),
   );
 
   const hasApproved = apps.some((a) => String(a.status || '').toUpperCase() === 'APPROVED');
-  const pendingCount = apps.filter((a) => String(a.status || '').toUpperCase() === 'PENDING').length;
+  const pendingCount = apps.filter(
+    (a) => String(a.status || '').toUpperCase() === 'PENDING',
+  ).length;
   const formTitle = isDriver
     ? hasApproved
       ? 'Add another vehicle'
       : 'Submit rider application'
     : hasApproved
-    ? 'Add another hotel / cafe'
-    : 'Submit outlet application';
+      ? 'Add another hotel / cafe'
+      : 'Submit outlet application';
 
   const handleFetchGpsLocation = async () => {
     setFetchingGps(true);
@@ -232,24 +241,37 @@ export const RoleApplicationScreen: React.FC = () => {
         const { latitude, longitude, formattedAddress } = result.coordinates;
         setGpsCoordinates({ latitude, longitude });
         setHotelAddress(formattedAddress || `${latitude.toFixed(6)}, ${longitude.toFixed(6)}`);
-        
+
         // Extract city from address if possible
         const parts = formattedAddress.split(',').map((s) => s.trim());
         if (parts.length >= 2) {
           const possibleCity = parts[parts.length - 2];
           setHotelCity(possibleCity);
         }
-        Alert.alert('GPS Location Captured', 'Your outlet location has been verified and set via GPS.');
+        Alert.alert(
+          'GPS Location Captured',
+          'Your outlet location has been verified and set via GPS.',
+        );
       } else if (result.state === 'GPS_DISABLED') {
-        Alert.alert('GPS Required', 'Please enable GPS/Location Services on your phone to capture the outlet location.');
+        Alert.alert(
+          'GPS Required',
+          'Please enable GPS/Location Services on your phone to capture the outlet location.',
+        );
         await locationService.promptEnableGps();
       } else if (result.state === 'PERMISSION_DENIED' || result.state === 'PERMISSION_BLOCKED') {
-        Alert.alert('Permission Denied', 'Location permission is required to verify your restaurant/cafe location.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Settings', onPress: () => locationService.openDeviceSettings() },
-        ]);
+        Alert.alert(
+          'Permission Denied',
+          'Location permission is required to verify your restaurant/cafe location.',
+          [
+            { text: 'Cancel', style: 'cancel' },
+            { text: 'Settings', onPress: () => locationService.openDeviceSettings() },
+          ],
+        );
       } else {
-        Alert.alert('Location Error', result.errorMessage || 'Failed to detect GPS location. Please try again.');
+        Alert.alert(
+          'Location Error',
+          result.errorMessage || 'Failed to detect GPS location. Please try again.',
+        );
       }
     } catch (err: any) {
       Alert.alert('Error', err?.message || 'Could not fetch current GPS location.');
@@ -278,7 +300,7 @@ export const RoleApplicationScreen: React.FC = () => {
             latitude: hit.latitude,
             longitude: hit.longitude,
             city: hit.city,
-          }))
+          })),
         );
       } catch {
         setPlaceHits([]);
@@ -288,7 +310,12 @@ export const RoleApplicationScreen: React.FC = () => {
     }, 250);
   };
 
-  const handleSelectPlaceHit = (hit: { label: string; latitude: number; longitude: number; city?: string }) => {
+  const handleSelectPlaceHit = (hit: {
+    label: string;
+    latitude: number;
+    longitude: number;
+    city?: string;
+  }) => {
     setHotelAddress(hit.label);
     setGpsCoordinates({ latitude: hit.latitude, longitude: hit.longitude });
     if (hit.city) {
@@ -337,8 +364,8 @@ export const RoleApplicationScreen: React.FC = () => {
         isDriver
           ? 'driving-license.jpg'
           : isHotelOwner
-          ? 'hotel-ownership-doc.jpg'
-          : 'business-fssai-document.jpg'
+            ? 'hotel-ownership-doc.jpg'
+            : 'business-fssai-document.jpg',
       );
       setDocNo(uploaded.documentNo);
     } catch (e: any) {
@@ -364,7 +391,7 @@ export const RoleApplicationScreen: React.FC = () => {
     if (!isDriver && !gpsCoordinates && !hotelAddress.trim()) {
       Alert.alert(
         'GPS Location Required',
-        'Please tap "Use Current GPS Location" so your outlet can be mapped accurately for food delivery.'
+        'Please tap "Use Current GPS Location" so your outlet can be mapped accurately for food delivery.',
       );
       return;
     }
@@ -374,8 +401,8 @@ export const RoleApplicationScreen: React.FC = () => {
         isDriver
           ? 'Please upload your driving license photo.'
           : isHotelOwner
-          ? 'Please upload Hotel / Property registration or ownership certificate.'
-          : 'Please upload business / FSSAI document.'
+            ? 'Please upload Hotel / Property registration or ownership certificate.'
+            : 'Please upload business / FSSAI document.',
       );
       return;
     }
@@ -393,26 +420,26 @@ export const RoleApplicationScreen: React.FC = () => {
             applicantNotes: notes.trim() || undefined,
           }
         : isHotelOwner
-        ? {
-            requestedRole: 'HOTEL_OWNER',
-            hotelName: hotelName.trim(),
-            hotelAddress: hotelAddress.trim(),
-            hotelCity: hotelCity.trim() || undefined,
-            hotelPhone: hotelPhone.trim(),
-            businessType,
-            businessDocumentNo: docNo,
-            applicantNotes: notes.trim() || undefined,
-          }
-        : {
-            requestedRole: 'RESTAURANT_OWNER',
-            hotelName: hotelName.trim(),
-            hotelAddress: hotelAddress.trim(),
-            hotelCity: hotelCity.trim() || undefined,
-            hotelPhone: hotelPhone.trim(),
-            businessType,
-            businessDocumentNo: docNo,
-            applicantNotes: notes.trim() || undefined,
-          };
+          ? {
+              requestedRole: 'HOTEL_OWNER',
+              hotelName: hotelName.trim(),
+              hotelAddress: hotelAddress.trim(),
+              hotelCity: hotelCity.trim() || undefined,
+              hotelPhone: hotelPhone.trim(),
+              businessType,
+              businessDocumentNo: docNo,
+              applicantNotes: notes.trim() || undefined,
+            }
+          : {
+              requestedRole: 'RESTAURANT_OWNER',
+              hotelName: hotelName.trim(),
+              hotelAddress: hotelAddress.trim(),
+              hotelCity: hotelCity.trim() || undefined,
+              hotelPhone: hotelPhone.trim(),
+              businessType,
+              businessDocumentNo: docNo,
+              applicantNotes: notes.trim() || undefined,
+            };
 
       await apiClient.post(ApiEndpoints.roleApplications.submit, body);
       Alert.alert(
@@ -420,8 +447,8 @@ export const RoleApplicationScreen: React.FC = () => {
         isDriver
           ? 'Vehicle application is pending admin approval. You can add more vehicles after this one is reviewed, or cancel and resubmit.'
           : isHotelOwner
-          ? 'Hotel Partner application is pending admin review. Our onboarding manager will verify documents within 24 hours.'
-          : 'Outlet application is pending admin approval. You can add another restaurant/cafe after review, or cancel this one.'
+            ? 'Hotel Partner application is pending admin review. Our onboarding manager will verify documents within 24 hours.'
+            : 'Outlet application is pending admin approval. You can add another restaurant/cafe after review, or cancel this one.',
       );
       setVehicleReg('');
       setVehicleMake('');
@@ -454,7 +481,10 @@ export const RoleApplicationScreen: React.FC = () => {
             Alert.alert('Cancelled', 'Your application was cancelled.');
             await loadMine();
           } catch (e: any) {
-            Alert.alert('Could not cancel', e?.response?.data?.message || e?.message || 'Try again');
+            Alert.alert(
+              'Could not cancel',
+              e?.response?.data?.message || e?.message || 'Try again',
+            );
           } finally {
             setCancellingId(null);
           }
@@ -472,8 +502,16 @@ export const RoleApplicationScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView style={[styles.safe, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+    <SafeAreaView
+      style={[styles.safe, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
@@ -482,7 +520,16 @@ export const RoleApplicationScreen: React.FC = () => {
       </View>
 
       {/* Role Switcher Tabs */}
-      <View style={{ flexDirection: 'row', backgroundColor: isDark ? '#1E293B' : '#E2E8F0', padding: 4, marginHorizontal: 16, marginTop: 10, borderRadius: 12 }}>
+      <View
+        style={{
+          flexDirection: 'row',
+          backgroundColor: isDark ? '#1E293B' : '#E2E8F0',
+          padding: 4,
+          marginHorizontal: 16,
+          marginTop: 10,
+          borderRadius: 12,
+        }}
+      >
         <TouchableOpacity
           onPress={() => setActiveTabRole('DRIVER')}
           style={{
@@ -493,7 +540,15 @@ export const RoleApplicationScreen: React.FC = () => {
             backgroundColor: isDriver ? theme.primary : 'transparent',
           }}
         >
-          <Text style={{ color: isDriver ? '#FFF' : theme.textSecondary, fontSize: 12, fontWeight: isDriver ? '700' : '500' }}>Rider</Text>
+          <Text
+            style={{
+              color: isDriver ? '#FFF' : theme.textSecondary,
+              fontSize: 12,
+              fontWeight: isDriver ? '700' : '500',
+            }}
+          >
+            Rider
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -506,7 +561,15 @@ export const RoleApplicationScreen: React.FC = () => {
             backgroundColor: isRestaurantOwner ? theme.primary : 'transparent',
           }}
         >
-          <Text style={{ color: isRestaurantOwner ? '#FFF' : theme.textSecondary, fontSize: 12, fontWeight: isRestaurantOwner ? '700' : '500' }}>Restaurant</Text>
+          <Text
+            style={{
+              color: isRestaurantOwner ? '#FFF' : theme.textSecondary,
+              fontSize: 12,
+              fontWeight: isRestaurantOwner ? '700' : '500',
+            }}
+          >
+            Restaurant
+          </Text>
         </TouchableOpacity>
 
         <TouchableOpacity
@@ -519,7 +582,15 @@ export const RoleApplicationScreen: React.FC = () => {
             backgroundColor: isHotelOwner ? theme.primary : 'transparent',
           }}
         >
-          <Text style={{ color: isHotelOwner ? '#FFF' : theme.textSecondary, fontSize: 12, fontWeight: isHotelOwner ? '700' : '500' }}>Hotel Partner</Text>
+          <Text
+            style={{
+              color: isHotelOwner ? '#FFF' : theme.textSecondary,
+              fontSize: 12,
+              fontWeight: isHotelOwner ? '700' : '500',
+            }}
+          >
+            Hotel Partner
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -542,14 +613,21 @@ export const RoleApplicationScreen: React.FC = () => {
           </Text>
 
           {!isAuthenticated && (
-            <View style={[styles.authCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+            <View
+              style={[
+                styles.authCard,
+                { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+              ]}
+            >
               <View style={styles.authCardHeader}>
                 <View style={styles.authIconWrap}>
                   <Ionicons name="lock-closed" size={22} color="#FF5A1F" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={[styles.authCardTitle, { color: theme.textPrimary }]}>
-                    {language === 'hi' ? 'आवेदन करने के लिए लॉगिन करें' : 'Sign in to Partner with RJ09 Sewa'}
+                    {language === 'hi'
+                      ? 'आवेदन करने के लिए लॉगिन करें'
+                      : 'Sign in to Partner with RJ09 Sewa'}
                   </Text>
                   <Text style={[styles.authCardSub, { color: theme.textSecondary }]}>
                     {language === 'hi'
@@ -580,15 +658,30 @@ export const RoleApplicationScreen: React.FC = () => {
           )}
 
           {loadingApp ? (
-            <View style={[styles.statusLoading, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+            <View
+              style={[
+                styles.statusLoading,
+                { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+              ]}
+            >
               <ActivityIndicator color={theme.primary} />
-              <Text style={[styles.statusLoadingText, { color: theme.textSecondary }]}>Checking your applications…</Text>
+              <Text style={[styles.statusLoadingText, { color: theme.textSecondary }]}>
+                Checking your applications…
+              </Text>
             </View>
           ) : loadError ? (
-            <View style={[styles.statusCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+            <View
+              style={[
+                styles.statusCard,
+                { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+              ]}
+            >
               <Text style={styles.errorText}>{loadError}</Text>
               <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
-                <TouchableOpacity style={[styles.retryBtn, { backgroundColor: theme.surfaceMuted }]} onPress={() => loadMine()}>
+                <TouchableOpacity
+                  style={[styles.retryBtn, { backgroundColor: theme.surfaceMuted }]}
+                  onPress={() => loadMine()}
+                >
                   <Text style={[styles.retryText, { color: theme.textPrimary }]}>Retry</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
@@ -600,7 +693,9 @@ export const RoleApplicationScreen: React.FC = () => {
                     })
                   }
                 >
-                  <Text style={[styles.retryText, { color: '#FFFFFF', fontWeight: '700' }]}>Sign In</Text>
+                  <Text style={[styles.retryText, { color: '#FFFFFF', fontWeight: '700' }]}>
+                    Sign In
+                  </Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -615,7 +710,10 @@ export const RoleApplicationScreen: React.FC = () => {
                 return (
                   <View
                     key={app.id}
-                    style={[styles.statusCard, { borderColor: m.color + '55', backgroundColor: isDark ? m.bg : '#F8FAFC' }]}
+                    style={[
+                      styles.statusCard,
+                      { borderColor: m.color + '55', backgroundColor: isDark ? m.bg : '#F8FAFC' },
+                    ]}
                   >
                     <View style={styles.statusHeader}>
                       <Ionicons name={m.icon} size={20} color={m.color} />
@@ -627,9 +725,14 @@ export const RoleApplicationScreen: React.FC = () => {
                         {app.vehicleRegistrationNumber ? ` · ${app.vehicleRegistrationNumber}` : ''}
                       </Text>
                     ) : (
-                      <Text style={[styles.summaryLine, { color: theme.textPrimary }]}>{app.hotelName || 'Outlet'}{app.businessType ? ` · ${app.businessType}` : ''}</Text>
+                      <Text style={[styles.summaryLine, { color: theme.textPrimary }]}>
+                        {app.hotelName || 'Outlet'}
+                        {app.businessType ? ` · ${app.businessType}` : ''}
+                      </Text>
                     )}
-                    <Text style={[styles.statusMeta, { color: theme.textTertiary }]}>Submitted: {formatDate(app.createdAt)}</Text>
+                    <Text style={[styles.statusMeta, { color: theme.textTertiary }]}>
+                      Submitted: {formatDate(app.createdAt)}
+                    </Text>
                     {app.adminNotes ? (
                       <Text style={styles.adminNotes}>Admin note: {app.adminNotes}</Text>
                     ) : null}
@@ -651,7 +754,12 @@ export const RoleApplicationScreen: React.FC = () => {
               })}
             </View>
           ) : (
-            <View style={[styles.emptyStatus, { backgroundColor: theme.surface, borderColor: theme.cardBorder, borderWidth: 1 }]}>
+            <View
+              style={[
+                styles.emptyStatus,
+                { backgroundColor: theme.surface, borderColor: theme.cardBorder, borderWidth: 1 },
+              ]}
+            >
               <Ionicons name="document-text-outline" size={20} color={theme.textSecondary} />
               <Text style={[styles.emptyStatusText, { color: theme.textSecondary }]}>
                 No application yet. Fill the form below to get started.
@@ -660,159 +768,91 @@ export const RoleApplicationScreen: React.FC = () => {
           )}
 
           <>
-              <Text style={[styles.reapplyTitle, { color: theme.textPrimary }]}>{formTitle}</Text>
-              {pendingCount >= 5 ? (
-                <Text style={styles.adminNotes}>
-                  You already have 5 pending requests. Cancel one or wait for admin review before adding more.
+            <Text style={[styles.reapplyTitle, { color: theme.textPrimary }]}>{formTitle}</Text>
+            {pendingCount >= 5 ? (
+              <Text style={styles.adminNotes}>
+                You already have 5 pending requests. Cancel one or wait for admin review before
+                adding more.
+              </Text>
+            ) : null}
+
+            {isDriver ? (
+              <>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Driving License Number *
                 </Text>
-              ) : null}
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={licenseNumber}
+                  onChangeText={setLicenseNumber}
+                  autoCapitalize="characters"
+                  placeholder="e.g. RJ-14201100XXXX"
+                  placeholderTextColor={theme.textTertiary}
+                />
 
-              {isDriver ? (
-                <>
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Driving License Number *</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={licenseNumber}
-                    onChangeText={setLicenseNumber}
-                    autoCapitalize="characters"
-                    placeholder="e.g. RJ-14201100XXXX"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Vehicle Type *</Text>
-                  <View style={styles.chipRow}>
-                    {(
-                      [
-                        { id: 'BIKE' as const, label: 'Bike / Scooty' },
-                        { id: 'AUTO' as const, label: 'Auto' },
-                        { id: 'CAB' as const, label: 'Car / Taxi' },
-                      ] as const
-                    ).map((t) => (
-                      <TouchableOpacity
-                        key={t.id}
-                        style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.cardBorder }, vehicleType === t.id && { borderColor: theme.primary, backgroundColor: theme.primaryMuted }]}
-                        onPress={() => setVehicleType(t.id)}
+                <Text style={[styles.label, { color: theme.textSecondary }]}>Vehicle Type *</Text>
+                <View style={styles.chipRow}>
+                  {(
+                    [
+                      { id: 'BIKE' as const, label: 'Bike / Scooty' },
+                      { id: 'AUTO' as const, label: 'Auto' },
+                      { id: 'CAB' as const, label: 'Car / Taxi' },
+                    ] as const
+                  ).map((t) => (
+                    <TouchableOpacity
+                      key={t.id}
+                      style={[
+                        styles.chip,
+                        { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+                        vehicleType === t.id && {
+                          borderColor: theme.primary,
+                          backgroundColor: theme.primaryMuted,
+                        },
+                      ]}
+                      onPress={() => setVehicleType(t.id)}
+                    >
+                      <Text
+                        style={[
+                          styles.chipText,
+                          { color: theme.textSecondary },
+                          vehicleType === t.id && { color: theme.primary },
+                        ]}
                       >
-                        <Text style={[styles.chipText, { color: theme.textSecondary }, vehicleType === t.id && { color: theme.primary }]}>
-                          {t.label}
-                        </Text>
-                      </TouchableOpacity>
-                    ))}
-                  </View>
-
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Vehicle Registration *</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={vehicleReg}
-                    onChangeText={setVehicleReg}
-                    autoCapitalize="characters"
-                    placeholder="RJ14AB1234"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-
-                  <View style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: theme.textSecondary }]}>Make</Text>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                        value={vehicleMake}
-                        onChangeText={setVehicleMake}
-                        placeholder="Hero"
-                        placeholderTextColor={theme.textTertiary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: theme.textSecondary }]}>Model</Text>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                        value={vehicleModel}
-                        onChangeText={setVehicleModel}
-                        placeholder="Splendor"
-                        placeholderTextColor={theme.textTertiary}
-                      />
-                    </View>
-                  </View>
-                </>
-              ) : (
-                <>
-                  {!isHotelOwner ? (
-                    <>
-                      <Text style={[styles.label, { color: theme.textSecondary }]}>Business type *</Text>
-                      <View style={styles.chipRow}>
-                        {([
-                          ['RESTAURANT', 'Restaurant'],
-                          ['CAFE', 'Cafe'],
-                          ['BAR', 'Bar & Lounge'],
-                        ] as const).map(([value, label]) => (
-                          <TouchableOpacity key={value} style={[styles.chip, { backgroundColor: theme.surface, borderColor: theme.cardBorder }, businessType === value && { borderColor: theme.primary, backgroundColor: theme.primaryMuted }]} onPress={() => setBusinessType(value)}>
-                            <Text style={[styles.chipText, { color: theme.textSecondary }, businessType === value && { color: theme.primary }]}>{label}</Text>
-                          </TouchableOpacity>
-                        ))}
-                      </View>
-                    </>
-                  ) : null}
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Hotel / Cafe / Restaurant Name *</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={hotelName}
-                    onChangeText={setHotelName}
-                    placeholder="Spice Hub Cafe"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                  <Text style={[styles.label, { color: theme.textSecondary }]}>Outlet Address (Search or Pin on Map) *</Text>
-                  
-                  {/* Action buttons: GPS + Pin on Map */}
-                  <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
-                    <TouchableOpacity
-                      style={{
-                        flex: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: theme.primaryMuted,
-                        borderColor: theme.primary,
-                        borderWidth: 1,
-                        borderRadius: 10,
-                        paddingVertical: 10,
-                        paddingHorizontal: 8,
-                      }}
-                      onPress={handleFetchGpsLocation}
-                      disabled={fetchingGps}
-                    >
-                      {fetchingGps ? (
-                        <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 6 }} />
-                      ) : (
-                        <MaterialIcons name="my-location" size={18} color={theme.primary} style={{ marginRight: 6 }} />
-                      )}
-                      <Text style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
-                        {fetchingGps ? 'Locating…' : 'Use GPS'}
+                        {t.label}
                       </Text>
                     </TouchableOpacity>
+                  ))}
+                </View>
 
-                    <TouchableOpacity
-                      style={{
-                        flex: 1,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        backgroundColor: isDark ? 'rgba(59, 130, 246, 0.18)' : '#EFF6FF',
-                        borderColor: '#2563EB',
-                        borderWidth: 1,
-                        borderRadius: 10,
-                        paddingVertical: 10,
-                        paddingHorizontal: 8,
-                      }}
-                      onPress={() => setIsMapModalVisible(true)}
-                    >
-                      <MaterialIcons name="map" size={18} color="#2563EB" style={{ marginRight: 6 }} />
-                      <Text style={{ color: '#2563EB', fontWeight: '700', fontSize: 13 }} numberOfLines={1}>
-                        Pick on Map
-                      </Text>
-                    </TouchableOpacity>
-                  </View>
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Vehicle Registration *
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={vehicleReg}
+                  onChangeText={setVehicleReg}
+                  autoCapitalize="characters"
+                  placeholder="RJ14AB1234"
+                  placeholderTextColor={theme.textTertiary}
+                />
 
-                  {/* Address Input Field with Autocomplete & Clear Button */}
-                  <View style={{ position: 'relative' }}>
+                <View style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Make</Text>
                     <TextInput
                       style={[
                         styles.input,
@@ -820,135 +860,356 @@ export const RoleApplicationScreen: React.FC = () => {
                           backgroundColor: theme.inputBg,
                           color: theme.textPrimary,
                           borderColor: theme.cardBorder,
-                          paddingRight: hotelAddress ? 40 : 12,
                         },
                       ]}
-                      value={hotelAddress}
-                      onChangeText={handleAddressSearch}
-                      placeholder="Type address or search location..."
+                      value={vehicleMake}
+                      onChangeText={setVehicleMake}
+                      placeholder="Hero"
                       placeholderTextColor={theme.textTertiary}
                     />
-                    {hotelAddress.length > 0 && (
-                      <TouchableOpacity
-                        style={{
-                          position: 'absolute',
-                          right: 10,
-                          top: 12,
-                          padding: 4,
-                        }}
-                        onPress={() => {
-                          setHotelAddress('');
-                          setGpsCoordinates(null);
-                          setPlaceHits([]);
-                        }}
-                      >
-                        <MaterialIcons name="cancel" size={18} color={theme.textTertiary} />
-                      </TouchableOpacity>
-                    )}
                   </View>
-
-                  {/* Autocomplete Suggestions Dropdown */}
-                  {isSearchingPlaces && placeHits.length === 0 && (
-                    <View style={[styles.autocompleteBox, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-                      <ActivityIndicator size="small" color={theme.primary} style={{ padding: 10 }} />
-                    </View>
-                  )}
-
-                  {placeHits.length > 0 && (
-                    <View style={[styles.autocompleteBox, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-                      {placeHits.map((hit, idx) => (
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Model</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.inputBg,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={vehicleModel}
+                      onChangeText={setVehicleModel}
+                      placeholder="Splendor"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+              </>
+            ) : (
+              <>
+                {!isHotelOwner ? (
+                  <>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>
+                      Business type *
+                    </Text>
+                    <View style={styles.chipRow}>
+                      {(
+                        [
+                          ['RESTAURANT', 'Restaurant'],
+                          ['CAFE', 'Cafe'],
+                          ['BAR', 'Bar & Lounge'],
+                        ] as const
+                      ).map(([value, label]) => (
                         <TouchableOpacity
-                          key={`${hit.latitude}-${hit.longitude}-${idx}`}
-                          onPress={() => handleSelectPlaceHit(hit)}
-                          style={[styles.autocompleteItem, { borderBottomColor: theme.cardBorder }]}
+                          key={value}
+                          style={[
+                            styles.chip,
+                            { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+                            businessType === value && {
+                              borderColor: theme.primary,
+                              backgroundColor: theme.primaryMuted,
+                            },
+                          ]}
+                          onPress={() => setBusinessType(value)}
                         >
-                          <MaterialIcons name="place" size={18} color={theme.primary} style={{ marginRight: 8, marginTop: 2 }} />
-                          <Text style={[styles.autocompleteItemText, { color: theme.textPrimary }]} numberOfLines={2}>
-                            {hit.label}
+                          <Text
+                            style={[
+                              styles.chipText,
+                              { color: theme.textSecondary },
+                              businessType === value && { color: theme.primary },
+                            ]}
+                          >
+                            {label}
                           </Text>
                         </TouchableOpacity>
                       ))}
                     </View>
-                  )}
+                  </>
+                ) : null}
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Hotel / Cafe / Restaurant Name *
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={hotelName}
+                  onChangeText={setHotelName}
+                  placeholder="Spice Hub Cafe"
+                  placeholderTextColor={theme.textTertiary}
+                />
+                <Text style={[styles.label, { color: theme.textSecondary }]}>
+                  Outlet Address (Search or Pin on Map) *
+                </Text>
 
-                  {gpsCoordinates && (
-                    <Text style={{ color: '#10B981', fontSize: 11, fontWeight: '600', marginTop: 4 }}>
-                      ✓ Coordinates locked: {gpsCoordinates.latitude.toFixed(5)}, {gpsCoordinates.longitude.toFixed(5)}
+                {/* Action buttons: GPS + Pin on Map */}
+                <View style={{ flexDirection: 'row', gap: 8, marginBottom: 10 }}>
+                  <TouchableOpacity
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: theme.primaryMuted,
+                      borderColor: theme.primary,
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 8,
+                    }}
+                    onPress={handleFetchGpsLocation}
+                    disabled={fetchingGps}
+                  >
+                    {fetchingGps ? (
+                      <ActivityIndicator
+                        size="small"
+                        color={theme.primary}
+                        style={{ marginRight: 6 }}
+                      />
+                    ) : (
+                      <MaterialIcons
+                        name="my-location"
+                        size={18}
+                        color={theme.primary}
+                        style={{ marginRight: 6 }}
+                      />
+                    )}
+                    <Text
+                      style={{ color: theme.primary, fontWeight: '700', fontSize: 13 }}
+                      numberOfLines={1}
+                    >
+                      {fetchingGps ? 'Locating…' : 'Use GPS'}
                     </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    style={{
+                      flex: 1,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      backgroundColor: isDark ? 'rgba(59, 130, 246, 0.18)' : '#EFF6FF',
+                      borderColor: '#2563EB',
+                      borderWidth: 1,
+                      borderRadius: 10,
+                      paddingVertical: 10,
+                      paddingHorizontal: 8,
+                    }}
+                    onPress={() => setIsMapModalVisible(true)}
+                  >
+                    <MaterialIcons
+                      name="map"
+                      size={18}
+                      color="#2563EB"
+                      style={{ marginRight: 6 }}
+                    />
+                    <Text
+                      style={{ color: '#2563EB', fontWeight: '700', fontSize: 13 }}
+                      numberOfLines={1}
+                    >
+                      Pick on Map
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {/* Address Input Field with Autocomplete & Clear Button */}
+                <View style={{ position: 'relative' }}>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: theme.inputBg,
+                        color: theme.textPrimary,
+                        borderColor: theme.cardBorder,
+                        paddingRight: hotelAddress ? 40 : 12,
+                      },
+                    ]}
+                    value={hotelAddress}
+                    onChangeText={handleAddressSearch}
+                    placeholder="Type address or search location..."
+                    placeholderTextColor={theme.textTertiary}
+                  />
+                  {hotelAddress.length > 0 && (
+                    <TouchableOpacity
+                      style={{
+                        position: 'absolute',
+                        right: 10,
+                        top: 12,
+                        padding: 4,
+                      }}
+                      onPress={() => {
+                        setHotelAddress('');
+                        setGpsCoordinates(null);
+                        setPlaceHits([]);
+                      }}
+                    >
+                      <MaterialIcons name="cancel" size={18} color={theme.textTertiary} />
+                    </TouchableOpacity>
                   )}
-                  <View style={styles.row}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: theme.textSecondary }]}>City</Text>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                        value={hotelCity}
-                        onChangeText={setHotelCity}
-                        placeholder="Jaipur"
-                        placeholderTextColor={theme.textTertiary}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={[styles.label, { color: theme.textSecondary }]}>Phone *</Text>
-                      <TextInput
-                        style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                        value={hotelPhone}
-                        onChangeText={setHotelPhone}
-                        keyboardType="phone-pad"
-                        placeholder="98XXXXXXXX"
-                        placeholderTextColor={theme.textTertiary}
-                      />
-                    </View>
+                </View>
+
+                {/* Autocomplete Suggestions Dropdown */}
+                {isSearchingPlaces && placeHits.length === 0 && (
+                  <View
+                    style={[
+                      styles.autocompleteBox,
+                      { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+                    ]}
+                  >
+                    <ActivityIndicator size="small" color={theme.primary} style={{ padding: 10 }} />
                   </View>
+                )}
+
+                {placeHits.length > 0 && (
+                  <View
+                    style={[
+                      styles.autocompleteBox,
+                      { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+                    ]}
+                  >
+                    {placeHits.map((hit, idx) => (
+                      <TouchableOpacity
+                        key={`${hit.latitude}-${hit.longitude}-${idx}`}
+                        onPress={() => handleSelectPlaceHit(hit)}
+                        style={[styles.autocompleteItem, { borderBottomColor: theme.cardBorder }]}
+                      >
+                        <MaterialIcons
+                          name="place"
+                          size={18}
+                          color={theme.primary}
+                          style={{ marginRight: 8, marginTop: 2 }}
+                        />
+                        <Text
+                          style={[styles.autocompleteItemText, { color: theme.textPrimary }]}
+                          numberOfLines={2}
+                        >
+                          {hit.label}
+                        </Text>
+                      </TouchableOpacity>
+                    ))}
+                  </View>
+                )}
+
+                {gpsCoordinates && (
+                  <Text style={{ color: '#10B981', fontSize: 11, fontWeight: '600', marginTop: 4 }}>
+                    ✓ Coordinates locked: {gpsCoordinates.latitude.toFixed(5)},{' '}
+                    {gpsCoordinates.longitude.toFixed(5)}
+                  </Text>
+                )}
+                <View style={styles.row}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>City</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.inputBg,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={hotelCity}
+                      onChangeText={setHotelCity}
+                      placeholder="Jaipur"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={[styles.label, { color: theme.textSecondary }]}>Phone *</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.inputBg,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={hotelPhone}
+                      onChangeText={setHotelPhone}
+                      keyboardType="phone-pad"
+                      placeholder="98XXXXXXXX"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+              </>
+            )}
+
+            <Text style={[styles.label, { color: theme.textSecondary }]}>
+              {isDriver ? 'License Photo *' : 'Business / FSSAI Document *'}
+            </Text>
+            <TouchableOpacity
+              style={[styles.uploadBtn, { backgroundColor: theme.surfaceMuted }]}
+              onPress={pickDocument}
+              disabled={uploading}
+            >
+              {uploading ? (
+                <ActivityIndicator color={theme.primary} />
+              ) : (
+                <>
+                  <Ionicons name="cloud-upload-outline" size={20} color={theme.textPrimary} />
+                  <Text style={[styles.uploadText, { color: theme.textPrimary }]}>
+                    {docNo ? 'Replace document' : 'Upload document photo'}
+                  </Text>
                 </>
               )}
+            </TouchableOpacity>
+            {docUri ? <Image source={{ uri: docUri }} style={styles.preview} /> : null}
+            {docNo ? <Text style={styles.docOk}>Uploaded ✓ ({docNo})</Text> : null}
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>{isDriver ? 'License Photo *' : 'Business / FSSAI Document *'}</Text>
-              <TouchableOpacity style={[styles.uploadBtn, { backgroundColor: theme.surfaceMuted }]} onPress={pickDocument} disabled={uploading}>
-                {uploading ? (
-                  <ActivityIndicator color={theme.primary} />
-                ) : (
-                  <>
-                    <Ionicons name="cloud-upload-outline" size={20} color={theme.textPrimary} />
-                    <Text style={[styles.uploadText, { color: theme.textPrimary }]}>{docNo ? 'Replace document' : 'Upload document photo'}</Text>
-                  </>
-                )}
-              </TouchableOpacity>
-              {docUri ? <Image source={{ uri: docUri }} style={styles.preview} /> : null}
-              {docNo ? <Text style={styles.docOk}>Uploaded ✓ ({docNo})</Text> : null}
+            <Text style={[styles.label, { color: theme.textSecondary }]}>Notes (optional)</Text>
+            <TextInput
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.inputBg,
+                  color: theme.textPrimary,
+                  borderColor: theme.cardBorder,
+                  minHeight: 70,
+                },
+              ]}
+              value={notes}
+              onChangeText={setNotes}
+              multiline
+              placeholder="Anything admin should know"
+              placeholderTextColor={theme.textTertiary}
+            />
 
-              <Text style={[styles.label, { color: theme.textSecondary }]}>Notes (optional)</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.inputBg, color: theme.textPrimary, borderColor: theme.cardBorder, minHeight: 70 }]}
-                value={notes}
-                onChangeText={setNotes}
-                multiline
-                placeholder="Anything admin should know"
-                placeholderTextColor={theme.textTertiary}
-              />
-
-              <TouchableOpacity
-                style={[styles.submitBtn, { backgroundColor: theme.primary }, (submitting || uploading || pendingCount >= 5) && { opacity: 0.7 }]}
-                onPress={handleSubmit}
-                disabled={submitting || uploading || pendingCount >= 5}
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <Text style={styles.submitText}>
-                    {!isAuthenticated
-                      ? language === 'hi'
-                        ? 'लॉगिन करके आवेदन सबमिट करें'
-                        : 'Sign In to Submit Application'
-                      : isDriver
+            <TouchableOpacity
+              style={[
+                styles.submitBtn,
+                { backgroundColor: theme.primary },
+                (submitting || uploading || pendingCount >= 5) && { opacity: 0.7 },
+              ]}
+              onPress={handleSubmit}
+              disabled={submitting || uploading || pendingCount >= 5}
+            >
+              {submitting ? (
+                <ActivityIndicator color="#FFF" />
+              ) : (
+                <Text style={styles.submitText}>
+                  {!isAuthenticated
+                    ? language === 'hi'
+                      ? 'लॉगिन करके आवेदन सबमिट करें'
+                      : 'Sign In to Submit Application'
+                    : isDriver
                       ? hasApproved
                         ? 'Submit Another Vehicle'
                         : 'Submit for Admin Approval'
                       : hasApproved
-                      ? 'Submit Another Outlet'
-                      : 'Submit for Admin Approval'}
-                  </Text>
-                )}
-              </TouchableOpacity>
+                        ? 'Submit Another Outlet'
+                        : 'Submit for Admin Approval'}
+                </Text>
+              )}
+            </TouchableOpacity>
           </>
         </ScrollView>
       </FormKeyboardAvoid>
@@ -961,10 +1222,17 @@ export const RoleApplicationScreen: React.FC = () => {
         onRequestClose={() => setIsMapModalVisible(false)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalSheet, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.modalSheet,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <View>
-                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>Pin Outlet on Map</Text>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Pin Outlet on Map
+                </Text>
                 <Text style={{ fontSize: 12, color: theme.textSecondary, marginTop: 2 }}>
                   Drag map or tap location to set exact hotel / restaurant point
                 </Text>
@@ -1014,7 +1282,13 @@ const styles = StyleSheet.create({
     backgroundColor: AppColors.surface,
   },
   backBtn: { padding: 4 },
-  headerTitle: { color: '#FFF', fontSize: 16, fontWeight: '700', flexShrink: 1, textAlign: 'center' },
+  headerTitle: {
+    color: '#FFF',
+    fontSize: 16,
+    fontWeight: '700',
+    flexShrink: 1,
+    textAlign: 'center',
+  },
   content: { padding: 16, paddingBottom: 40 },
   intro: { color: AppColors.textSecondary, fontSize: 13, lineHeight: 19, marginBottom: 16 },
   authCard: {
@@ -1131,7 +1405,13 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     marginTop: 4,
   },
-  label: { color: AppColors.textSecondary, fontSize: 12, fontWeight: '600', marginBottom: 6, marginTop: 10 },
+  label: {
+    color: AppColors.textSecondary,
+    fontSize: 12,
+    fontWeight: '600',
+    marginBottom: 6,
+    marginTop: 10,
+  },
   input: {
     backgroundColor: AppColors.surface,
     borderWidth: 1,

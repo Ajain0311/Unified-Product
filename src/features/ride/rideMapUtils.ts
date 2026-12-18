@@ -25,7 +25,9 @@ export function isValidLatLng(c: LatLng | null | undefined): c is LatLng {
 }
 
 export function normalizeRideStatus(status: string | null | undefined): string {
-  return String(status || '').trim().toUpperCase();
+  return String(status || '')
+    .trim()
+    .toUpperCase();
 }
 
 export function isTerminalRideStatus(status: string | null | undefined): boolean {
@@ -53,9 +55,7 @@ export function haversineMeters(a: LatLng, b: LatLng): number {
   const dLng = toRad(b.longitude - a.longitude);
   const lat1 = toRad(a.latitude);
   const lat2 = toRad(b.latitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLng / 2) ** 2;
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
@@ -100,7 +100,7 @@ export function shouldRecalculateRoute(
   last: RouteRecalcSnapshot | null,
   next: { origin: LatLng; destination: LatLng },
   nowMs: number,
-  opts?: { minIntervalMs?: number; minMoveMeters?: number }
+  opts?: { minIntervalMs?: number; minMoveMeters?: number },
 ): boolean {
   const minIntervalMs = opts?.minIntervalMs ?? 15000;
   const minMoveMeters = opts?.minMoveMeters ?? 45;
@@ -124,7 +124,7 @@ export type LineFeature = {
 
 export function buildLineGeoJson(
   coordinates: [number, number][] | null,
-  fallback?: { origin: LatLng; destination: LatLng } | null
+  fallback?: { origin: LatLng; destination: LatLng } | null,
 ): LineFeature | null {
   if (coordinates && coordinates.length > 1) {
     return {

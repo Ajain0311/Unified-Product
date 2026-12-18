@@ -1,12 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-  ScrollView,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { AppRadius } from '../../theme/spacing';
@@ -42,7 +35,7 @@ interface ItemCustomizationSheetProps {
     addons: string[],
     grandTotal: number,
     variantId?: number | null,
-    selectedAddonIds?: number[]
+    selectedAddonIds?: number[],
   ) => void;
 }
 
@@ -71,14 +64,16 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
         label: v.additionalPrice > 0 ? `+₹${v.additionalPrice}` : 'Included',
       }));
     }
-    return [
-      { name: 'Regular Portion', price: 0, label: 'Included' },
-    ];
+    return [{ name: 'Regular Portion', price: 0, label: 'Included' }];
   }, [variants]);
 
-  const initialAddons = () => (rawAddons ?? []).map(a => ({
-    id: a.id, name: a.name, price: a.price, selected: Boolean(a.isDefault || a.selected),
-  }));
+  const initialAddons = () =>
+    (rawAddons ?? []).map((a) => ({
+      id: a.id,
+      name: a.name,
+      price: a.price,
+      selected: Boolean(a.isDefault || a.selected),
+    }));
   const [addons, setAddons] = useState<AddonOption[]>(initialAddons);
   const [previousAddons, setPreviousAddons] = useState(rawAddons);
   if (previousAddons !== rawAddons) {
@@ -87,14 +82,12 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
   }
 
   const portionPrice = portions[selectedPortionIndex]?.price || 0;
-  const addonsTotal = addons
-    .filter((a) => a.selected)
-    .reduce((sum, a) => sum + a.price, 0);
+  const addonsTotal = addons.filter((a) => a.selected).reduce((sum, a) => sum + a.price, 0);
 
   const grandTotal = (basePrice + portionPrice + addonsTotal) * quantity;
 
   const toggleAddon = (index: number) => {
-    const updated = addons.map((a, i) => i === index ? { ...a, selected: !a.selected } : a);
+    const updated = addons.map((a, i) => (i === index ? { ...a, selected: !a.selected } : a));
     setAddons(updated);
   };
 
@@ -111,7 +104,7 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
       selectedAddonNames,
       grandTotal,
       chosenVariant?.id ?? null,
-      selectedAddonIds
+      selectedAddonIds,
     );
     onClose();
   };
@@ -197,7 +190,11 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
                 style={styles.stepperButton}
                 disabled={quantity <= 1}
               >
-                <Ionicons name="remove" size={18} color={quantity > 1 ? theme.textPrimary : theme.textTertiary} />
+                <Ionicons
+                  name="remove"
+                  size={18}
+                  color={quantity > 1 ? theme.textPrimary : theme.textTertiary}
+                />
               </TouchableOpacity>
               <Text style={styles.stepperQuantity}>{quantity}</Text>
               <TouchableOpacity
@@ -209,13 +206,9 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
             </View>
 
             {/* Add Button */}
-            <TouchableOpacity
-              style={styles.addButton}
-              onPress={handleConfirm}
-              activeOpacity={0.85}
-            >
+            <TouchableOpacity style={styles.addButton} onPress={handleConfirm} activeOpacity={0.85}>
               <Text style={styles.addButtonText}>
-                Add Item    {AppConstants.currency}
+                Add Item {AppConstants.currency}
                 {grandTotal.toFixed(0)}
               </Text>
             </TouchableOpacity>

@@ -57,11 +57,14 @@ export function useAppUpdateChecker(): void {
           return;
         }
 
-        const response = await fetch(`https://api.github.com/repos/${GITHUB_REPO}/releases/latest`, {
-          headers: {
-            Accept: 'application/vnd.github.v3+json',
+        const response = await fetch(
+          `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`,
+          {
+            headers: {
+              Accept: 'application/vnd.github.v3+json',
+            },
           },
-        });
+        );
 
         if (!response.ok) return;
 
@@ -122,7 +125,7 @@ export function useAppUpdateChecker(): void {
               },
             },
           ],
-          { cancelable: true }
+          { cancelable: true },
         );
       } catch {
         // Silent on network failure
@@ -149,13 +152,16 @@ async function downloadAndInstallApk(downloadUrl: string, latestTag: string): Pr
   try {
     const fileUri = `${FileSystem.documentDirectory}update.apk`;
 
-    Alert.alert('Downloading Update ⏳', 'Downloading the latest APK in the background. Please wait a moment...');
+    Alert.alert(
+      'Downloading Update ⏳',
+      'Downloading the latest APK in the background. Please wait a moment...',
+    );
 
     const downloadResumable = FileSystem.createDownloadResumable(
       downloadUrl,
       fileUri,
       {},
-      () => {}
+      () => {},
     );
 
     const result = await downloadResumable.downloadAsync();
@@ -175,13 +181,16 @@ async function downloadAndInstallApk(downloadUrl: string, latestTag: string): Pr
       });
     }
   } catch (error: any) {
-    console.warn('[AutoUpdate] In-app installer direct launch error, falling back to browser:', error);
+    console.warn(
+      '[AutoUpdate] In-app installer direct launch error, falling back to browser:',
+      error,
+    );
     try {
       await Linking.openURL(downloadUrl);
     } catch {
       Alert.alert(
         'Installation Help',
-        'Could not open installer directly. Please allow "Install unknown apps" for RJ09 Sewa in phone settings or download via browser.'
+        'Could not open installer directly. Please allow "Install unknown apps" for RJ09 Sewa in phone settings or download via browser.',
       );
     }
   }

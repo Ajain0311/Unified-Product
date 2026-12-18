@@ -66,10 +66,7 @@ export const masterAdminService = {
       totpCode: request.totpCode,
       recoveryCode: request.recoveryCode,
     };
-    const res = await apiClient.post<any>(
-      ApiEndpoints.masterAdmin.auth.login,
-      payload
-    );
+    const res = await apiClient.post<any>(ApiEndpoints.masterAdmin.auth.login, payload);
     const data = (res?.data || res) as MasterAdminLoginResponse;
     if (data.token) {
       await storage.setToken(data.token);
@@ -86,11 +83,7 @@ export const masterAdminService = {
     if (mfaEnrollmentToken) {
       headers['X-MFA-Token'] = mfaEnrollmentToken;
     }
-    const res = await apiClient.post<any>(
-      ApiEndpoints.masterAdmin.auth.setupTotp,
-      {},
-      { headers }
-    );
+    const res = await apiClient.post<any>(ApiEndpoints.masterAdmin.auth.setupTotp, {}, { headers });
     const data = res.data?.data || res.data || res;
     const rawSecret = data.secretKey || data.manualEntryKey || '';
     const rawUri = data.qrCodeUri || data.authenticatorUri || '';
@@ -113,7 +106,7 @@ export const masterAdminService = {
     totpCode: string,
     secretKey: string,
     mfaEnrollmentToken?: string,
-    recoveryCodes?: string[]
+    recoveryCodes?: string[],
   ): Promise<MasterAdminLoginResponse> {
     const headers: Record<string, string> = {};
     if (mfaEnrollmentToken) {
@@ -122,7 +115,7 @@ export const masterAdminService = {
     const res = await apiClient.post<any>(
       ApiEndpoints.masterAdmin.auth.confirmTotp,
       { totpCode, secretKey, recoveryCodes },
-      { headers }
+      { headers },
     );
     const data = (res.data || res) as MasterAdminLoginResponse;
     if (data.token) {
@@ -157,26 +150,18 @@ export const masterAdminService = {
   /**
    * Update module visibility and display sequence.
    */
-  async updateModules(
-    modules: PlatformModulePublicConfig[]
-  ): Promise<MasterAdminPlatformConfig> {
-    const res = await apiClient.put<any>(
-      ApiEndpoints.masterAdmin.config.updateModules,
-      { modules }
-    );
+  async updateModules(modules: PlatformModulePublicConfig[]): Promise<MasterAdminPlatformConfig> {
+    const res = await apiClient.put<any>(ApiEndpoints.masterAdmin.config.updateModules, {
+      modules,
+    });
     return res.data?.data || res.data || res;
   },
 
   /**
    * Update theme controls (allowUserThemeSwitch and defaultTheme).
    */
-  async updateTheme(
-    theme: PlatformThemeControlConfig
-  ): Promise<MasterAdminPlatformConfig> {
-    const res = await apiClient.put<any>(
-      ApiEndpoints.masterAdmin.config.updateTheme,
-      theme
-    );
+  async updateTheme(theme: PlatformThemeControlConfig): Promise<MasterAdminPlatformConfig> {
+    const res = await apiClient.put<any>(ApiEndpoints.masterAdmin.config.updateTheme, theme);
     return res.data?.data || res.data || res;
   },
 
@@ -184,25 +169,19 @@ export const masterAdminService = {
    * Update language controls (allowUserLanguageSwitch, supportedLanguages, defaultLanguage).
    */
   async updateLanguage(
-    language: PlatformLanguageControlConfig
+    language: PlatformLanguageControlConfig,
   ): Promise<MasterAdminPlatformConfig> {
-    const res = await apiClient.put<any>(
-      ApiEndpoints.masterAdmin.config.updateLanguage,
-      language
-    );
+    const res = await apiClient.put<any>(ApiEndpoints.masterAdmin.config.updateLanguage, language);
     return res.data?.data || res.data || res;
   },
 
   /**
    * Update extensible system feature flags and settings.
    */
-  async updateSettings(
-    settings: Record<string, string>
-  ): Promise<MasterAdminPlatformConfig> {
-    const res = await apiClient.put<any>(
-      ApiEndpoints.masterAdmin.config.updateSettings,
-      { settings }
-    );
+  async updateSettings(settings: Record<string, string>): Promise<MasterAdminPlatformConfig> {
+    const res = await apiClient.put<any>(ApiEndpoints.masterAdmin.config.updateSettings, {
+      settings,
+    });
     return res.data?.data || res.data || res;
   },
 

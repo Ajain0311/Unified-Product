@@ -53,11 +53,7 @@ export const FormKeyboardAvoid: React.FC<Props> = ({
     // Pairs with android softwareKeyboardLayoutMode "pan" (no double-offset from resize).
     return (
       <View
-        style={[
-          styles.root,
-          style,
-          keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null,
-        ]}
+        style={[styles.root, style, keyboardHeight > 0 ? { paddingBottom: keyboardHeight } : null]}
       >
         {children}
       </View>

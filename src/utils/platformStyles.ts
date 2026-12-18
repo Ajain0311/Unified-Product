@@ -21,14 +21,16 @@ function colorWithOpacity(color: string, opacity: number): string {
  * Cross-platform elevation shadow.
  * Native keeps shadow* + elevation; web uses boxShadow (shadow* is deprecated on RN-web).
  */
-export function shadowStyle(options: {
-  color?: string;
-  offsetX?: number;
-  offsetY?: number;
-  opacity?: number;
-  radius?: number;
-  elevation?: number;
-} = {}): ViewStyle {
+export function shadowStyle(
+  options: {
+    color?: string;
+    offsetX?: number;
+    offsetY?: number;
+    opacity?: number;
+    radius?: number;
+    elevation?: number;
+  } = {},
+): ViewStyle {
   const {
     color = '#000000',
     offsetX = 0,

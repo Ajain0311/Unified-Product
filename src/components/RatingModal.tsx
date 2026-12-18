@@ -67,73 +67,73 @@ export const RatingModal: React.FC<RatingModalProps> = ({
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
       <FormKeyboardAvoid>
-      <View style={styles.overlay}>
-        <View style={styles.modalCard}>
-          <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
-            <Ionicons name="close" size={22} color={colors.textSecondary} />
-          </TouchableOpacity>
+        <View style={styles.overlay}>
+          <View style={styles.modalCard}>
+            <TouchableOpacity style={styles.closeBtn} onPress={onClose}>
+              <Ionicons name="close" size={22} color={colors.textSecondary} />
+            </TouchableOpacity>
 
-          <Text style={styles.title}>{title}</Text>
-          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+            <Text style={styles.title}>{title}</Text>
+            {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
 
-          {/* Star Rating Selector */}
-          <View style={styles.starRow}>
-            {[1, 2, 3, 4, 5].map((star) => (
-              <TouchableOpacity
-                key={star}
-                onPress={() => setRating(star)}
-                style={styles.starTouch}
-                activeOpacity={0.7}
-              >
-                <Ionicons
-                  name={star <= rating ? 'star' : 'star-outline'}
-                  size={36}
-                  color={star <= rating ? '#F59E0B' : colors.textTertiary}
-                />
-              </TouchableOpacity>
-            ))}
+            {/* Star Rating Selector */}
+            <View style={styles.starRow}>
+              {[1, 2, 3, 4, 5].map((star) => (
+                <TouchableOpacity
+                  key={star}
+                  onPress={() => setRating(star)}
+                  style={styles.starTouch}
+                  activeOpacity={0.7}
+                >
+                  <Ionicons
+                    name={star <= rating ? 'star' : 'star-outline'}
+                    size={36}
+                    color={star <= rating ? '#F59E0B' : colors.textTertiary}
+                  />
+                </TouchableOpacity>
+              ))}
+            </View>
+
+            {/* Rating Caption */}
+            <Text style={styles.ratingCaption}>
+              {rating === 5
+                ? 'Excellent! 🌟'
+                : rating === 4
+                  ? 'Very Good 👍'
+                  : rating === 3
+                    ? 'Average 🙂'
+                    : rating === 2
+                      ? 'Could be better 😕'
+                      : 'Poor 😞'}
+            </Text>
+
+            {/* Comment Input */}
+            <TextInput
+              style={styles.commentInput}
+              placeholder="Write an optional review..."
+              placeholderTextColor={colors.textTertiary}
+              value={comment}
+              onChangeText={setComment}
+              multiline
+              numberOfLines={3}
+              maxLength={500}
+            />
+
+            {/* Submit Button */}
+            <TouchableOpacity
+              style={styles.submitBtn}
+              onPress={handleSubmit}
+              disabled={isSubmitting}
+              activeOpacity={0.8}
+            >
+              {isSubmitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.submitBtnText}>Submit Rating</Text>
+              )}
+            </TouchableOpacity>
           </View>
-
-          {/* Rating Caption */}
-          <Text style={styles.ratingCaption}>
-            {rating === 5
-              ? 'Excellent! 🌟'
-              : rating === 4
-              ? 'Very Good 👍'
-              : rating === 3
-              ? 'Average 🙂'
-              : rating === 2
-              ? 'Could be better 😕'
-              : 'Poor 😞'}
-          </Text>
-
-          {/* Comment Input */}
-          <TextInput
-            style={styles.commentInput}
-            placeholder="Write an optional review..."
-            placeholderTextColor={colors.textTertiary}
-            value={comment}
-            onChangeText={setComment}
-            multiline
-            numberOfLines={3}
-            maxLength={500}
-          />
-
-          {/* Submit Button */}
-          <TouchableOpacity
-            style={styles.submitBtn}
-            onPress={handleSubmit}
-            disabled={isSubmitting}
-            activeOpacity={0.8}
-          >
-            {isSubmitting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.submitBtnText}>Submit Rating</Text>
-            )}
-          </TouchableOpacity>
         </View>
-      </View>
       </FormKeyboardAvoid>
     </Modal>
   );

@@ -117,7 +117,11 @@ export const AddListingScreen: React.FC = () => {
               }
             } catch (cameraErr: any) {
               console.warn('[AddListing] Camera launch error:', cameraErr?.message);
-              Alert.alert('Camera Error', cameraErr?.message || 'Could not launch camera. Try selecting from gallery instead.');
+              Alert.alert(
+                'Camera Error',
+                cameraErr?.message ||
+                  'Could not launch camera. Try selecting from gallery instead.',
+              );
             }
           },
         },
@@ -174,11 +178,19 @@ export const AddListingScreen: React.FC = () => {
     if (isLocating) return;
     setIsLocating(true);
     try {
-      const loc = await locationService.getCurrentLocation({ timeoutMs: 10000, throwOnError: true });
+      const loc = await locationService.getCurrentLocation({
+        timeoutMs: 10000,
+        throwOnError: true,
+      });
       if (loc && !loc.isFallback) {
-        setLocation(loc.formattedAddress || `${loc.latitude.toFixed(4)}°, ${loc.longitude.toFixed(4)}°`);
+        setLocation(
+          loc.formattedAddress || `${loc.latitude.toFixed(4)}°, ${loc.longitude.toFixed(4)}°`,
+        );
       } else {
-        Alert.alert('GPS Notice', 'Could not detect exact street address. Please enter your locality manually.');
+        Alert.alert(
+          'GPS Notice',
+          'Could not detect exact street address. Please enter your locality manually.',
+        );
       }
     } catch (err: any) {
       const msg = err?.message || 'Could not retrieve GPS location';
@@ -203,8 +215,15 @@ export const AddListingScreen: React.FC = () => {
       Alert.alert('Title Required', 'Please enter a clear title for your item.');
       return;
     }
-    if (!price.trim() || !/^\d{1,9}(\.\d{1,2})?$/.test(price.trim()) || parseFloat(price.trim()) <= 0) {
-      Alert.alert('Valid Price Required', 'Please enter a positive price with up to 9 digits and 2 decimal places.');
+    if (
+      !price.trim() ||
+      !/^\d{1,9}(\.\d{1,2})?$/.test(price.trim()) ||
+      parseFloat(price.trim()) <= 0
+    ) {
+      Alert.alert(
+        'Valid Price Required',
+        'Please enter a positive price with up to 9 digits and 2 decimal places.',
+      );
       return;
     }
     setCurrentStep(3);
@@ -278,19 +297,24 @@ export const AddListingScreen: React.FC = () => {
 
     addListing(newListing);
 
-
     Alert.alert('Success 🎉', 'Your Ad has been published to Community Bazaar!');
     navigation.goBack();
   };
 
-  const selectedCatObj = categoriesList.find((c) => c.id === selectedCategoryId) || categoriesList[0];
+  const selectedCatObj =
+    categoriesList.find((c) => c.id === selectedCategoryId) || categoriesList[0];
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
       <StatusBar barStyle={theme.statusBar} backgroundColor={theme.surface} />
 
       {/* Screen Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <View style={styles.headerLeftRow}>
           {currentStep > 1 ? (
             <TouchableOpacity
@@ -316,22 +340,46 @@ export const AddListingScreen: React.FC = () => {
       </View>
 
       {/* 3-Step Wizard Progress Bar */}
-      <View style={[styles.stepperContainer, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.stepperContainer,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         {/* Step 1 */}
         <TouchableOpacity
           style={styles.stepItem}
           onPress={() => setCurrentStep(1)}
           activeOpacity={0.7}
         >
-          <View style={[styles.stepCircle, currentStep >= 1 ? { backgroundColor: theme.primary } : { backgroundColor: theme.border }]}>
+          <View
+            style={[
+              styles.stepCircle,
+              currentStep >= 1
+                ? { backgroundColor: theme.primary }
+                : { backgroundColor: theme.border },
+            ]}
+          >
             <MaterialIcons name="photo-camera" size={14} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, currentStep === 1 ? { color: theme.primary, fontWeight: '700' } : { color: theme.textTertiary }]}>
+          <Text
+            style={[
+              styles.stepLabel,
+              currentStep === 1
+                ? { color: theme.primary, fontWeight: '700' }
+                : { color: theme.textTertiary },
+            ]}
+          >
             1. Photos
           </Text>
         </TouchableOpacity>
 
-        <View style={[styles.stepLine, { backgroundColor: currentStep >= 2 ? theme.primary : theme.border }]} />
+        <View
+          style={[
+            styles.stepLine,
+            { backgroundColor: currentStep >= 2 ? theme.primary : theme.border },
+          ]}
+        />
 
         {/* Step 2 */}
         <TouchableOpacity
@@ -341,15 +389,34 @@ export const AddListingScreen: React.FC = () => {
           }}
           activeOpacity={0.7}
         >
-          <View style={[styles.stepCircle, currentStep >= 2 ? { backgroundColor: theme.primary } : { backgroundColor: theme.border }]}>
+          <View
+            style={[
+              styles.stepCircle,
+              currentStep >= 2
+                ? { backgroundColor: theme.primary }
+                : { backgroundColor: theme.border },
+            ]}
+          >
             <MaterialIcons name="edit" size={14} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, currentStep === 2 ? { color: theme.primary, fontWeight: '700' } : { color: theme.textTertiary }]}>
+          <Text
+            style={[
+              styles.stepLabel,
+              currentStep === 2
+                ? { color: theme.primary, fontWeight: '700' }
+                : { color: theme.textTertiary },
+            ]}
+          >
             2. Details
           </Text>
         </TouchableOpacity>
 
-        <View style={[styles.stepLine, { backgroundColor: currentStep >= 3 ? theme.primary : theme.border }]} />
+        <View
+          style={[
+            styles.stepLine,
+            { backgroundColor: currentStep >= 3 ? theme.primary : theme.border },
+          ]}
+        />
 
         {/* Step 3 */}
         <TouchableOpacity
@@ -359,22 +426,42 @@ export const AddListingScreen: React.FC = () => {
           }}
           activeOpacity={0.7}
         >
-          <View style={[styles.stepCircle, currentStep >= 3 ? { backgroundColor: theme.primary } : { backgroundColor: theme.border }]}>
+          <View
+            style={[
+              styles.stepCircle,
+              currentStep >= 3
+                ? { backgroundColor: theme.primary }
+                : { backgroundColor: theme.border },
+            ]}
+          >
             <MaterialIcons name="check-circle" size={14} color="#FFFFFF" />
           </View>
-          <Text style={[styles.stepLabel, currentStep === 3 ? { color: theme.primary, fontWeight: '700' } : { color: theme.textTertiary }]}>
+          <Text
+            style={[
+              styles.stepLabel,
+              currentStep === 3
+                ? { color: theme.primary, fontWeight: '700' }
+                : { color: theme.textTertiary },
+            ]}
+          >
             3. Post
           </Text>
         </TouchableOpacity>
       </View>
 
       <FormKeyboardAvoid>
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
           {/* STEP 1: PHOTOS */}
           {currentStep === 1 && (
             <View style={styles.stepContentBox}>
               <View style={styles.stepHeaderGroup}>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Step 1: Add Item Photos</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Step 1: Add Item Photos
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Upload 1 to 5 clear photos. Items with multiple pictures sell 3x faster.
                 </Text>
@@ -382,7 +469,10 @@ export const AddListingScreen: React.FC = () => {
 
               <View style={styles.photosGrid}>
                 {photos.map((url, idx) => (
-                  <View key={idx} style={[styles.photoCard, { borderColor: theme.cardBorder }, AppShadows.subtle]}>
+                  <View
+                    key={idx}
+                    style={[styles.photoCard, { borderColor: theme.cardBorder }, AppShadows.subtle]}
+                  >
                     <Image source={{ uri: url }} style={styles.photoImg} />
                     {idx === 0 && (
                       <View style={styles.coverBadge}>
@@ -401,7 +491,10 @@ export const AddListingScreen: React.FC = () => {
 
                 {photos.length < 5 && (
                   <TouchableOpacity
-                    style={[styles.addPhotoCard, { backgroundColor: theme.card, borderColor: theme.primary }]}
+                    style={[
+                      styles.addPhotoCard,
+                      { backgroundColor: theme.card, borderColor: theme.primary },
+                    ]}
                     onPress={handlePickPhoto}
                     activeOpacity={0.75}
                   >
@@ -409,18 +502,29 @@ export const AddListingScreen: React.FC = () => {
                       <ActivityIndicator size="small" color={theme.primary} />
                     ) : (
                       <>
-                        <View style={[styles.addIconCircle, { backgroundColor: `${theme.primary}18` }]}>
+                        <View
+                          style={[styles.addIconCircle, { backgroundColor: `${theme.primary}18` }]}
+                        >
                           <MaterialIcons name="add-a-photo" size={24} color={theme.primary} />
                         </View>
-                        <Text style={[styles.addPhotoText, { color: theme.primary }]}>Add Photo</Text>
-                        <Text style={[styles.addPhotoSub, { color: theme.textTertiary }]}>{photos.length}/5 uploaded</Text>
+                        <Text style={[styles.addPhotoText, { color: theme.primary }]}>
+                          Add Photo
+                        </Text>
+                        <Text style={[styles.addPhotoSub, { color: theme.textTertiary }]}>
+                          {photos.length}/5 uploaded
+                        </Text>
                       </>
                     )}
                   </TouchableOpacity>
                 )}
               </View>
 
-              <View style={[styles.photoHintBox, { backgroundColor: theme.surfaceLight, borderColor: theme.cardBorder }]}>
+              <View
+                style={[
+                  styles.photoHintBox,
+                  { backgroundColor: theme.surfaceLight, borderColor: theme.cardBorder },
+                ]}
+              >
                 <Ionicons name="bulb-outline" size={18} color={theme.primary} />
                 <Text style={[styles.photoHintText, { color: theme.textSecondary }]}>
                   Tip: Take photos from front, back, and any brand logos or accessories.
@@ -428,7 +532,11 @@ export const AddListingScreen: React.FC = () => {
               </View>
 
               <TouchableOpacity
-                style={[styles.primaryNextBtn, { backgroundColor: theme.primary }, photos.length === 0 && { opacity: 0.6 }]}
+                style={[
+                  styles.primaryNextBtn,
+                  { backgroundColor: theme.primary },
+                  photos.length === 0 && { opacity: 0.6 },
+                ]}
                 onPress={handleProceedToStep2}
                 activeOpacity={0.85}
               >
@@ -442,7 +550,9 @@ export const AddListingScreen: React.FC = () => {
           {currentStep === 2 && (
             <View style={styles.stepContentBox}>
               <View style={styles.stepHeaderGroup}>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Step 2: Title & Price</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Step 2: Title & Price
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Describe what you are selling and set your desired price.
                 </Text>
@@ -456,12 +566,25 @@ export const AddListingScreen: React.FC = () => {
                 placeholderTextColor={theme.textTertiary}
                 value={title}
                 onChangeText={setTitle}
-                style={[styles.textInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                  },
+                ]}
               />
 
               {/* Category */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>Category *</Text>
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.categoryScroll}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>
+                Category *
+              </Text>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                style={styles.categoryScroll}
+              >
                 {categoriesList.map((cat) => {
                   const isSelected = cat.id === selectedCategoryId;
                   return (
@@ -470,7 +593,10 @@ export const AddListingScreen: React.FC = () => {
                       style={[
                         styles.categoryChip,
                         { backgroundColor: theme.surface, borderColor: theme.border },
-                        isSelected && { backgroundColor: theme.primary, borderColor: theme.primary },
+                        isSelected && {
+                          backgroundColor: theme.primary,
+                          borderColor: theme.primary,
+                        },
                       ]}
                       onPress={() => setSelectedCategoryId(cat.id)}
                     >
@@ -489,8 +615,15 @@ export const AddListingScreen: React.FC = () => {
               </ScrollView>
 
               {/* Price */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>Price *</Text>
-              <View style={[styles.priceInputWrapper, { backgroundColor: theme.inputBg, borderColor: theme.border }]}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>
+                Price *
+              </Text>
+              <View
+                style={[
+                  styles.priceInputWrapper,
+                  { backgroundColor: theme.inputBg, borderColor: theme.border },
+                ]}
+              >
                 <Text style={[styles.pricePrefix, { color: theme.primary }]}>₹</Text>
                 <TextInput
                   testID="add-listing-price-input"
@@ -504,7 +637,9 @@ export const AddListingScreen: React.FC = () => {
               </View>
 
               {/* Condition */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>Condition *</Text>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>
+                Condition *
+              </Text>
               <View style={styles.conditionRow}>
                 {CONDITIONS.map((cond) => {
                   const isSelected = cond.id === selectedCondition;
@@ -514,7 +649,10 @@ export const AddListingScreen: React.FC = () => {
                       style={[
                         styles.conditionChip,
                         { backgroundColor: theme.surface, borderColor: theme.border },
-                        isSelected && { backgroundColor: `${theme.primary}20`, borderColor: theme.primary },
+                        isSelected && {
+                          backgroundColor: `${theme.primary}20`,
+                          borderColor: theme.primary,
+                        },
                       ]}
                       onPress={() => setSelectedCondition(cond.id)}
                     >
@@ -535,7 +673,10 @@ export const AddListingScreen: React.FC = () => {
               {/* Buttons Row */}
               <View style={styles.stepperNavRow}>
                 <TouchableOpacity
-                  style={[styles.secondaryBackBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                  style={[
+                    styles.secondaryBackBtn,
+                    { borderColor: theme.border, backgroundColor: theme.surface },
+                  ]}
                   onPress={() => setCurrentStep(1)}
                 >
                   <Text style={[styles.secondaryBackText, { color: theme.textPrimary }]}>Back</Text>
@@ -557,7 +698,9 @@ export const AddListingScreen: React.FC = () => {
           {currentStep === 3 && (
             <View style={styles.stepContentBox}>
               <View style={styles.stepHeaderGroup}>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Step 3: Location & Post Ad</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Step 3: Location & Post Ad
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Confirm your pickup location so nearby buyers can reach you.
                 </Text>
@@ -565,16 +708,27 @@ export const AddListingScreen: React.FC = () => {
 
               {/* Location */}
               <View style={styles.locationHeaderRow}>
-                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Pickup Location *</Text>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Pickup Location *
+                </Text>
                 <TouchableOpacity
                   onPress={handleUseGps}
                   disabled={isLocating}
                   style={styles.gpsButton}
                 >
                   {isLocating ? (
-                    <ActivityIndicator size="small" color={theme.primary} style={{ marginRight: 4 }} />
+                    <ActivityIndicator
+                      size="small"
+                      color={theme.primary}
+                      style={{ marginRight: 4 }}
+                    />
                   ) : (
-                    <MaterialIcons name="my-location" size={15} color={theme.primary} style={{ marginRight: 4 }} />
+                    <MaterialIcons
+                      name="my-location"
+                      size={15}
+                      color={theme.primary}
+                      style={{ marginRight: 4 }}
+                    />
                   )}
                   <Text style={[styles.gpsButtonText, { color: theme.primary }]}>
                     {isLocating ? 'Detecting...' : 'Use Current GPS'}
@@ -587,11 +741,20 @@ export const AddListingScreen: React.FC = () => {
                 placeholderTextColor={theme.textTertiary}
                 value={location}
                 onChangeText={setLocation}
-                style={[styles.textInput, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
+                style={[
+                  styles.textInput,
+                  {
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                  },
+                ]}
               />
 
               {/* Description */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>Description (Optional)</Text>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>
+                Description (Optional)
+              </Text>
               <TextInput
                 placeholder="Mention age of item, usage details, warranty, reason for selling..."
                 placeholderTextColor={theme.textTertiary}
@@ -599,26 +762,51 @@ export const AddListingScreen: React.FC = () => {
                 onChangeText={setDescription}
                 multiline
                 numberOfLines={3}
-                style={[styles.textInput, styles.textArea, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
+                style={[
+                  styles.textInput,
+                  styles.textArea,
+                  {
+                    backgroundColor: theme.inputBg,
+                    borderColor: theme.border,
+                    color: theme.textPrimary,
+                  },
+                ]}
               />
 
               {/* Preview Card */}
-              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>Ad Preview</Text>
-              <View style={[styles.previewCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary, marginTop: 14 }]}>
+                Ad Preview
+              </Text>
+              <View
+                style={[
+                  styles.previewCard,
+                  { backgroundColor: theme.card, borderColor: theme.cardBorder },
+                  AppShadows.subtle,
+                ]}
+              >
                 {photos[0] ? (
                   <Image source={{ uri: photos[0] }} style={styles.previewImage} />
                 ) : null}
                 <View style={styles.previewMeta}>
-                  <Text style={[styles.previewPrice, { color: theme.primary }]}>₹{price || '0'}</Text>
-                  <Text style={[styles.previewTitle, { color: theme.textPrimary }]} numberOfLines={1}>
+                  <Text style={[styles.previewPrice, { color: theme.primary }]}>
+                    ₹{price || '0'}
+                  </Text>
+                  <Text
+                    style={[styles.previewTitle, { color: theme.textPrimary }]}
+                    numberOfLines={1}
+                  >
                     {title || 'Listing Title'}
                   </Text>
                   <View style={styles.previewPillsRow}>
                     <View style={[styles.previewBadge, { backgroundColor: `${theme.primary}18` }]}>
-                      <Text style={[styles.previewBadgeText, { color: theme.primary }]}>{selectedCatObj.name}</Text>
+                      <Text style={[styles.previewBadgeText, { color: theme.primary }]}>
+                        {selectedCatObj.name}
+                      </Text>
                     </View>
                     <View style={[styles.previewBadge, { backgroundColor: theme.surfaceLight }]}>
-                      <Text style={[styles.previewBadgeText, { color: theme.textSecondary }]}>{selectedCondition}</Text>
+                      <Text style={[styles.previewBadgeText, { color: theme.textSecondary }]}>
+                        {selectedCondition}
+                      </Text>
                     </View>
                   </View>
                 </View>
@@ -627,7 +815,10 @@ export const AddListingScreen: React.FC = () => {
               {/* Action Buttons */}
               <View style={styles.stepperNavRow}>
                 <TouchableOpacity
-                  style={[styles.secondaryBackBtn, { borderColor: theme.border, backgroundColor: theme.surface }]}
+                  style={[
+                    styles.secondaryBackBtn,
+                    { borderColor: theme.border, backgroundColor: theme.surface },
+                  ]}
                   onPress={() => setCurrentStep(2)}
                   disabled={isSubmitting}
                 >
@@ -646,7 +837,12 @@ export const AddListingScreen: React.FC = () => {
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <>
-                      <MaterialIcons name="check" size={18} color="#FFFFFF" style={{ marginRight: 6 }} />
+                      <MaterialIcons
+                        name="check"
+                        size={18}
+                        color="#FFFFFF"
+                        style={{ marginRight: 6 }}
+                      />
                       <Text style={styles.publishSubmitText}>Post Ad Now</Text>
                     </>
                   )}

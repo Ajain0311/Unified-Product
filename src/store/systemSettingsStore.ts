@@ -37,7 +37,7 @@ export const useSystemSettingsStore = create<SystemSettingsState>((set) => ({
         maintenance_mode: maintenanceMode ? 'true' : 'false',
         allow_guest_browsing: allowGuestBrowsing ? 'true' : 'false',
         broadcast_announcement: broadcastAnnouncement,
-      })
+      }),
     ).catch(() => {});
   },
 

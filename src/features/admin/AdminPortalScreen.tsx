@@ -12,7 +12,10 @@ export const AdminPortalScreen: React.FC<AdminPortalScreenProps> = () => {
   const { theme } = useAppTheme();
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
       <AdminNavigator />
     </SafeAreaView>
   );

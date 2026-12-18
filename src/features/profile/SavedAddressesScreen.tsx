@@ -1,6 +1,17 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useCallback, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, TextInput, Modal, Alert, ActivityIndicator } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+  StatusBar,
+  TextInput,
+  Modal,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { colors } from '../../theme/colors';
@@ -12,7 +23,7 @@ import { ApiEndpoints } from '../../constants/api';
 import { LocationMapPicker } from '../../components/maps/LocationMapPicker';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { locationService } from '../../services/locationService';
-import { mapboxService , SelectedMapPlace } from '../../services/mapboxService';
+import { mapboxService, SelectedMapPlace } from '../../services/mapboxService';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';
 
@@ -67,7 +78,9 @@ export const SavedAddressesScreen: React.FC = () => {
     setLoading(true);
     setError(null);
     try {
-      const res = await apiClient.get<any>(ApiEndpoints.common.addresses, { suppressAuthPrompt: true });
+      const res = await apiClient.get<any>(ApiEndpoints.common.addresses, {
+        suppressAuthPrompt: true,
+      });
       const payload = res?.data ?? res;
       const items = Array.isArray(payload) ? payload : [];
       setAddresses(items);
@@ -88,7 +101,7 @@ export const SavedAddressesScreen: React.FC = () => {
         return;
       }
       void load();
-    }, [load, isAuthenticated])
+    }, [load, isAuthenticated]),
   );
 
   const openAdd = () => {
@@ -119,7 +132,10 @@ export const SavedAddressesScreen: React.FC = () => {
     if (locating) return;
     setLocating(true);
     try {
-      const loc = await locationService.getCurrentLocation({ timeoutMs: 10000, throwOnError: true });
+      const loc = await locationService.getCurrentLocation({
+        timeoutMs: 10000,
+        throwOnError: true,
+      });
       if (loc && !loc.isFallback) {
         let selectedPlace: SelectedMapPlace | null = null;
         try {
@@ -133,12 +149,18 @@ export const SavedAddressesScreen: React.FC = () => {
           addressLine1: selectedPlace?.address || loc.formattedAddress || f.addressLine1,
           city: selectedPlace?.city || f.city,
           state: selectedPlace?.state || f.state,
-          pinCode: selectedPlace?.pinCode && /^\d{6}$/.test(selectedPlace.pinCode) ? selectedPlace.pinCode : f.pinCode,
+          pinCode:
+            selectedPlace?.pinCode && /^\d{6}$/.test(selectedPlace.pinCode)
+              ? selectedPlace.pinCode
+              : f.pinCode,
           latitude: loc.latitude,
           longitude: loc.longitude,
         }));
       } else {
-        Alert.alert('GPS Notice', 'Could not detect exact location coordinates. Please pick on map or enter manually.');
+        Alert.alert(
+          'GPS Notice',
+          'Could not detect exact location coordinates. Please pick on map or enter manually.',
+        );
       }
     } catch (err: any) {
       const msg = err?.message || 'Could not retrieve GPS location';
@@ -191,7 +213,12 @@ export const SavedAddressesScreen: React.FC = () => {
   };
 
   const handleSave = async () => {
-    if (!form.addressLine1.trim() || !form.city.trim() || !form.state.trim() || !form.pinCode.trim()) {
+    if (
+      !form.addressLine1.trim() ||
+      !form.city.trim() ||
+      !form.state.trim() ||
+      !form.pinCode.trim()
+    ) {
       Alert.alert('Missing fields', 'Address, city, state and PIN are required.');
       return;
     }
@@ -225,7 +252,10 @@ export const SavedAddressesScreen: React.FC = () => {
       setModalOpen(false);
       await load();
     } catch (e) {
-      Alert.alert('Could not save', e instanceof ApiError ? e.message : 'Please log in and try again.');
+      Alert.alert(
+        'Could not save',
+        e instanceof ApiError ? e.message : 'Please log in and try again.',
+      );
     } finally {
       setSaving(false);
     }
@@ -260,7 +290,10 @@ export const SavedAddressesScreen: React.FC = () => {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+        <StatusBar
+          barStyle={isDark ? 'light-content' : 'dark-content'}
+          backgroundColor={theme.background}
+        />
         <View style={styles.header}>
           <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
             <MaterialIcons name="chevron-left" size={28} color={theme.textPrimary} />
@@ -270,7 +303,9 @@ export const SavedAddressesScreen: React.FC = () => {
         </View>
         <View style={styles.guestBox}>
           <MaterialIcons name="location-off" size={48} color={theme.textTertiary} />
-          <Text style={[styles.guestTitle, { color: theme.textPrimary }]}>Sign in to save addresses</Text>
+          <Text style={[styles.guestTitle, { color: theme.textPrimary }]}>
+            Sign in to save addresses
+          </Text>
           <Text style={[styles.guestSubtitle, { color: theme.textSecondary }]}>
             Save Home or Work once and use it at checkout.
           </Text>
@@ -295,7 +330,10 @@ export const SavedAddressesScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
       <View style={styles.header}>
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <MaterialIcons name="chevron-left" size={28} color={theme.textPrimary} />
@@ -308,7 +346,9 @@ export const SavedAddressesScreen: React.FC = () => {
         {loading ? <ActivityIndicator color={theme.primary} style={{ marginTop: 24 }} /> : null}
         {error ? <Text style={styles.errorText}>{error}</Text> : null}
         {!loading && addresses.length === 0 && !error ? (
-          <Text style={styles.emptyText}>No saved addresses yet. Add Home or Work to use at checkout.</Text>
+          <Text style={styles.emptyText}>
+            No saved addresses yet. Add Home or Work to use at checkout.
+          </Text>
         ) : null}
 
         {addresses.map((item) => (
@@ -360,109 +400,154 @@ export const SavedAddressesScreen: React.FC = () => {
 
       <Modal visible={modalOpen} animationType="slide" transparent>
         <FormKeyboardAvoid>
-        <View style={styles.modalBackdrop}>
-          <View style={styles.modalCard}>
-            <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-              <Text style={styles.modalTitle}>{editingId ? 'Edit address' : 'Add address'}</Text>
-              <View style={styles.labelRow}>
-                {LABELS.map((label) => (
-                  <TouchableOpacity
-                    key={label}
-                    style={[styles.chip, form.label === label && styles.chipOn]}
-                    onPress={() => setForm((f) => ({ ...f, label }))}
-                  >
-                    <Text style={[styles.chipText, form.label === label && styles.chipTextOn]}>{label}</Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
-                            <TouchableOpacity
-                style={styles.currentLocationBtn}
-                onPress={() => void handleUseCurrentLocation()}
-                disabled={locating}
-                activeOpacity={0.8}
-              >
-                {locating ? (
-                  <ActivityIndicator size="small" color={colors.primary} />
-                ) : (
-                  <MaterialIcons name="my-location" size={20} color={colors.primary} />
-                )}
-                <Text style={styles.currentLocationText}>
-                  {locating ? 'Detecting current location...' : 'Use current location (GPS)'}
-                </Text>
-              </TouchableOpacity>
-              <LocationMapPicker
-                label="Search on Mapbox"
-                initialCoordinate={
-                  form.latitude != null && form.longitude != null
-                    ? { latitude: form.latitude, longitude: form.longitude }
-                    : undefined
-                }
-                initialAddress={form.addressLine1}
-                height={200}
-                onSelect={handlePlaceSelect}
-              />
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
-                placeholder="House / street"
-                placeholderTextColor={theme.textTertiary}
-                value={form.addressLine1}
-                onChangeText={(addressLine1) => setForm((f) => ({ ...f, addressLine1 }))}
-              />
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
-                placeholder="Landmark (optional)"
-                placeholderTextColor={theme.textTertiary}
-                value={form.addressLine2}
-                onChangeText={(addressLine2) => setForm((f) => ({ ...f, addressLine2 }))}
-              />
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
-                placeholder="City"
-                placeholderTextColor={theme.textTertiary}
-                value={form.city}
-                onChangeText={(city) => setForm((f) => ({ ...f, city }))}
-              />
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
-                placeholder="State"
-                placeholderTextColor={theme.textTertiary}
-                value={form.state}
-                onChangeText={(state) => setForm((f) => ({ ...f, state }))}
-              />
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.inputBg, borderColor: theme.border, color: theme.textPrimary }]}
-                placeholder="PIN code"
-                placeholderTextColor={theme.textTertiary}
-                keyboardType="number-pad"
-                maxLength={6}
-                value={form.pinCode}
-                onChangeText={(pinCode) => {
-                  const next = pinCode.replace(/\D/g, '').slice(0, 6);
-                  setForm((f) => ({ ...f, pinCode: next }));
-                }}
-              />
-              <TouchableOpacity
-                style={styles.defaultRow}
-                onPress={() => setForm((f) => ({ ...f, isDefault: !f.isDefault }))}
-              >
-                <MaterialIcons
-                  name={form.isDefault ? 'check-box' : 'check-box-outline-blank'}
-                  size={22}
-                  color={colors.primary}
+          <View style={styles.modalBackdrop}>
+            <View style={styles.modalCard}>
+              <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                <Text style={styles.modalTitle}>{editingId ? 'Edit address' : 'Add address'}</Text>
+                <View style={styles.labelRow}>
+                  {LABELS.map((label) => (
+                    <TouchableOpacity
+                      key={label}
+                      style={[styles.chip, form.label === label && styles.chipOn]}
+                      onPress={() => setForm((f) => ({ ...f, label }))}
+                    >
+                      <Text style={[styles.chipText, form.label === label && styles.chipTextOn]}>
+                        {label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  style={styles.currentLocationBtn}
+                  onPress={() => void handleUseCurrentLocation()}
+                  disabled={locating}
+                  activeOpacity={0.8}
+                >
+                  {locating ? (
+                    <ActivityIndicator size="small" color={colors.primary} />
+                  ) : (
+                    <MaterialIcons name="my-location" size={20} color={colors.primary} />
+                  )}
+                  <Text style={styles.currentLocationText}>
+                    {locating ? 'Detecting current location...' : 'Use current location (GPS)'}
+                  </Text>
+                </TouchableOpacity>
+                <LocationMapPicker
+                  label="Search on Mapbox"
+                  initialCoordinate={
+                    form.latitude != null && form.longitude != null
+                      ? { latitude: form.latitude, longitude: form.longitude }
+                      : undefined
+                  }
+                  initialAddress={form.addressLine1}
+                  height={200}
+                  onSelect={handlePlaceSelect}
                 />
-                <Text style={styles.defaultRowText}>Use as default delivery address</Text>
-              </TouchableOpacity>
-              <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalOpen(false)}>
-                  <Text style={styles.cancelText}>Cancel</Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="House / street"
+                  placeholderTextColor={theme.textTertiary}
+                  value={form.addressLine1}
+                  onChangeText={(addressLine1) => setForm((f) => ({ ...f, addressLine1 }))}
+                />
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="Landmark (optional)"
+                  placeholderTextColor={theme.textTertiary}
+                  value={form.addressLine2}
+                  onChangeText={(addressLine2) => setForm((f) => ({ ...f, addressLine2 }))}
+                />
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="City"
+                  placeholderTextColor={theme.textTertiary}
+                  value={form.city}
+                  onChangeText={(city) => setForm((f) => ({ ...f, city }))}
+                />
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="State"
+                  placeholderTextColor={theme.textTertiary}
+                  value={form.state}
+                  onChangeText={(state) => setForm((f) => ({ ...f, state }))}
+                />
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                      color: theme.textPrimary,
+                    },
+                  ]}
+                  placeholder="PIN code"
+                  placeholderTextColor={theme.textTertiary}
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  value={form.pinCode}
+                  onChangeText={(pinCode) => {
+                    const next = pinCode.replace(/\D/g, '').slice(0, 6);
+                    setForm((f) => ({ ...f, pinCode: next }));
+                  }}
+                />
+                <TouchableOpacity
+                  style={styles.defaultRow}
+                  onPress={() => setForm((f) => ({ ...f, isDefault: !f.isDefault }))}
+                >
+                  <MaterialIcons
+                    name={form.isDefault ? 'check-box' : 'check-box-outline-blank'}
+                    size={22}
+                    color={colors.primary}
+                  />
+                  <Text style={styles.defaultRowText}>Use as default delivery address</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.saveBtn} onPress={() => void handleSave()} disabled={saving}>
-                  {saving ? <ActivityIndicator color="#fff" /> : <Text style={styles.saveText}>Save</Text>}
-                </TouchableOpacity>
-              </View>
-            </ScrollView>
+                <View style={styles.modalActions}>
+                  <TouchableOpacity style={styles.cancelBtn} onPress={() => setModalOpen(false)}>
+                    <Text style={styles.cancelText}>Cancel</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.saveBtn}
+                    onPress={() => void handleSave()}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.saveText}>Save</Text>
+                    )}
+                  </TouchableOpacity>
+                </View>
+              </ScrollView>
+            </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </SafeAreaView>
@@ -482,7 +567,12 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
     backButton: { padding: spacing.xs },
     headerTitle: { ...typography.h2, color: theme.textPrimary },
     scroll: { padding: spacing.md, paddingBottom: spacing.xxxl },
-    guestBox: { alignItems: 'center', justifyContent: 'center', paddingVertical: 56, paddingHorizontal: 24 },
+    guestBox: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 56,
+      paddingHorizontal: 24,
+    },
     guestTitle: { ...typography.h3, marginTop: 16, textAlign: 'center' },
     guestSubtitle: { marginTop: 8, textAlign: 'center', lineHeight: 20 },
     guestSignInBtn: { marginTop: 20, borderRadius: 12, paddingHorizontal: 28, paddingVertical: 12 },
@@ -497,7 +587,12 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
       borderColor: theme.cardBorder,
       marginBottom: spacing.md,
     },
-    cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+    cardTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginBottom: 8,
+    },
     labelPill: { flexDirection: 'row', alignItems: 'center', gap: 6 },
     labelText: { color: theme.textPrimary, fontWeight: '700' },
     defaultBadge: { color: theme.secondary, fontSize: 11, fontWeight: '700' },

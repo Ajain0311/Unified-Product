@@ -21,7 +21,7 @@ A fundamental engineering constraint of SuperApp V2 is **Zero Operational Overhe
 | **Message Broker / Queue** | RabbitMQ / Apache Kafka / Redis PubSub | ASP.NET Core in-memory SignalR WebSockets with typed group channels (`order-{id}`, `drivers-pool`, `ride-{id}`). |
 | **Background Job Scheduler** | Hangfire / Quartz.NET with Redis storage | ASP.NET Core native `IHostedService` / `BackgroundService` with cancellation tokens. |
 | **SMS Gateway** | Twilio / AWS SNS / MessageBird ($0.05/SMS) | Direct integration with **BIGB Gateway** (`https://api.bigb.in/sms/send`) with dev-mode secure fallbacks. |
-| **Payment Gateway** | Stripe / Razorpay (with monthly minimums) | Native **Easebuzz Payment Gateway** integration (UPI / NetBanking / Cards) with mock dev fallback. |
+| **Payment Gateway** | Stripe / Razorpay (with monthly minimums) | Native **Razorpay Payment Gateway** integration (UPI / NetBanking / Cards) with mock dev fallback. |
 | **Database Architecture** | Multi-database polyglot persistence | Single, unified **PostgreSQL** relational database (28 tables) with foreign key indexing, check constraints, and connection pooling. |
 
 ---
@@ -40,7 +40,7 @@ flowchart TD
     SuperApp["SuperApp Platform\n(ASP.NET Core 10 Web API)"]
     Database[("PostgreSQL Database\n(28 Tables)")]
     DLT["BIGB SMS API\n(api.bigb.in)"]
-    Easebuzz["Easebuzz Payment Gateway"]
+    Razorpay["Razorpay Payment Gateway"]
     ExpoPush["Expo Push Notification Service"]
 
     Customer -->|HTTP / SignalR| SuperApp
@@ -50,7 +50,7 @@ flowchart TD
 
     SuperApp -->|EF Core 10 / Npgsql| Database
     SuperApp -->|HTTP REST| DLT
-    SuperApp -->|HTTP REST / Webhook| Easebuzz
+    SuperApp -->|HTTP REST / Webhook| Razorpay
     SuperApp -->|HTTP REST| ExpoPush
 ```
 
@@ -120,7 +120,7 @@ The backend is structured under `backend/SuperApp.API/` as an enterprise-grade A
 5. [`FoodOrdersController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/FoodOrdersController.cs): Order placement, item calculation with GST, order cancellation, and customer order history.
 6. [`MarketplaceController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/MarketplaceController.cs): Bazaar classifieds feed, category catalog, ad publishing, ad moderation/reporting (`/report`), and seller ad management (`/my-listings`, `/toggle-status`).
 7. [`NotificationsController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/NotificationsController.cs): Device push token registration, notification history, mark as read, and unread badge counting.
-8. [`PaymentsController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/PaymentsController.cs): Easebuzz transaction initiation, payment verification, webhook capture, and refunds.
+8. [`PaymentsController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/PaymentsController.cs): Razorpay transaction initiation, payment verification, webhook capture, and refunds.
 9. [`RestaurantsController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/RestaurantsController.cs): Restaurant directory search, filtering by veg/rating, detailed menu categories, variants, and addons.
 10. [`RidesController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/RidesController.cs): Haversine distance and fare estimation, ride booking, cancellation, and customer ride history.
 11. [`ReviewsController`](file:///D:/FREELANCER/HTTP-EXPNAT-NET/backend/SuperApp.API/Controllers/ReviewsController.cs): Unified reviews and 1–5 star ratings for restaurants, drivers, and marketplace sellers with automatic rolling average calculation.
@@ -281,7 +281,7 @@ flowchart LR
 - **Repository**: `Ajain0311/superapp-website` (React 19 + Vite + TypeScript, SPA fallback via `vercel.json`).
 - **Production URL**: `https://superapp-website-ashen.vercel.app`
 - **Statutory & Store Routes**:
-  - Privacy Policy: `https://superapp-website-ashen.vercel.app/privacy-policy` (Foreground GPS, zero background tracking, Easebuzz payment processing disclosures)
+  - Privacy Policy: `https://superapp-website-ashen.vercel.app/privacy-policy` (Foreground GPS, zero background tracking, Razorpay payment processing disclosures)
   - Terms of Service: `https://superapp-website-ashen.vercel.app/terms-and-conditions`
   - Contact & Grievance: `https://superapp-website-ashen.vercel.app/contact` (DPDP & Indian IT Rules statutory grievance officer details)
   - Account Deletion: `https://superapp-website-ashen.vercel.app/delete-account` (Self-service instructions & data erasure timelines for Google Play compliance)

@@ -1,13 +1,6 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  FlatList,
-  TouchableOpacity,
-  StatusBar,
-} from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
@@ -48,7 +41,9 @@ export const NotificationsScreen: React.FC = () => {
       return;
     }
     try {
-      const res = await apiClient.get<any>(ApiEndpoints.common.notifications, { suppressAuthPrompt: true });
+      const res = await apiClient.get<any>(ApiEndpoints.common.notifications, {
+        suppressAuthPrompt: true,
+      });
       const data = res.data?.data || res.data;
       const items = Array.isArray(data?.items) ? data.items : Array.isArray(data) ? data : [];
       if (items.length > 0) {
@@ -59,17 +54,27 @@ export const NotificationsScreen: React.FC = () => {
           time: n.createdAt
             ? new Date(n.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             : 'Just now',
-          icon: (n.iconName as any) || (n.type?.startsWith('RIDE') ? 'directions-car' : n.type?.startsWith('FOOD') ? 'restaurant' : n.type?.startsWith('HOTEL') ? 'hotel' : n.type === 'SYSTEM' ? 'campaign' : 'notifications'),
+          icon:
+            (n.iconName as any) ||
+            (n.type?.startsWith('RIDE')
+              ? 'directions-car'
+              : n.type?.startsWith('FOOD')
+                ? 'restaurant'
+                : n.type?.startsWith('HOTEL')
+                  ? 'hotel'
+                  : n.type === 'SYSTEM'
+                    ? 'campaign'
+                    : 'notifications'),
           color:
             n.type === 'SYSTEM' || n.category === 'SYSTEM'
               ? '#EC4899'
               : n.category === 'OFFER' || n.type === 'FOOD_ORDER'
-              ? colors.primary
-              : n.category === 'RIDE' || n.type === 'RIDE'
-              ? colors.blue
-              : n.type?.startsWith('MARKETPLACE')
-              ? '#8B5CF6'
-              : colors.secondary,
+                ? colors.primary
+                : n.category === 'RIDE' || n.type === 'RIDE'
+                  ? colors.blue
+                  : n.type?.startsWith('MARKETPLACE')
+                    ? '#8B5CF6'
+                    : colors.secondary,
           isUnread: n.isRead != null ? !n.isRead : !n.IsRead,
           type: n.type,
           referenceId: n.referenceId,
@@ -101,10 +106,14 @@ export const NotificationsScreen: React.FC = () => {
 
     if (!isAuthenticated) return;
 
-    const timer = setTimeout(() => { void fetchNotifications(); }, 0);
+    const timer = setTimeout(() => {
+      void fetchNotifications();
+    }, 0);
 
     // Mark all notifications as read when screen is opened
-    apiClient.put(ApiEndpoints.common.markAllNotificationsRead, undefined, { suppressAuthPrompt: true }).catch(() => {});
+    apiClient
+      .put(ApiEndpoints.common.markAllNotificationsRead, undefined, { suppressAuthPrompt: true })
+      .catch(() => {});
     return () => clearTimeout(timer);
   }, [fetchNotifications, isAuthenticated]);
 
@@ -266,7 +275,8 @@ export const NotificationsScreen: React.FC = () => {
         </View>
 
         <Text style={styles.devTokenText} numberOfLines={1}>
-          Push Token: {pushToken ? 'Registered' : 'Not Available (Requires Real Device / Dev Build)'}
+          Push Token:{' '}
+          {pushToken ? 'Registered' : 'Not Available (Requires Real Device / Dev Build)'}
         </Text>
 
         {testStatus && <Text style={styles.devStatusText}>{testStatus}</Text>}
@@ -317,9 +327,17 @@ export const NotificationsScreen: React.FC = () => {
   if (!isAuthenticated) {
     return (
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.background} />
+        <StatusBar
+          barStyle={isDark ? 'light-content' : 'dark-content'}
+          backgroundColor={colors.background}
+        />
         <View style={styles.header}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
+          <TouchableOpacity
+            style={styles.backButton}
+            onPress={() => navigation.goBack()}
+            accessibilityRole="button"
+            accessibilityLabel="Go back"
+          >
             <MaterialIcons name="chevron-left" size={28} color={colors.textPrimary} />
           </TouchableOpacity>
           <Text style={styles.headerTitle}>Notifications</Text>
@@ -352,11 +370,19 @@ export const NotificationsScreen: React.FC = () => {
 
   return (
     <SafeAreaView style={styles.safeArea}>
-      <StatusBar barStyle={isDark ? "light-content" : "dark-content"} backgroundColor={colors.background} />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={colors.background}
+      />
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <MaterialIcons name="chevron-left" size={28} color={colors.textPrimary} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
@@ -374,7 +400,8 @@ export const NotificationsScreen: React.FC = () => {
             <MaterialIcons name="notifications-none" size={52} color={colors.textTertiary} />
             <Text style={styles.emptyTitle}>No Notifications Yet</Text>
             <Text style={styles.emptySubtitle}>
-              You&apos;re all caught up! Order updates, ride alerts, and bazaar offers will appear here.
+              You&apos;re all caught up! Order updates, ride alerts, and bazaar offers will appear
+              here.
             </Text>
           </View>
         }
@@ -383,14 +410,15 @@ export const NotificationsScreen: React.FC = () => {
           <TouchableOpacity
             activeOpacity={0.8}
             onPress={() => {
-              notificationService.navigateToNotification({
-                module: item.type, referenceId: item.referenceId,
-              }, navigation as any);
+              notificationService.navigateToNotification(
+                {
+                  module: item.type,
+                  referenceId: item.referenceId,
+                },
+                navigation as any,
+              );
             }}
-            style={[
-              styles.card,
-              item.isUnread && { borderColor: `${item.color}66` },
-            ]}
+            style={[styles.card, item.isUnread && { borderColor: `${item.color}66` }]}
           >
             <View style={[styles.iconContainer, { backgroundColor: `${item.color}26` }]}>
               <MaterialIcons name={item.icon} size={22} color={item.color} />
@@ -411,159 +439,160 @@ export const NotificationsScreen: React.FC = () => {
   );
 };
 
-const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  backButton: {
-    padding: spacing.xs,
-  },
-  headerTitle: {
-    ...typography.h2,
-    color: colors.textPrimary,
-  },
-  listContent: {
-    padding: spacing.md,
-    gap: 10,
-  },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    backgroundColor: colors.surface,
-    borderRadius: 16,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  iconContainer: {
-    width: 42,
-    height: 42,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  textContent: {
-    flex: 1,
-    marginLeft: 14,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  title: {
-    ...typography.bodyMedium,
-    color: colors.textPrimary,
-    fontWeight: '700',
-    flex: 1,
-  },
-  unreadDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.primary,
-    marginLeft: 6,
-  },
-  body: {
-    ...typography.bodySmall,
-    color: colors.textSecondary,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  time: {
-    ...typography.caption,
-    color: colors.textTertiary,
-    marginTop: 6,
-  },
-  devPanel: {
-    backgroundColor: 'rgba(255, 107, 0, 0.08)',
-    borderRadius: 16,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 107, 0, 0.3)',
-    marginBottom: spacing.md,
-  },
-  devHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginBottom: 6,
-  },
-  devTitle: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: colors.primary,
-    letterSpacing: 0.8,
-  },
-  devTokenText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    marginBottom: 8,
-  },
-  devStatusText: {
-    fontSize: 11,
-    color: colors.secondary,
-    fontWeight: '600',
-    marginBottom: 8,
-  },
-  devButtonsRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  devButton: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    backgroundColor: colors.surface,
-    paddingVertical: 8,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  devButtonText: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.textPrimary,
-  },
-  emptyContainer: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 56,
-    paddingHorizontal: 24,
-  },
-  guestSignInBtn: {
-    marginTop: 20,
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingHorizontal: 28,
-    paddingVertical: 12,
-  },
-  guestSignInText: {
-    color: '#FFFFFF',
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  emptyTitle: {
-    ...typography.h3,
-    color: colors.textPrimary,
-    marginTop: 16,
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    ...typography.bodyMedium,
-    color: colors.textSecondary,
-    marginTop: 8,
-    textAlign: 'center',
-    lineHeight: 20,
-  },
-});
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    backButton: {
+      padding: spacing.xs,
+    },
+    headerTitle: {
+      ...typography.h2,
+      color: colors.textPrimary,
+    },
+    listContent: {
+      padding: spacing.md,
+      gap: 10,
+    },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      backgroundColor: colors.surface,
+      borderRadius: 16,
+      padding: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    iconContainer: {
+      width: 42,
+      height: 42,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    textContent: {
+      flex: 1,
+      marginLeft: 14,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    title: {
+      ...typography.bodyMedium,
+      color: colors.textPrimary,
+      fontWeight: '700',
+      flex: 1,
+    },
+    unreadDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.primary,
+      marginLeft: 6,
+    },
+    body: {
+      ...typography.bodySmall,
+      color: colors.textSecondary,
+      lineHeight: 18,
+      marginTop: 4,
+    },
+    time: {
+      ...typography.caption,
+      color: colors.textTertiary,
+      marginTop: 6,
+    },
+    devPanel: {
+      backgroundColor: 'rgba(255, 107, 0, 0.08)',
+      borderRadius: 16,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: 'rgba(255, 107, 0, 0.3)',
+      marginBottom: spacing.md,
+    },
+    devHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginBottom: 6,
+    },
+    devTitle: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: colors.primary,
+      letterSpacing: 0.8,
+    },
+    devTokenText: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      marginBottom: 8,
+    },
+    devStatusText: {
+      fontSize: 11,
+      color: colors.secondary,
+      fontWeight: '600',
+      marginBottom: 8,
+    },
+    devButtonsRow: {
+      flexDirection: 'row',
+      gap: 8,
+    },
+    devButton: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+      backgroundColor: colors.surface,
+      paddingVertical: 8,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    devButtonText: {
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.textPrimary,
+    },
+    emptyContainer: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 56,
+      paddingHorizontal: 24,
+    },
+    guestSignInBtn: {
+      marginTop: 20,
+      backgroundColor: colors.primary,
+      borderRadius: 12,
+      paddingHorizontal: 28,
+      paddingVertical: 12,
+    },
+    guestSignInText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    emptyTitle: {
+      ...typography.h3,
+      color: colors.textPrimary,
+      marginTop: 16,
+      textAlign: 'center',
+    },
+    emptySubtitle: {
+      ...typography.bodyMedium,
+      color: colors.textSecondary,
+      marginTop: 8,
+      textAlign: 'center',
+      lineHeight: 20,
+    },
+  });

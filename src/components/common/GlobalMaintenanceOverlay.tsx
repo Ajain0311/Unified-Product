@@ -24,7 +24,8 @@ export const GlobalMaintenanceOverlay: React.FC = () => {
     setIsChecking(true);
     try {
       await configService.fetchConfig(true);
-    } catch {} finally {
+    } catch {
+    } finally {
       setIsChecking(false);
     }
   };

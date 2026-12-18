@@ -65,7 +65,7 @@ export const MarketplaceHomeScreen: React.FC = () => {
   useFocusEffect(
     useCallback(() => {
       loadListings();
-    }, [loadListings])
+    }, [loadListings]),
   );
 
   const allListings = useMemo(() => {
@@ -104,7 +104,9 @@ export const MarketplaceHomeScreen: React.FC = () => {
       const result = await apiClient.post(ApiEndpoints.marketplace.toggleFavorite(id));
       if (typeof result.data !== 'boolean') throw new Error('Refresh and try again.');
       if (useMarketplaceStore.getState().isFavorite(id) !== result.data) toggleFavorite(id);
-      setServerListings(items => items.map(l => l.id === id ? { ...l, isFavorite: result.data } : l));
+      setServerListings((items) =>
+        items.map((l) => (l.id === id ? { ...l, isFavorite: result.data } : l)),
+      );
     } catch (error: any) {
       Alert.alert('Could not update favourite', error.message);
     } finally {
@@ -114,33 +116,50 @@ export const MarketplaceHomeScreen: React.FC = () => {
 
   const getCategoryIcon = (name: string): keyof typeof MaterialIcons.glyphMap => {
     switch (name) {
-      case 'Mobiles': return 'phone-iphone';
-      case 'Vehicles': return 'two-wheeler';
-      case 'Electronics': return 'laptop-mac';
-      case 'Furniture': return 'chair';
-      case 'Fashion': return 'checkroom';
-      case 'Books': return 'menu-book';
-      case 'Sports': return 'fitness-center';
-      case 'Others': return 'category';
-      default: return 'grid-view';
+      case 'Mobiles':
+        return 'phone-iphone';
+      case 'Vehicles':
+        return 'two-wheeler';
+      case 'Electronics':
+        return 'laptop-mac';
+      case 'Furniture':
+        return 'chair';
+      case 'Fashion':
+        return 'checkroom';
+      case 'Books':
+        return 'menu-book';
+      case 'Sports':
+        return 'fitness-center';
+      case 'Others':
+        return 'category';
+      default:
+        return 'grid-view';
     }
   };
 
   const getConditionColor = (cond: string) => {
     switch (cond?.toUpperCase()) {
-      case 'NEW': return '#2563EB';
-      case 'LIKE_NEW': return '#10B981';
-      case 'USED': return '#D97706';
-      default: return theme.textSecondary;
+      case 'NEW':
+        return '#2563EB';
+      case 'LIKE_NEW':
+        return '#10B981';
+      case 'USED':
+        return '#D97706';
+      default:
+        return theme.textSecondary;
     }
   };
 
   const formatConditionText = (cond: string) => {
     switch (cond?.toUpperCase()) {
-      case 'LIKE_NEW': return 'LIKE NEW';
-      case 'NEW': return 'BRAND NEW';
-      case 'USED': return 'GENTLY USED';
-      default: return cond;
+      case 'LIKE_NEW':
+        return 'LIKE NEW';
+      case 'NEW':
+        return 'BRAND NEW';
+      case 'USED':
+        return 'GENTLY USED';
+      default:
+        return cond;
     }
   };
 
@@ -217,11 +236,19 @@ export const MarketplaceHomeScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+    >
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
 
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <View>
           <View style={styles.tagRow}>
             <View style={[styles.bazaarBadge, { backgroundColor: '#D9770620' }]}>
@@ -236,8 +263,16 @@ export const MarketplaceHomeScreen: React.FC = () => {
         </View>
 
         <TouchableOpacity
-          style={[styles.shieldButton, { backgroundColor: theme.chipBg, borderColor: theme.cardBorder }]}
-          onPress={() => Alert.alert('Safety & Trust', 'Safety tip: Always meet sellers in well-lit public spots!')}
+          style={[
+            styles.shieldButton,
+            { backgroundColor: theme.chipBg, borderColor: theme.cardBorder },
+          ]}
+          onPress={() =>
+            Alert.alert(
+              'Safety & Trust',
+              'Safety tip: Always meet sellers in well-lit public spots!',
+            )
+          }
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <MaterialIcons name="security" size={19} color={theme.textSecondary} />
@@ -249,7 +284,11 @@ export const MarketplaceHomeScreen: React.FC = () => {
         <AppSearchBar
           value={searchQuery}
           onChangeText={setSearchQuery}
-          placeholder={language === 'hi' ? 'इलेक्ट्रॉनिक्स, बाइक, फर्नीचर खोजें...' : 'Search pre-loved electronics, bikes, furniture...'}
+          placeholder={
+            language === 'hi'
+              ? 'इलेक्ट्रॉनिक्स, बाइक, फर्नीचर खोजें...'
+              : 'Search pre-loved electronics, bikes, furniture...'
+          }
           onClear={() => setSearchQuery('')}
         />
       </View>
@@ -285,7 +324,10 @@ export const MarketplaceHomeScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.categoryText,
-                    { color: isSelected ? '#FFFFFF' : theme.textPrimary, fontWeight: isSelected ? '700' : '500' },
+                    {
+                      color: isSelected ? '#FFFFFF' : theme.textPrimary,
+                      fontWeight: isSelected ? '700' : '500',
+                    },
                   ]}
                 >
                   {item.name}
@@ -322,7 +364,10 @@ export const MarketplaceHomeScreen: React.FC = () => {
                 <Text
                   style={[
                     styles.filterChipText,
-                    { color: isSelected ? '#FFFFFF' : theme.textSecondary, fontWeight: isSelected ? '700' : '500' },
+                    {
+                      color: isSelected ? '#FFFFFF' : theme.textSecondary,
+                      fontWeight: isSelected ? '700' : '500',
+                    },
                   ]}
                 >
                   {item}

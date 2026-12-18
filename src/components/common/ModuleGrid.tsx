@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Dimensions,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Dimensions } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BusinessModuleConfig, resolveConfiguredModules } from '../../config/businessModules';
@@ -30,7 +24,7 @@ export const ModuleGrid: React.FC<ModuleGridProps> = ({
   const { language } = useLanguageStore();
 
   const activeModules = (modules || resolveConfiguredModules()).filter(
-    (m) => m.isReady !== false && m.isEnabled !== false
+    (m) => m.isReady !== false && m.isEnabled !== false,
   );
 
   if (variant === 'compact') {
@@ -51,10 +45,7 @@ export const ModuleGrid: React.FC<ModuleGridProps> = ({
             >
               <Ionicons name={mod.icon as any} size={22} color="#FFFFFF" />
             </LinearGradient>
-            <Text
-              style={[styles.compactLabel, { color: theme.textPrimary }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.compactLabel, { color: theme.textPrimary }]} numberOfLines={1}>
               {language === 'hi' ? mod.nameHi : mod.nameEn}
             </Text>
           </TouchableOpacity>
@@ -122,17 +113,11 @@ export const ModuleGrid: React.FC<ModuleGridProps> = ({
               ) : null}
             </View>
 
-            <Text
-              style={[styles.cardTitle, { color: theme.textPrimary }]}
-              numberOfLines={1}
-            >
+            <Text style={[styles.cardTitle, { color: theme.textPrimary }]} numberOfLines={1}>
               {title}
             </Text>
 
-            <Text
-              style={[styles.cardDesc, { color: theme.textSecondary }]}
-              numberOfLines={2}
-            >
+            <Text style={[styles.cardDesc, { color: theme.textSecondary }]} numberOfLines={2}>
               {desc}
             </Text>
 
