@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using SuperApp.API.Models;
+using SuperApp.API.Data;
 namespace SuperApp.API.Services;
 
 public static class RideExpiryService
@@ -17,5 +20,24 @@ public static class RideExpiryService
         }
 
         return false;
+    }
+
+    public static async Task<bool> TryExpireAsync(AppDbContext db, Ride ride, DateTime now, CancellationToken token = default)
+    {
+        var cutoff = now.Subtract(ExpiryWindow);
+        if (db.Database.IsRelational())
+        {
+            var changed = await db.Rides.Where(r => r.Id == ride.Id && r.DriverId == null &&
+                (r.Status == RideStatus.Requested || r.Status == RideStatus.Searching) && r.CreatedAt < cutoff)
+                .ExecuteUpdateAsync(u => u.SetProperty(r => r.Status, RideStatus.Expired)
+                    .SetProperty(r => r.UpdatedAt, now), token);
+            await db.Entry(ride).ReloadAsync(token);
+            return changed == 1;
+        }
+        if (!ride.IsExpired(now) || ride.Status == RideStatus.Expired) return false;
+        ride.Status = RideStatus.Expired;
+        ride.UpdatedAt = now;
+        await db.SaveChangesAsync(token);
+        return true;
     }
 }

@@ -1,3 +1,5 @@
+import { DeliveryQueue } from './DeliveryQueue';
+import { useModuleEnabled } from '../../config/businessModules';
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import {
   View,
@@ -58,6 +60,8 @@ export const DriverHomeScreen: React.FC = () => {
 
   const route = useRoute<RouteProp<MainTabParamList, 'DriverHome'>>();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
+  const foodEnabled = useModuleEnabled('food');
+  const [onDelivery, setOnDelivery] = useState(false);
   const [isOnline, setIsOnline] = useState(false);
   const [activeRide, setActiveRide] = useState<any | null>(null);
   const [availableRides, setAvailableRides] = useState<DriverRideItem[]>([]);
@@ -100,7 +104,6 @@ export const DriverHomeScreen: React.FC = () => {
       setProfile(p);
       setIsOnline(p.isOnline);
 
-      // Rides only — food delivery is handled by the hotel, not captains.
       const [active, available] = await Promise.all([
         driverService.getActiveRide().catch((err) => {
           console.warn('[DriverHome] active ride fetch failed:', err?.message || err);
@@ -513,7 +516,7 @@ export const DriverHomeScreen: React.FC = () => {
               return [mapped, ...prev];
             });
 
-            if (isOnline && !activeRide) {
+            if (isOnline && !onDelivery && !activeRide) {
               Alert.alert(
                 '🔔 New Ride Request Available!',
                 `Ride #${incoming.rideNumber}\nPickup: ${incoming.pickupAddress}\nEstimated Fare: ₹${incoming.fare || incoming.estimatedFare}`,
@@ -576,7 +579,7 @@ export const DriverHomeScreen: React.FC = () => {
       if (unregisterCancelled) unregisterCancelled();
       if (unregisterExpired) unregisterExpired();
     };
-  }, [activeRide?.id, isOnline, loadDriverData]);
+  }, [activeRide?.id, isOnline, onDelivery, loadDriverData]);
 
   // Foreground GPS tracking only when Online and has an active trip
   useEffect(() => {
@@ -808,6 +811,9 @@ export const DriverHomeScreen: React.FC = () => {
           </View>
 
           {/* Active Trip Section */}
+          {foodEnabled && !activeRide && (
+            <DeliveryQueue online={isOnline} onAssignment={setOnDelivery} />
+          )}
           {activeRide && (
             <View style={styles.activeRideCard}>
               <View style={styles.activeRideHeader}>
@@ -1153,7 +1159,7 @@ export const DriverHomeScreen: React.FC = () => {
           )}
 
           {/* Live Available Trip Requests */}
-          {isOnline && !activeRide && (
+          {isOnline && !onDelivery && !activeRide && (
             <View style={styles.availableSection}>
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Available Trips Near You</Text>

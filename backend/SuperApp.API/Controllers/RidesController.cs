@@ -334,12 +334,17 @@ public class RidesController : ControllerBase
         {
             if (_notificationService != null)
             {
-                await _notificationService.SendPushNotificationAsync(
+                try
+                {
+                    await _notificationService.SendPushNotificationAsync(
                     userId.Value,
                     "Ride Requested 🚖",
                     $"Your {ride.VehicleType} ride {ride.RideNumber} has been requested. Looking for nearby drivers...",
                     "RIDE",
                     ride.Id.ToString());
+
+                }
+                catch (Exception) { Console.Error.WriteLine($"Passenger notification failed for ride {ride.Id}"); }
 
                 try
                 {
@@ -409,12 +414,9 @@ public class RidesController : ControllerBase
         }
 
         // Automatic 5-minute expiry enforcement covering REQUESTED and SEARCHING
-        if (ride.DriverId == null && (ride.Status == RideStatus.Requested || ride.Status == RideStatus.Searching) && ride.CreatedAt < DateTime.UtcNow.AddMinutes(-5))
+        if (ride.DriverId == null && ride.Status != RideStatus.Expired && ride.IsExpired() &&
+            await RideExpiryService.TryExpireAsync(_db, ride, DateTime.UtcNow))
         {
-            ride.Status = RideStatus.Expired;
-            ride.UpdatedAt = DateTime.UtcNow;
-            await _db.SaveChangesAsync();
-
             await _rideHub.Clients.Group($"ride-{ride.Id}").SendAsync("RideStatusChanged", new
             {
                 rideId = ride.Id,

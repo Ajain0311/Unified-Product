@@ -132,61 +132,15 @@ public class DriverController : ControllerBase
         var now = DateTime.UtcNow;
         var cutoff = now.AddMinutes(-5);
 
-        // Transition any stale unaccepted rides (Requested or Searching) to Expired
-        var staleRides = await _db.Rides
-            .Where(r => (r.Status == RideStatus.Requested || r.Status == RideStatus.Searching)
-                     && r.DriverId == null
-                     && r.CreatedAt < cutoff)
-            .Take(50)
-            .ToListAsync();
-
-        if (staleRides.Any())
-        {
-            foreach (var stale in staleRides)
-            {
-                stale.Status = RideStatus.Expired;
-                stale.UpdatedAt = now;
-            }
-
-            try
-            {
-                await _db.SaveChangesAsync();
-
-                foreach (var stale in staleRides)
-                {
-                    await _hub.Clients.Group($"ride-{stale.Id}").SendAsync("RideStatusChanged", new
-                    {
-                        rideId = stale.Id,
-                        status = RideStatus.Expired,
-                        reason = "No driver accepted within 5 minutes.",
-                        updatedAt = now
-                    });
-                    await _hub.Clients.Group("drivers-pool").SendAsync("RideExpired", new
-                    {
-                        rideId = stale.Id,
-                        status = RideStatus.Expired
-                    });
-                }
-            }
-            catch (Exception ex)
-            {
-                // Stale expiry must not 500 the available-rides poll (e.g. DB check constraint lag).
-                _logger?.LogError(ex, "[Driver] Failed to expire {Count} stale rides; continuing with available list", staleRides.Count);
-                foreach (var stale in staleRides)
-                {
-                    _db.Entry(stale).State = EntityState.Detached;
-                }
-            }
-        }
-
-        var activeVehicle = driver.Vehicles.FirstOrDefault(v => v.IsActive);
-        var driverVehicleType = activeVehicle?.Type;
+        // The expiry worker owns expiry. A stale poll must never overwrite an assignment.
+        var vehicleTypes = driver.Vehicles.Where(v => v.IsActive && !string.IsNullOrWhiteSpace(v.Type))
+            .Select(v => v.Type.Trim().ToUpperInvariant()).ToArray();
 
         var rides = await _db.Rides
             .Include(r => r.User)
             .Where(r => (r.Status == RideStatus.Requested || r.Status == RideStatus.Searching) 
-                     && (r.DriverId == null || r.DriverId == driver.Id)
-                     && (string.IsNullOrEmpty(r.VehicleType) || string.IsNullOrEmpty(driverVehicleType) || r.VehicleType.ToUpper() == driverVehicleType.ToUpper())
+                     && r.DriverId == null && r.UserId != driver.UserId
+                     && (string.IsNullOrEmpty(r.VehicleType) || vehicleTypes.Contains(r.VehicleType.Trim().ToUpper()))
                      && r.CreatedAt >= cutoff)
             .OrderByDescending(r => r.CreatedAt)
             .Take(20)
@@ -275,7 +229,10 @@ public class DriverController : ControllerBase
     /// Accept a ride request
     /// </summary>
     [HttpPost("rides/{id:long}/accept")]
-    public async Task<ActionResult<ApiResponse<RideDto>>> AcceptRide(long id)
+    public Task<ActionResult<ApiResponse<RideDto>>> AcceptRide(long id) =>
+        AssignmentLock.RunAsync(_db, () => AcceptRideCore(id));
+
+    private async Task<ActionResult<ApiResponse<RideDto>>> AcceptRideCore(long id)
     {
         var driver = await GetAuthorizedDriverAsync();
         if (driver == null)
@@ -302,25 +259,6 @@ public class DriverController : ControllerBase
 
             if (ride.Status == RideStatus.Expired || ((ride.Status == RideStatus.Requested || ride.Status == RideStatus.Searching) && ride.CreatedAt < DateTime.UtcNow.AddMinutes(-5)))
             {
-                if (ride.Status != RideStatus.Expired)
-                {
-                    ride.Status = RideStatus.Expired;
-                    ride.UpdatedAt = DateTime.UtcNow;
-                    await _db.SaveChangesAsync();
-
-                    await _hub.Clients.Group($"ride-{ride.Id}").SendAsync("RideStatusChanged", new
-                    {
-                        rideId = ride.Id,
-                        status = RideStatus.Expired,
-                        reason = "No driver accepted within 5 minutes.",
-                        updatedAt = ride.UpdatedAt
-                    });
-                    await _hub.Clients.Group("drivers-pool").SendAsync("RideExpired", new
-                    {
-                        rideId = ride.Id,
-                        status = RideStatus.Expired
-                    });
-                }
                 return Conflict(ApiResponse<RideDto>.Fail("This ride request has expired (5-minute limit exceeded)."));
             }
 
@@ -334,16 +272,18 @@ public class DriverController : ControllerBase
                 return Conflict(ApiResponse<RideDto>.Fail("This ride is no longer available for booking."));
             }
 
-            var vehicle = driver.Vehicles.FirstOrDefault(v => v.IsActive);
+            if (ride.UserId == driver.UserId)
+                return BadRequest(ApiResponse<RideDto>.Fail("You cannot accept your own ride."));
+            var vehicle = driver.Vehicles.FirstOrDefault(v => v.IsActive &&
+                (string.IsNullOrWhiteSpace(ride.VehicleType) ||
+                 string.Equals(v.Type?.Trim(), ride.VehicleType.Trim(), StringComparison.OrdinalIgnoreCase)));
+            if (vehicle == null)
+                return BadRequest(ApiResponse<RideDto>.Fail("No matching active vehicle."));
 
-            // Vehicle compatibility validation: driver vehicle type must match requested vehicle type
-            if (vehicle != null && !string.IsNullOrEmpty(ride.VehicleType) && !string.IsNullOrEmpty(vehicle.Type))
-            {
-                if (!string.Equals(ride.VehicleType, vehicle.Type, StringComparison.OrdinalIgnoreCase))
-                {
-                    return BadRequest(ApiResponse<RideDto>.Fail($"Vehicle type mismatch: this ride requires a {ride.VehicleType}, but your registered vehicle is {vehicle.Type}."));
-                }
-            }
+            await using var assignment = await AssignmentLock.AcquireAsync(_db, $"driver:{driver.Id}");
+            if (await HasTripAsync(driver.Id) || await _db.FoodOrders.AnyAsync(o =>
+                o.DriverId == driver.Id && (o.Status == OrderStatus.Ready || o.Status == OrderStatus.PickedUp)))
+                return Conflict(ApiResponse<RideDto>.Fail("Complete your current trip or delivery first."));
 
             if (_db.Database.ProviderName?.Contains("InMemory", StringComparison.OrdinalIgnoreCase) == true)
             {
@@ -364,6 +304,7 @@ public class DriverController : ControllerBase
                     .Where(r => r.Id == ride.Id && r.DriverId == null && (r.Status == RideStatus.Requested || r.Status == RideStatus.Searching) && r.CreatedAt >= cutoff)
                     .ExecuteUpdateAsync(setters => setters
                         .SetProperty(r => r.DriverId, driver.Id)
+                        .SetProperty(r => r.VehicleId, vehicle.Id)
                         .SetProperty(r => r.Status, RideStatus.Accepted)
                         .SetProperty(r => r.UpdatedAt, DateTime.UtcNow));
                 if (claimed == 0)
@@ -378,14 +319,9 @@ public class DriverController : ControllerBase
                     return Conflict(ApiResponse<RideDto>.Fail("This ride has already been accepted by another driver."));
                 }
 
-                ride.DriverId = driver.Id;
-                _db.Entry(ride).Property(r => r.DriverId).IsModified = false;
-                _db.Entry(ride).Property(r => r.Status).IsModified = false;
-                ride.VehicleId = vehicle?.Id;
-                ride.Status = RideStatus.Accepted;
-                ride.UpdatedAt = DateTime.UtcNow;
-                await _db.SaveChangesAsync();
+                await _db.Entry(ride).ReloadAsync();
             }
+            if (assignment != null) await assignment.CommitAsync();
 
         var driverSummary = new DriverSummaryDto
         {
@@ -1012,6 +948,10 @@ public class DriverController : ControllerBase
     }
 
     /// <summary>READY food orders with no captain, visible only while this captain is online.</summary>
+    private Task<bool> HasTripAsync(long driverId) => _db.Rides.AnyAsync(r =>
+        r.DriverId == driverId && (r.Status == RideStatus.Accepted ||
+        r.Status == RideStatus.Arriving || r.Status == RideStatus.Started));
+
     [HttpGet("available-food-orders")]
     public async Task<ActionResult<ApiResponse<List<FoodOrderDto>>>> GetAvailableFoodOrders()
     {
@@ -1025,7 +965,7 @@ public class DriverController : ControllerBase
             .Include(o => o.Restaurant)
             .Include(o => o.Address)
             .Include(o => o.Items)
-            .Where(o => o.Status == OrderStatus.Ready && o.DriverId == null)
+            .Where(o => o.Status == OrderStatus.Ready && o.DriverId == null && o.UserId != driver.UserId && (o.PaymentMethod == "COD" || o.PaymentStatus == "PAID"))
             // Newest ready orders first so captains see live kitchen dispatch, not stale seed/e2e leftovers.
             .OrderByDescending(o => o.UpdatedAt ?? o.CreatedAt)
             .ThenByDescending(o => o.Id)
@@ -1057,7 +997,10 @@ public class DriverController : ControllerBase
 
     /// <summary>One captain wins. The conditional update requires READY and a null driver.</summary>
     [HttpPost("food-orders/{id:long}/accept")]
-    public async Task<ActionResult<ApiResponse<FoodOrderDto>>> AcceptFoodOrder(long id)
+    public Task<ActionResult<ApiResponse<FoodOrderDto>>> AcceptFoodOrder(long id) =>
+        AssignmentLock.RunAsync(_db, () => AcceptFoodOrderCore(id));
+
+    private async Task<ActionResult<ApiResponse<FoodOrderDto>>> AcceptFoodOrderCore(long id)
     {
         var driver = await GetAuthorizedDriverAsync();
         if (driver == null)
@@ -1065,6 +1008,9 @@ public class DriverController : ControllerBase
         if (!driver.IsOnline)
             return Conflict(ApiResponse<FoodOrderDto>.Fail("Go online before accepting a food delivery"));
 
+        await using var assignment = await AssignmentLock.AcquireAsync(_db, $"driver:{driver.Id}");
+        if (await HasTripAsync(driver.Id))
+            return Conflict(ApiResponse<FoodOrderDto>.Fail("Finish the current ride first."));
         var busy = await _db.FoodOrders.AnyAsync(o =>
             o.DriverId == driver.Id && o.Id != id &&
             (o.Status == OrderStatus.Ready || o.Status == OrderStatus.PickedUp));
@@ -1084,7 +1030,7 @@ public class DriverController : ControllerBase
             if (_db.Database.ProviderName?.Contains("InMemory", StringComparison.OrdinalIgnoreCase) == true)
             {
                 var current = await _db.FoodOrders.FirstOrDefaultAsync(o => o.Id == id);
-                if (current == null || current.Status != OrderStatus.Ready || current.DriverId != null)
+                if (current == null || current.Status != OrderStatus.Ready || current.DriverId != null || current.UserId == driver.UserId || (current.PaymentMethod != "COD" && current.PaymentStatus != "PAID"))
                 {
                     claimed = 0;
                 }
@@ -1100,7 +1046,7 @@ public class DriverController : ControllerBase
             else
             {
                 claimed = await _db.FoodOrders
-                    .Where(o => o.Id == id && o.Status == OrderStatus.Ready && o.DriverId == null)
+                    .Where(o => o.Id == id && o.Status == OrderStatus.Ready && o.DriverId == null && o.UserId != driver.UserId && (o.PaymentMethod == "COD" || o.PaymentStatus == "PAID"))
                     .ExecuteUpdateAsync(s => s
                         .SetProperty(o => o.DriverId, driver.Id)
                         .SetProperty(o => o.DriverAssignedAt, now)
@@ -1121,6 +1067,7 @@ public class DriverController : ControllerBase
         _db.Entry(order).Property(o => o.DriverId).IsModified = false;
         _db.Entry(order).Property(o => o.DriverAssignedAt).IsModified = false;
 
+        if (assignment != null) await assignment.CommitAsync();
         await PublishFoodAssignment(order, driver, "CAPTAIN_ASSIGNED");
         var fresh = await _db.FoodOrders.Include(o => o.Restaurant).Include(o => o.Address).Include(o => o.Items)
             .Include(o => o.Driver).ThenInclude(d => d!.User).Include(o => o.User)
@@ -1205,18 +1152,12 @@ public class DriverController : ControllerBase
                 .Where(o => o.Id == id && o.DriverId == driver.Id && o.Status == OrderStatus.PickedUp)
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(o => o.Status, OrderStatus.Delivered)
+                    .SetProperty(o => o.PaymentStatus, o =>
+                        o.PaymentMethod == "COD" && o.PaymentStatus == "PENDING" ? "PAID" : o.PaymentStatus)
                     .SetProperty(o => o.UpdatedAt, DateTime.UtcNow));
         }
         if (moved == 0)
             return BadRequest(ApiResponse.Fail("Pick up the order before marking it delivered"));
-
-        if (_db.Database.ProviderName?.Contains("InMemory", StringComparison.OrdinalIgnoreCase) != true &&
-            string.Equals(order.PaymentMethod, "COD", StringComparison.OrdinalIgnoreCase) &&
-            string.Equals(order.PaymentStatus, "PENDING", StringComparison.OrdinalIgnoreCase))
-        {
-            await _db.FoodOrders.Where(o => o.Id == id && o.PaymentStatus == "PENDING")
-                .ExecuteUpdateAsync(s => s.SetProperty(o => o.PaymentStatus, "PAID"));
-        }
 
         try { await SuperApp.API.Services.HotelCommissionLedgerService.RecordDeliveryCommissionAsync(_db, id); } catch (Exception ex) { _logger?.LogWarning(ex, "[Commission] Failed to record commission for order {OrderId}", id); }
         await PublishFoodStatus(id, OrderStatus.Delivered, driver);
@@ -1298,7 +1239,7 @@ public class DriverController : ControllerBase
             RestaurantName = o.Restaurant?.Name ?? "Restaurant",
             RestaurantPhone = o.Restaurant?.Phone,
             RestaurantAddress = o.Restaurant?.AddressLine,
-            DeliveryAddress = o.Address == null ? null : $"{o.Address.AddressLine1}, {o.Address.City}",
+            DeliveryAddress = o.DriverId == null || o.Address == null ? null : $"{o.Address.AddressLine1}, {o.Address.City}",
             CustomerPhone = customer?.MobileNumber ?? o.User?.MobileNumber,
             Status = o.Status,
             GrandTotal = o.GrandTotal,

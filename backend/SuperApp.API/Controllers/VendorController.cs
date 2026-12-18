@@ -331,6 +331,8 @@ public class VendorController : ControllerBase
             return BadRequest(ApiResponse.Fail("Order cannot be cancelled after pickup / out for delivery"));
         }
 
+        if (targetStatus == OrderStatus.Delivered && order.DriverId != null)
+            return Conflict(ApiResponse.Fail("The assigned captain must complete this delivery."));
         bool isValidTransition = (currentStatus, targetStatus) switch
         {
             (OrderStatus.Pending, OrderStatus.Accepted) => true,
@@ -365,7 +367,8 @@ public class VendorController : ControllerBase
         else
         {
             var claimed = await _db.FoodOrders
-                .Where(o => o.Id == order.Id && o.Status == currentStatus)
+                .Where(o => o.Id == order.Id && o.Status == currentStatus &&
+                    (targetStatus != OrderStatus.Delivered || o.DriverId == null))
                 .ExecuteUpdateAsync(setters => setters
                     .SetProperty(o => o.Status, targetStatus)
                     .SetProperty(o => o.UpdatedAt, DateTime.UtcNow));
@@ -432,7 +435,7 @@ public class VendorController : ControllerBase
             updatedAt = DateTime.UtcNow
         });
 
-        // Food is hotel-delivered — do not broadcast READY jobs to the captain/drivers pool.
+        // Online captains poll the ready queue. Restaurants can deliver unclaimed orders.
 
         if (string.Equals(targetStatus, OrderStatus.Delivered, StringComparison.OrdinalIgnoreCase))
         {

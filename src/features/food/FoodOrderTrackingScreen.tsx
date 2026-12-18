@@ -142,14 +142,41 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
     };
   }, [initialOrderNumericId]);
 
+  // Recover missed pickup and delivery events after a connection loss.
+  useEffect(() => {
+    if (!orderNumericId || ['CANCELLED', 'DELIVERED', 'COMPLETED'].includes(orderStatus)) return;
+    let disposed = false;
+    const timer = setInterval(async () => {
+      try {
+        const res = await apiClient.get<any>(ApiEndpoints.food.orderDetail(orderNumericId), {
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        const order = res.data?.data ?? res.data;
+        if (!disposed && order?.status) {
+          setOrderData(order);
+          setOrderStatus(order.status);
+          setCurrentStepIndex(mapStatusToStep(order.status));
+        }
+      } catch {
+        /* The next poll retries without clearing the last known order. */
+      }
+    }, 15000);
+    return () => {
+      disposed = true;
+      clearInterval(timer);
+    };
+  }, [orderNumericId, orderStatus]);
+
   // Subscribe to live SignalR order hub
   useEffect(() => {
     if (!orderNumericId) return;
 
+    let disposed = false;
     let unsubscribe: (() => void) | undefined;
     signalRService
       .connectOrderHub()
       .then(() => {
+        if (disposed) return;
         signalRService.joinOrder(orderNumericId);
         unsubscribe = signalRService.onOrderStatusUpdated((event: OrderStatusEvent) => {
           if (event.orderId === orderNumericId) {
@@ -160,7 +187,9 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
             }
             // Authoritative re-fetch of complete order details (captain assignment, delivery timestamps, driver details)
             apiClient
-              .get<any>(ApiEndpoints.food.orderDetail(orderNumericId))
+              .get<any>(ApiEndpoints.food.orderDetail(orderNumericId), {
+                headers: { 'Cache-Control': 'no-cache' },
+              })
               .then((res) => {
                 const refreshed = res.data?.data || res.data;
                 if (refreshed) {
@@ -183,6 +212,7 @@ export const FoodOrderTrackingScreen: React.FC<FoodOrderTrackingScreenProps> = (
       .catch(() => {});
 
     return () => {
+      disposed = true;
       if (orderNumericId) {
         signalRService.leaveOrder(orderNumericId);
       }

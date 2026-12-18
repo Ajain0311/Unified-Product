@@ -226,13 +226,26 @@ public class MarketplaceController : ControllerBase
     /// Minimal Action Endpoint for Marketplace Listings: ADD, EDIT, DELETE, STATUS
     /// </summary>
     [HttpPost("listings")]
-    public async Task<ActionResult<ApiResponse<ListingSummaryDto>>> ManageListing([FromBody] ListingActionRequest request)
+    public Task<ActionResult<ApiResponse<ListingSummaryDto>>> ManageListing([FromBody] ListingActionRequest request) =>
+        AssignmentLock.RunAsync(_db, () => ManageListingCore(request));
+
+    private async Task<ActionResult<ApiResponse<ListingSummaryDto>>> ManageListingCore(ListingActionRequest request)
     {
         var currentUserId = GetCurrentUserId();
         if (!currentUserId.HasValue)
             return Unauthorized(ApiResponse<ListingSummaryDto>.Fail("Authentication required"));
 
         var userId = currentUserId.Value;
+
+        await using var sale = request.Id.HasValue && !string.Equals(request.Action, "ADD", StringComparison.OrdinalIgnoreCase)
+            ? await AssignmentLock.AcquireAsync(_db, $"listing:{request.Id.Value}") : null;
+        var offers = request.Id.HasValue
+            ? await _db.MarketplaceOffers.Where(o => o.ListingId == request.Id.Value &&
+                (o.Status == OfferStatus.Accepted || o.Status == OfferStatus.Pending)).ToListAsync()
+            : new List<MarketplaceOffer>();
+        var accepted = offers.Where(o => o.Status == OfferStatus.Accepted).ToList();
+        if (accepted.Count > 0 && !string.Equals(request.Action, "STATUS", StringComparison.OrdinalIgnoreCase))
+            return Conflict(ApiResponse<ListingSummaryDto>.Fail("Cancel the accepted offer before changing this listing."));
 
         switch (request.Action?.ToUpperInvariant())
         {
@@ -459,6 +472,7 @@ public class MarketplaceController : ControllerBase
 
                 await _db.SaveChangesAsync();
 
+                if (sale != null) await sale.CommitAsync();
                 return Ok(ApiResponse<ListingSummaryDto>.Ok(new ListingSummaryDto
                 {
                     Id = listingToEdit.Id,
@@ -487,6 +501,7 @@ public class MarketplaceController : ControllerBase
                 if (listingToDelete.UserId != userId && !User.IsInRole(RoleNames.Admin))
                     return Forbid();
 
+                foreach (var pending in offers) pending.Status = OfferStatus.Rejected;
                 listingToDelete.IsActive = false;
                 listingToDelete.Status = ListingStatus.Removed;
                 listingToDelete.UpdatedAt = DateTime.UtcNow;
@@ -499,6 +514,7 @@ public class MarketplaceController : ControllerBase
                 }
                 await _db.SaveChangesAsync();
 
+                if (sale != null) await sale.CommitAsync();
                 return Ok(ApiResponse<ListingSummaryDto>.Ok(null!, "Listing removed successfully"));
 
             case "STATUS":
@@ -519,6 +535,11 @@ public class MarketplaceController : ControllerBase
                     return Ok(ApiResponse<ListingSummaryDto>.Ok(null!, "Sale already recorded"));
                 if (!listingStatus.IsActive || listingStatus.Status != ListingStatus.Active)
                     return Conflict(ApiResponse<ListingSummaryDto>.Fail("Only active listings can be sold"));
+                if (accepted.Count > 1 || accepted.SingleOrDefault()?.Id != request.OfferId)
+                    return Conflict(ApiResponse<ListingSummaryDto>.Fail("Review the accepted offer before confirming handover."));
+                var soldPrice = accepted.SingleOrDefault()?.OfferedPrice ?? listingStatus.Price;
+                foreach (var pending in offers.Where(o => o.Status == OfferStatus.Pending))
+                    pending.Status = OfferStatus.Rejected;
                 listingStatus.Status = newStatus;
                 listingStatus.UpdatedAt = DateTime.UtcNow;
 
@@ -532,17 +553,17 @@ public class MarketplaceController : ControllerBase
                     {
                         var commissionRate = await SuperApp.API.Services.HotelCommissionLedgerService.ResolveMarketplaceCommissionRateAsync(_db);
                         var minFee = await SuperApp.API.Services.HotelCommissionLedgerService.ResolveMarketplaceMinFeeAsync(_db);
-                        var commissionAmount = Math.Round(listingStatus.Price * (commissionRate / 100m), 2);
-                        if (commissionAmount < minFee && listingStatus.Price > 0) commissionAmount = minFee;
+                        var commissionAmount = Math.Round(soldPrice * (commissionRate / 100m), 2);
+                        if (commissionAmount < minFee && soldPrice > 0) commissionAmount = minFee;
 
                         _db.MarketplaceCommissionLedgers.Add(new MarketplaceCommissionLedger
                         {
                             ListingId = listingStatus.Id,
                             SellerId = listingStatus.UserId,
-                            SoldPrice = listingStatus.Price,
+                            SoldPrice = soldPrice,
                             CommissionRatePercent = commissionRate,
                             CommissionAmount = commissionAmount,
-                            NetSellerProceeds = Math.Max(0, listingStatus.Price - commissionAmount),
+                            NetSellerProceeds = Math.Max(0, soldPrice - commissionAmount),
                             Status = "PENDING",
                             CreatedAt = DateTime.UtcNow
                         });
@@ -555,6 +576,7 @@ public class MarketplaceController : ControllerBase
                     return Conflict(ApiResponse<ListingSummaryDto>.Fail("Listing changed. Refresh before retrying."));
                 }
 
+                if (sale != null) await sale.CommitAsync();
                 return Ok(ApiResponse<ListingSummaryDto>.Ok(null!, $"Status updated to {listingStatus.Status}"));
 
             default:
@@ -801,7 +823,10 @@ public class MarketplaceController : ControllerBase
     /// Create or update an offer on a marketplace listing
     /// </summary>
     [HttpPost("listings/{id:long}/offer")]
-    public async Task<ActionResult<ApiResponse<OfferDto>>> MakeOffer(long id, [FromBody] CreateOfferRequest request)
+    public Task<ActionResult<ApiResponse<OfferDto>>> MakeOffer(long id, [FromBody] CreateOfferRequest request) =>
+        AssignmentLock.RunAsync(_db, () => MakeOfferCore(id, request));
+
+    private async Task<ActionResult<ApiResponse<OfferDto>>> MakeOfferCore(long id, CreateOfferRequest request)
     {
         var currentUserId = GetCurrentUserId();
         if (!currentUserId.HasValue)
@@ -811,6 +836,10 @@ public class MarketplaceController : ControllerBase
 
         if (request.OfferedPrice <= 0)
             return BadRequest(ApiResponse<OfferDto>.Fail("Offered price must be greater than zero"));
+
+        await using var reservation = await AssignmentLock.AcquireAsync(_db, $"listing:{id}");
+        if (await _db.MarketplaceOffers.AnyAsync(o => o.ListingId == id && o.Status == OfferStatus.Accepted))
+            return Conflict(ApiResponse<OfferDto>.Fail("This item is already reserved."));
 
         var listing = await _db.MarketplaceListings
             .Include(l => l.User)
@@ -855,6 +884,7 @@ public class MarketplaceController : ControllerBase
 
         await _db.SaveChangesAsync();
 
+        if (reservation != null) await reservation.CommitAsync();
         // Notify seller
         try
         {
@@ -969,7 +999,7 @@ public class MarketplaceController : ControllerBase
                 SellerName = o.Seller.FullName ?? "Seller",
                 OfferedPrice = o.OfferedPrice,
                 Message = o.Message,
-                Status = o.Status,
+                Status = o.Status == OfferStatus.Accepted && o.Listing.Status == ListingStatus.Sold ? "COMPLETED" : o.Status,
                 CreatedAt = o.CreatedAt
             })
             .ToListAsync();
@@ -981,7 +1011,10 @@ public class MarketplaceController : ControllerBase
     /// Update offer status (ACCEPT or REJECT by seller, CANCEL by buyer)
     /// </summary>
     [HttpPut("offers/{id:long}/status")]
-    public async Task<ActionResult<ApiResponse<OfferDto>>> UpdateOfferStatus(long id, [FromBody] UpdateOfferStatusRequest request)
+    public Task<ActionResult<ApiResponse<OfferDto>>> UpdateOfferStatus(long id, [FromBody] UpdateOfferStatusRequest request) =>
+        AssignmentLock.RunAsync(_db, () => UpdateOfferStatusCore(id, request));
+
+    private async Task<ActionResult<ApiResponse<OfferDto>>> UpdateOfferStatusCore(long id, UpdateOfferStatusRequest request)
     {
         var currentUserId = GetCurrentUserId();
         if (!currentUserId.HasValue)
@@ -989,6 +1022,8 @@ public class MarketplaceController : ControllerBase
 
         var userId = currentUserId.Value;
 
+        var listingId = await _db.MarketplaceOffers.Where(o => o.Id == id).Select(o => o.ListingId).FirstOrDefaultAsync();
+        await using var decision = await AssignmentLock.AcquireAsync(_db, $"listing:{listingId}");
         var offer = await _db.MarketplaceOffers
             .Include(o => o.Listing)
             .Include(o => o.Buyer)
@@ -997,6 +1032,12 @@ public class MarketplaceController : ControllerBase
 
         if (offer == null)
             return NotFound(ApiResponse<OfferDto>.Fail("Offer not found"));
+
+        if (!offer.Listing.IsActive || offer.Listing.Status != ListingStatus.Active)
+            return Conflict(ApiResponse<OfferDto>.Fail("This listing is closed."));
+        if (offer.Status != OfferStatus.Pending && !(offer.Status == OfferStatus.Accepted &&
+            string.Equals(request.Status, OfferStatus.Cancelled, StringComparison.OrdinalIgnoreCase)))
+            return Conflict(ApiResponse<OfferDto>.Fail("This offer has already been processed."));
 
         var status = request.Status?.Trim().ToUpperInvariant() ?? string.Empty;
         if (status != OfferStatus.Accepted && status != OfferStatus.Rejected && status != OfferStatus.Cancelled)
@@ -1007,10 +1048,19 @@ public class MarketplaceController : ControllerBase
             if (offer.SellerId != userId && !User.IsInRole(RoleNames.Admin))
                 return Forbid();
 
+            if (status == OfferStatus.Accepted)
+            {
+                var others = await _db.MarketplaceOffers.Where(o => o.ListingId == listingId && o.Id != id &&
+                    (o.Status == OfferStatus.Pending || o.Status == OfferStatus.Accepted)).ToListAsync();
+                if (others.Any(o => o.Status == OfferStatus.Accepted))
+                    return Conflict(ApiResponse<OfferDto>.Fail("Item already reserved."));
+                foreach (var other in others) other.Status = OfferStatus.Rejected;
+            }
             offer.Status = status;
             offer.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
 
+            if (decision != null) await decision.CommitAsync();
             // Notify buyer
             try
             {
@@ -1033,15 +1083,13 @@ public class MarketplaceController : ControllerBase
         }
         else if (status == OfferStatus.Cancelled)
         {
-            if (offer.BuyerId != userId && !User.IsInRole(RoleNames.Admin))
+            if (offer.BuyerId != userId && !(offer.SellerId == userId && offer.Status == OfferStatus.Accepted) && !User.IsInRole(RoleNames.Admin))
                 return Forbid();
-
-            if (offer.Status != OfferStatus.Pending)
-                return BadRequest(ApiResponse<OfferDto>.Fail("Only PENDING offers can be cancelled"));
 
             offer.Status = OfferStatus.Cancelled;
             offer.UpdatedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+            if (decision != null) await decision.CommitAsync();
         }
 
         return Ok(ApiResponse<OfferDto>.Ok(new OfferDto

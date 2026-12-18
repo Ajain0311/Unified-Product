@@ -237,7 +237,10 @@ export const ListingDetailScreen: React.FC = () => {
         offeredPrice: price,
       });
       setShowOfferModal(false);
-      Alert.alert('Offer Sent', `Offer of ₹${price} sent to ${detail.sellerName || 'seller'}.`);
+      Alert.alert(
+        'Offer Sent',
+        `Offer of ₹${price} sent to ${detail.sellerName || 'seller'}. Track it in Activity → Marketplace.`,
+      );
     } catch (err: any) {
       if (isAuthenticationError(err)) {
         useAuthModalStore.getState().openAuthModal({

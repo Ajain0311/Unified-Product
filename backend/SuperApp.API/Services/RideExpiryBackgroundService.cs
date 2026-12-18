@@ -80,8 +80,7 @@ public class RideExpiryBackgroundService : BackgroundService
 
         foreach (var ride in expiredRides)
         {
-            ride.Status = RideStatus.Expired;
-            ride.UpdatedAt = now;
+            if (!await RideExpiryService.TryExpireAsync(db, ride, now, cancellationToken)) continue;
             count++;
 
             // Broadcast to customer tracking screen

@@ -90,6 +90,7 @@ class DriverService {
   async getAvailableRides(): Promise<DriverRideItem[]> {
     const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(
       ApiEndpoints.driver.availableRides,
+      { headers: { 'Cache-Control': 'no-cache' } },
     );
     return res.data || [];
   }
@@ -97,6 +98,7 @@ class DriverService {
   async getActiveRide(): Promise<any | null> {
     const res = await apiClient.get<{ success: boolean; data: any }>(
       ApiEndpoints.driver.activeRide,
+      { headers: { 'Cache-Control': 'no-cache' } },
     );
     return res.data;
   }
@@ -145,6 +147,7 @@ class DriverService {
   async getAvailableFoodOrders(): Promise<any[]> {
     const res = await apiClient.get<{ success: boolean; data: any[] } | any[]>(
       ApiEndpoints.driver.availableFood,
+      { headers: { 'Cache-Control': 'no-cache' } },
     );
     const list = Array.isArray(res) ? res : res?.data;
     return Array.isArray(list) ? list : [];
@@ -153,6 +156,7 @@ class DriverService {
   async getActiveFoodOrder(): Promise<any | null> {
     const res = await apiClient.get<{ success: boolean; data: any } | any>(
       ApiEndpoints.driver.activeFood,
+      { headers: { 'Cache-Control': 'no-cache' } },
     );
     if (!res) return null;
     if (typeof res === 'object' && 'data' in res) return res.data ?? null;

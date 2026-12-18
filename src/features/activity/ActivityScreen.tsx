@@ -1,3 +1,4 @@
+import { OfferHistory } from '../marketplace/OfferHistory';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useMemo, useCallback } from 'react';
 import {
@@ -380,6 +381,7 @@ export const ActivityScreen: React.FC = () => {
 
         {activeTab === 2 && (
           <FlatList
+            ListHeaderComponent={<OfferHistory />}
             data={listings}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listContent}

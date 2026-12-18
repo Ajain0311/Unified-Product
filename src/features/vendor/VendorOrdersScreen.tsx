@@ -46,7 +46,11 @@ export const VendorOrdersScreen: React.FC = () => {
     const timer = setTimeout(() => {
       void loadOrders();
     }, 0);
-    return () => clearTimeout(timer);
+    const poll = setInterval(loadOrders, 15000);
+    return () => {
+      clearTimeout(timer);
+      clearInterval(poll);
+    };
   }, [loadOrders]);
 
   // Real-time kitchen orders & single-accept synchronization
@@ -242,7 +246,7 @@ export const VendorOrdersScreen: React.FC = () => {
             </TouchableOpacity>
           )}
 
-          {status === 'READY' && (
+          {!item.driverId && status === 'READY' && (
             <TouchableOpacity
               style={[styles.statusBtn, { backgroundColor: '#8B5CF6' }]}
               disabled={isUpdating}
@@ -255,7 +259,7 @@ export const VendorOrdersScreen: React.FC = () => {
               )}
             </TouchableOpacity>
           )}
-          {status === 'PICKED_UP' && (
+          {!item.driverId && status === 'PICKED_UP' && (
             <TouchableOpacity
               style={[styles.statusBtn, { backgroundColor: '#10B981' }]}
               disabled={isUpdating}

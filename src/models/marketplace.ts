@@ -102,6 +102,6 @@ export interface MarketplaceOffer {
   sellerName: string;
   offeredPrice: number;
   message?: string | null;
-  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED' | 'COMPLETED';
   createdAt: string;
 }

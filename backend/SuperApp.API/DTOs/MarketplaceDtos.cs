@@ -54,6 +54,7 @@ public class ListingActionRequest
 {
     public string Action { get; set; } = "ADD"; // ADD, EDIT, DELETE, STATUS
     public long? Id { get; set; }
+    public long? OfferId { get; set; }
     public int? CategoryId { get; set; }
     public string? Title { get; set; }
     public string? Description { get; set; }

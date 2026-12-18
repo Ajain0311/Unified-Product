@@ -1,3 +1,4 @@
+import { OfferHistory } from '../marketplace/OfferHistory';
 import React, { useState, useCallback } from 'react';
 import {
   View,
@@ -245,6 +246,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
         </View>
       ) : activeTab === 'LISTINGS' ? (
         <FlatList
+          ListHeaderComponent={<OfferHistory sellerOnly onSold={loadData} />}
           data={listings}
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderListing}
