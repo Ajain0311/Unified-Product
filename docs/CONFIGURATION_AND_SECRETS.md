@@ -24,7 +24,7 @@ This document details all configuration keys, environment variables, push notifi
 | `SMS_TEMPLATE_ID` | DLT approved SMS template identifier | `1407177633307627182` |
 | `OTP_PROVIDER` | Gateway provider (`BIGB`) | `BIGB` |
 | `OTP_TEST_MODE` | Accept deterministic test OTP (`false` in production) | `false` |
-| `TEST_OTP` | Fallback OTP code for local dev only | `123456` |
+| `TEST_OTP` | Fallback OTP code for local dev only | `<TEST_CREDENTIAL>` |
 
 ### C. Database & Security
 

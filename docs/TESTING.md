@@ -21,7 +21,7 @@ To ensure regression-free feature development and complete parity with `SuperApp
 |---|---|---|
 | **Fare Estimation Tests** | `RideFareEngine` | Bike, Auto, Cab calculations; minimum base fare; night surge multipliers |
 | **Coupon Calculation Tests** | `CouponEngine` | Percentage discount, flat discount, minimum cart value thresholds, maximum discount caps |
-| **Auth & Dual-Mode Tests** | `TokenService`, `IOtpService` | JWT token generation, claim validation, test OTP `123456` verification, token refresh |
+| **Auth & Dual-Mode Tests** | `TokenService`, `IOtpService` | JWT token generation, claim validation, test OTP `<TEST_CREDENTIAL>` verification, token refresh |
 | **Food Order Lifecycle Tests** | `FoodOrder` state machine | Valid transitions (`Placed` -> `Accepted` -> `Ready` -> `Delivered`); illegal transitions (`Delivered` -> `Cancelled`) |
 | **Payment Verification Tests** | `IPaymentService` | Dual-mode signature verification (Test mode vs Razorpay HMAC SHA256 live) |
 | **Role Applications Tests** | `RoleApplicationService` | Driver & Vendor application submissions, approval and rejection flows |

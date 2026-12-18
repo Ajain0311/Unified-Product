@@ -475,7 +475,7 @@ ALTER TABLE payments ADD CONSTRAINT chk_payments_module
 ## 5. Seed Data & Test Credentials
 
 The database is provisioned with non-destructive initial fixtures:
-- **Admin Account**: Mobile `9999999999`, Password `Admin@123`, Roles `ADMIN`, `CUSTOMER`.
-- **Multi-Role Test Account**: Mobile `6375002348` / `9876543210`, Roles `CUSTOMER`, `DRIVER`, `RESTAURANT_OWNER`, `MARKETPLACE_SELLER`.
+- **Admin Account**: Mobile `<TEST_MOBILE>`, Password `<TEST_CREDENTIAL>`, Roles `ADMIN`, `CUSTOMER`.
+- **Multi-Role Test Account**: Mobile `<TEST_MOBILE>` / `9876543210`, Roles `CUSTOMER`, `DRIVER`, `RESTAURANT_OWNER`, `MARKETPLACE_SELLER`.
 - **Primary Assigned Restaurant**: `Meghana Foods (Special Biryani)` (ID `1`, `is_active = true`), mapped to user `6375002348` via `restaurant_users`.
 - **Driver Profile**: Driver linked to vehicle `Splendor Plus` (`KA-01-EQ-9876`).

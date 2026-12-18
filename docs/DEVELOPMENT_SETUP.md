@@ -72,7 +72,7 @@ The backend is configured in `backend/SuperApp.API/appsettings.Development.json`
 ```json
 {
   "ConnectionStrings": {
-    "DefaultConnection": "Host=aws-0-ap-south-1.pooler.supabase.com;Port=6543;Database=postgres;Username=postgres.your_user;Password=your_password;SSL Mode=Require;Trust Server Certificate=true"
+    "DefaultConnection": "Host=aws-0-ap-south-1.pooler.supabase.com;Port=6543;Database=postgres;Username=postgres.your_user;Password=<CONFIGURE_SECURELY>;SSL Mode=Require;Trust Server Certificate=true"
   },
   "JwtSettings": {
     "SecretKey": "SuperAppSecretKeyForDevelopmentTestingOnlyMustBeLongerThan256Bits!",
@@ -110,8 +110,8 @@ The database comes pre-configured with test users for rapid development:
 
 | Persona | Phone Number | Auth Mechanism | Roles |
 |---|---|---|---|
-| **Multi-Role Citizen** | `6375002348` | OTP: `123456` | `CUSTOMER`, `DRIVER`, `RESTAURANT_OWNER`, `MARKETPLACE_SELLER` |
-| **Super Administrator** | `9999999999` | Password: `AdminPassword123!` | `ADMIN`, `CUSTOMER` |
+| **Multi-Role Citizen** | `6375002348` | OTP: `<TEST_CREDENTIAL>` | `CUSTOMER`, `DRIVER`, `RESTAURANT_OWNER`, `MARKETPLACE_SELLER` |
+| **Super Administrator** | `9999999999` | Password: <CONFIGURE_SECURELY> | `ADMIN`, `CUSTOMER` |
 
 ---
 

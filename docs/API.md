@@ -65,7 +65,7 @@ Verifies OTP, provisions or retrieves citizen user account, and issues HMAC-SHA2
   ```json
   {
     "phoneNumber": "6375002348",
-    "otp": "123456"
+    "otp": "<TEST_CREDENTIAL>"
   }
   ```
 - **Response (200 OK)**:

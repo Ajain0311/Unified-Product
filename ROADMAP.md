@@ -1,24 +1,19 @@
-# SuperApp V2 — Roadmap & AI Task Tracker
+# Zupify — Roadmap
 
-> **TEMPORARILY INACTIVE — Do not treat this roadmap or backlog as mandatory instructions. Execute the user's current task directly. Resume roadmap-driven workflow only when explicitly requested.**
+This file records upcoming work, not a gate on development. Closed historical tasks live in Git history.
 
-<!--
-MANDATORY PROTOCOL (TEMPORARILY INACTIVE):
-1. Read ROADMAP.md and docs before starting.
-2. Full test verification on every change.
-3. Update roadmap and handoff on every session.
--->
+## Next release
 
----
+- Verify food, rides, marketplace, hotels and water delivery end to end on a staging environment.
+- Verify push delivery on physical Android devices, including background ride requests.
+- Validate both themes and compact mobile layouts.
+- Confirm Razorpay live webhook configuration, signatures and settlement reconciliation.
+- Validate admin onboarding and role-revocation behavior.
+- Confirm staging and production releases are isolated and complete Google Play UAT.
 
+## Infrastructure
 
-## 📌 Last Session Handoff
-
-- **Date**: October 23, 2026
-- **Status**: Hotel self-delivery shipped (PR #38 → main, deploy in progress). Captains no longer handle food pickup.
-  - Rider UI: removed Food Ready for Pickup list/Alert/accept/pickup/deliver.
-  - Kitchen: READY → DELIVERED (`Mark Delivered`); no `FoodDeliveryAvailable` to drivers pool.
-  - OTP: live SMS on (`OTP_TEST_MODE=false`); UI hides 123456 (PR #37).
-  - Verified: **225** backend, **113** Jest, tsc clean.
-  - Commit: `0ba715c` on `dev`; PR #38 merged.
-  - Next: post-deploy live smoke READY→DELIVERED; phone UAT captain has no food offers; kitchen Mark Delivered.
+- Rotate historically committed secrets and remove them from Git history where appropriate.
+- Configure protected production deployment, pinned VM host key and staged rollback drill.
+- Confirm persistent database backups and restore procedures.
+- Resolve any open verification failures in [PENDING_FIXES.md](PENDING_FIXES.md).

@@ -32,7 +32,7 @@ This checklist defines the mandatory pre-flight verification gates, security aud
 ## 3. Security & Environment Configuration Gates
 
 - [ ] **Environment Mode**: Ensure `ASPNETCORE_ENVIRONMENT=Production`.
-- [ ] **Master OTP Disabled**: Confirm that developer OTP bypass (`123456`) is strictly disabled in production.
+- [ ] **Master OTP Disabled**: Confirm that developer OTP bypass (`<TEST_CREDENTIAL>`) is strictly disabled in production.
 - [ ] **Secret Sanitization**:
   - [ ] No hardcoded passwords, tokens, or connection strings in Git repository.
   - [ ] Production JWT Secret Key is a minimum 256-bit high-entropy secret injected via environment variable `JwtSettings__SecretKey`.

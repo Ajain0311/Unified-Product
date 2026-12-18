@@ -79,7 +79,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Maintained single React Native + Expo codebase dynamically adapting across `CUSTOMER`, `ADMIN`, `DRIVER`, `RESTAURANT_OWNER`, and `MARKETPLACE_SELLER` modes.
   - No added Redis, RabbitMQ, Kafka, Hangfire, microservices, or secondary databases.
   - Backend source of truth using existing relational tables (`Users`, `Roles`, `UserRoles`).
-  - Pre-seeded multi-role test users: `6375002348` (Citizen, Driver, Restaurant Owner, Marketplace Seller) and `9999999999` (Admin, Citizen).
+  - Pre-seeded multi-role test users: `<TEST_MOBILE>` (Citizen, Driver, Restaurant Owner, Marketplace Seller) and `9999999999` (Admin, Citizen).
 - **Backend Driver Controller & Real-Time Hubs**:
   - Implemented `DriverController.cs` with 12 endpoints: `profile`, `toggle-online`, `available-rides`, `active-ride`, `rides/{id}/accept`, `rides/{id}/arriving`, `rides/{id}/start` (4-digit OTP), `rides/{id}/complete`, `rides/{id}/cancel`, `location`, `history`, `earnings`.
   - Added `JoinDriversPool` and `LeaveDriversPool` to `RideTrackingHub.cs`.
@@ -115,7 +115,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Dynamic OTP SMS Service Integration**:
   - Implemented `ISmsService.cs`, `BigBSmsService.cs`, and `BigBOtpService.cs` integrated with BIGB SMS gateway (`https://api.bigb.in/sms/send`).
   - Implemented dynamic OTP code interpolation for template `1407177633307627182` with 3-minute validity.
-  - Preserved non-production dev fallback master OTP `123456`.
+  - Preserved non-production dev fallback master OTP `<TEST_CREDENTIAL>`.
   - Added unit test suite `BigBSmsServiceTests.cs` (7 tests, all passing).
 - **Admin Password Hash Self-Healing**:
   - Added automatic BCrypt reconciliation in `AuthController.AdminLogin` to heal legacy migration hash mismatches in Supabase PostgreSQL upon successful credential authentication.
@@ -290,7 +290,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Screens & Navigation**:
   - `SplashScreen.tsx`: Animated rocket pulse and authentication check.
   - `PhoneEntryScreen.tsx`: +91 mobile input and OTP trigger.
-  - `OtpVerificationScreen.tsx`: 6-digit PIN boxes with dev OTP hint `123456`.
+  - `OtpVerificationScreen.tsx`: 6-digit PIN boxes with dev OTP hint `<TEST_CREDENTIAL>`.
   - `HomeScreen.tsx`: In-transit ride card, 50% off food banner, modules grid, and deals carousel.
   - `FoodHomeScreen.tsx`: Food discovery with search, category pills, filter chips, and restaurant cards.
   - `RestaurantDetailScreen.tsx`: Menu accordion, dishes, customization modal, and cart bar.

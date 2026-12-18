@@ -33,7 +33,7 @@ Development, staging testing, and CI verification require executing full order, 
 
 ### Decision
 1. **Payments**: Support dual mode via `PaymentMode: Test` vs `PaymentMode: Live`. In `Test` mode, `MockPaymentService` generates deterministic mock payment signatures and successful payment states. In `Live` mode, `RazorpayPaymentService` performs authentic cryptographic HMAC-SHA256 signature verification.
-2. **OTP / SMS**: Support dual mode via `OtpMode: Test` vs `OtpMode: Live`. In `Test` mode, OTP `123456` is universally accepted for any registered phone number, unblocking automated integration tests and QA walkthroughs.
+2. **OTP / SMS**: Support dual mode via `OtpMode: Test` vs `OtpMode: Live`. In `Test` mode, OTP `<TEST_CREDENTIAL>` is universally accepted for any registered phone number, unblocking automated integration tests and QA walkthroughs.
 
 ### Consequences
 - **Positive**: Seamless local and CI testing without external SMS/payment credentials. Production environments enforce live validation automatically when configured with live keys.
