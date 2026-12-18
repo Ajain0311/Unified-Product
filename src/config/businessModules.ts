@@ -35,7 +35,7 @@ export interface BusinessModuleConfig {
   isReady: boolean;
   isEnabled: boolean;
   category: ModuleCategory;
-  rolesAllowed?: Array<'CUSTOMER' | 'DRIVER' | 'VENDOR' | 'SELLER' | 'ADMIN'>;
+  rolesAllowed?: ('CUSTOMER' | 'DRIVER' | 'VENDOR' | 'SELLER' | 'ADMIN')[];
   layoutVariant?: 'grid' | 'featured' | 'compact';
 }
 

@@ -17,7 +17,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const DriverEarningsScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [earnings, setEarnings] = useState<DriverEarnings | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -37,7 +37,8 @@ export const DriverEarningsScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadEarnings();
+    const timer = setTimeout(() => { void loadEarnings(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadEarnings]);
 
   if (isLoading) {
@@ -78,7 +79,7 @@ export const DriverEarningsScreen: React.FC = () => {
         {/* Primary Today's Earnings Card */}
         <View style={styles.heroCard}>
           <View style={styles.heroTopRow}>
-            <Text style={styles.heroLabel}>TODAY'S EARNINGS</Text>
+            <Text style={styles.heroLabel}>TODAY&apos;S EARNINGS</Text>
             <View style={styles.settledBadge}>
               <Text style={styles.settledBadgeText}>DAILY SETTLED</Text>
             </View>

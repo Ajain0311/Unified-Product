@@ -53,7 +53,8 @@ export const MyBusinessRequestsScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchRequests();
+    const timer = setTimeout(() => { void fetchRequests(); }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const getStatusBadge = (status: string) => {

@@ -19,7 +19,7 @@ import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { mapHotelCommission, mapSettlementBatch, money } from './adminFinanceMappers';
 
 export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [hotels, setHotels] = useState<ReturnType<typeof mapHotelCommission>[]>([]);
   const [batches, setBatches] = useState<ReturnType<typeof mapSettlementBatch>[]>([]);
   const [activeTab, setActiveTab] = useState<'RESTAURANTS' | 'BATCHES'>('RESTAURANTS');
@@ -62,7 +62,8 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
   }, []);
 
   useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => { void fetchData(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   const openRateModal = (h: ReturnType<typeof mapHotelCommission>) => {

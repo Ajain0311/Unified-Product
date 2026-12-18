@@ -55,7 +55,7 @@ const AUDIENCE_OPTIONS = [
 ];
 
 export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
 
   const [activeTab, setActiveTab] = useState<'COMPOSE' | 'HISTORY'>('COMPOSE');
   const [loading, setLoading] = useState(false);
@@ -67,8 +67,8 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
   const [imageUrl, setImageUrl] = useState('');
   const [deepLink, setDeepLink] = useState('MainTabs');
   const [selectedAudiences, setSelectedAudiences] = useState<string[]>(['ALL_CUSTOMERS']);
-  const [isScheduled, setIsScheduled] = useState(false);
-  const [scheduleDelayHours, setScheduleDelayHours] = useState('2');
+  const [isScheduled] = useState(false);
+  const [scheduleDelayHours] = useState('2');
 
   // History State
   const [campaigns, setCampaigns] = useState<CampaignHistoryItem[]>([]);
@@ -91,7 +91,8 @@ export const AdminPushNotificationsScreen: React.FC<{ navigation: any }> = ({ na
   }, []);
 
   useEffect(() => {
-    fetchCampaigns();
+    const timer = setTimeout(() => { void fetchCampaigns(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchCampaigns]);
 
   const toggleAudience = (id: string) => {

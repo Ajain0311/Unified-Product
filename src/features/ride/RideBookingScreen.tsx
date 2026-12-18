@@ -19,7 +19,7 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing } from '../../theme/spacing';
+import { spacing , AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 import { apiClient, createIdempotencyKey } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { locationService } from '../../services/locationService';
@@ -33,7 +33,6 @@ import { useLanguageStore } from '../../store/languageStore';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';
 import { isAuthenticationError } from '../../utils/authErrors';
-import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -188,10 +187,16 @@ export const RideBookingScreen: React.FC = () => {
     }
   }, [pickupCoords?.latitude, pickupCoords?.longitude, dropoffCoords?.latitude, dropoffCoords?.longitude]);
 
+  const [hadDropoff, setHadDropoff] = useState(Boolean(dropoffCoords));
+  if (hadDropoff !== Boolean(dropoffCoords)) {
+    setHadDropoff(Boolean(dropoffCoords));
+    if (dropoffCoords) { setNearbySuggestions([]); setIsLoadingNearby(false); }
+  }
   // Fetch dynamic nearby destination suggestions based on user GPS & real Mapbox POI search
   useEffect(() => {
     if (pickupCoords && !dropoffCoords) {
       let active = true;
+      const timer = setTimeout(() => {
       setIsLoadingNearby(true);
       mapboxService
         .getNearbySuggestions(pickupCoords)
@@ -210,11 +215,11 @@ export const RideBookingScreen: React.FC = () => {
             setIsLoadingNearby(false);
           }
         });
+      }, 0);
       return () => {
+        clearTimeout(timer);
         active = false;
       };
-    } else if (dropoffCoords) {
-      setNearbySuggestions([]);
     }
   }, [pickupCoords?.latitude, pickupCoords?.longitude, Boolean(dropoffCoords)]);
 
@@ -457,7 +462,8 @@ export const RideBookingScreen: React.FC = () => {
 
   useEffect(() => {
     if (pickupCoords && dropoffCoords) {
-      fetchEstimate(pickupCoords, pickupAddress, dropoffCoords, dropoffAddress);
+      const timer = setTimeout(() => fetchEstimate(pickupCoords, pickupAddress, dropoffCoords, dropoffAddress), 0);
+      return () => clearTimeout(timer);
     }
   }, [selectedOptions.join('|')]);
 
@@ -514,8 +520,11 @@ export const RideBookingScreen: React.FC = () => {
 
   useEffect(() => {
     if (!destination) return;
-    searchPlaces(destination, 'dropoff');
-    navigation.setParams({ destinationQuery: undefined } as never);
+    const timer = setTimeout(() => {
+      searchPlaces(destination, 'dropoff');
+      navigation.setParams({ destinationQuery: undefined } as never);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [destination]);
 
   const handleClearField = (point: 'pickup' | 'dropoff') => {

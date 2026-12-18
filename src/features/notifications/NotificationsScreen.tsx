@@ -89,20 +89,23 @@ export const NotificationsScreen: React.FC = () => {
     setRefreshing(false);
   };
 
+  const [previousAuth, setPreviousAuth] = useState(isAuthenticated);
+  if (previousAuth !== isAuthenticated) {
+    setPreviousAuth(isAuthenticated);
+    if (!isAuthenticated) setNotifications([]);
+  }
   useEffect(() => {
     notificationService.getExpoPushToken().then((token) => {
       setPushToken(token);
     });
 
-    if (!isAuthenticated) {
-      setNotifications([]);
-      return;
-    }
+    if (!isAuthenticated) return;
 
-    void fetchNotifications();
+    const timer = setTimeout(() => { void fetchNotifications(); }, 0);
 
     // Mark all notifications as read when screen is opened
     apiClient.put(ApiEndpoints.common.markAllNotificationsRead, undefined, { suppressAuthPrompt: true }).catch(() => {});
+    return () => clearTimeout(timer);
   }, [fetchNotifications, isAuthenticated]);
 
   const handleTestOrderNotification = async () => {
@@ -371,7 +374,7 @@ export const NotificationsScreen: React.FC = () => {
             <MaterialIcons name="notifications-none" size={52} color={colors.textTertiary} />
             <Text style={styles.emptyTitle}>No Notifications Yet</Text>
             <Text style={styles.emptySubtitle}>
-              You're all caught up! Order updates, ride alerts, and bazaar offers will appear here.
+              You&apos;re all caught up! Order updates, ride alerts, and bazaar offers will appear here.
             </Text>
           </View>
         }

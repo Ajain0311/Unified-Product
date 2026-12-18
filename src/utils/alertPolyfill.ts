@@ -1,4 +1,4 @@
-import { Alert, Platform } from 'react-native';
+import { Alert } from 'react-native';
 import { useAlertStore } from '../store/alertStore';
 
 /**
@@ -17,7 +17,6 @@ export const polyfillAlert = () => {
     useAlertStore.getState().showAlert(
       title,
       message,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       buttons as any,
       options
     );

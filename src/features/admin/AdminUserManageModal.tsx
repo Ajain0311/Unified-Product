@@ -38,7 +38,7 @@ export const AdminUserManageModal: React.FC<AdminUserManageModalProps> = ({
   onClose,
   onUserUpdated,
 }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [loadingRole, setLoadingRole] = useState<string | null>(null);
   const [loadingStatus, setLoadingStatus] = useState(false);
   const [newPassword, setNewPassword] = useState('');

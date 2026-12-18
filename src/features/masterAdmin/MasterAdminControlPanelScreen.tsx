@@ -30,7 +30,7 @@ type TabType = 'modules' | 'theme' | 'language' | 'settings' | 'security';
 export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScreenProps> = ({
   navigation,
 }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const switchRole = useRoleStore((s) => s.switchRole);
 
   const [activeTab, setActiveTab] = useState<TabType>('modules');
@@ -39,7 +39,7 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
   const [isSaving, setIsSaving] = useState(false);
 
   // Platform Configuration State
-  const [config, setConfig] = useState<MasterAdminPlatformConfig | null>(null);
+  const [, setConfig] = useState<MasterAdminPlatformConfig | null>(null);
   const [modules, setModules] = useState<PlatformModulePublicConfig[]>([]);
 
   // Theme State
@@ -95,7 +95,8 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
   }, [navigation]);
 
   useEffect(() => {
-    loadConfig();
+    const timer = setTimeout(() => { void loadConfig(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadConfig]);
 
   const handleRefresh = () => {

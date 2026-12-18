@@ -1,31 +1,18 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  FlatList,
-  ActivityIndicator,
-  TextInput,
-  Alert,
-  RefreshControl,
-  Platform,
-  Modal,
-} from 'react-native';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList, ActivityIndicator, TextInput, Alert, RefreshControl, Modal } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { apiClient } from '../../services/apiClient';
 import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import type { typography as Typography } from '../../theme/typography';
-import { spacing } from '../../theme/spacing';
+
 import { useAuthStore } from '../../store/authStore';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 
 type AdminTab = 'OVERVIEW' | 'USERS' | 'RESTAURANTS' | 'ORDERS' | 'RIDES' | 'BAZAAR' | 'CONFIG';
 
 export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [activeTab, setActiveTab] = useState<AdminTab>('OVERVIEW');
   const [isLoading, setIsLoading] = useState(true);
@@ -94,9 +81,15 @@ export const AdminDashboardScreen: React.FC<{ navigation: any }> = ({ navigation
     }
   }, [activeTab]);
 
-  useEffect(() => {
+  const loadKey = activeTab;
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setIsLoading(true);
-    loadData();
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => { void loadData(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const handleToggleUserStatus = async (userId: number, currentActive: boolean) => {

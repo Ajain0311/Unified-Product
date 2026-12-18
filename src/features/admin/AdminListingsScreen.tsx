@@ -26,7 +26,7 @@ interface AdminListingsScreenProps {
 }
 
 export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [tab, setTab] = useState<TabKey>('FOOD');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -67,9 +67,15 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
     }
   }, [tab, search, statusFilter]);
 
-  useEffect(() => {
+  const loadKey = JSON.stringify([tab, search, statusFilter]);
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setLoading(true);
-    load();
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => { void load(); }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const filteredHint = useMemo(() => {

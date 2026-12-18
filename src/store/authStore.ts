@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { User, SendOtpResponse, AuthResponse } from '../models/auth';
 import { storage } from '../services/storage';
-import { apiClient, ApiError } from '../services/apiClient';
+import { apiClient } from '../services/apiClient';
 import { ApiEndpoints } from '../constants/api';
 import { signalRService } from '../services/signalr';
 import { notificationService } from '../services/notificationService';

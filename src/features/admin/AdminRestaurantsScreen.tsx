@@ -25,7 +25,7 @@ interface AdminRestaurantsScreenProps {
 }
 
 export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [restaurants, setRestaurants] = useState<AdminRestaurant[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -59,8 +59,13 @@ export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ 
     }
   }, [search]);
 
-  useEffect(() => {
+  const loadKey = search;
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setIsLoading(true);
+  }
+  useEffect(() => {
     const delay = setTimeout(() => {
       fetchRestaurants();
     }, 250);
@@ -231,7 +236,7 @@ export const AdminRestaurantsScreen: React.FC<AdminRestaurantsScreenProps> = ({ 
             <View style={styles.emptyContainer}>
               <Ionicons name="restaurant-outline" size={48} color={AppColors.border} />
               <Text style={styles.emptyTitle}>No Restaurants Found</Text>
-              <Text style={styles.emptySubtitle}>Tap "+ Add" above to register a restaurant</Text>
+              <Text style={styles.emptySubtitle}>Tap &quot;+ Add&quot; above to register a restaurant</Text>
             </View>
           }
         />

@@ -18,7 +18,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const DriverRidesScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [rides, setRides] = useState<DriverRideItem[]>([]);
   const [filter, setFilter] = useState<'ALL' | 'COMPLETED' | 'CANCELLED'>('ALL');

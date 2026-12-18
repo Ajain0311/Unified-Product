@@ -29,7 +29,7 @@ const ROLE_FILTERS = [
 ];
 
 export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -55,8 +55,13 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }
     }
   }, [search, selectedRole]);
 
-  useEffect(() => {
+  const loadKey = JSON.stringify([search, selectedRole]);
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setIsLoading(true);
+  }
+  useEffect(() => {
     const delay = setTimeout(() => {
       fetchUsers();
     }, 250);

@@ -91,11 +91,15 @@ export const LocationMapPicker: React.FC<Props> = ({
     }
   }, [tokenReady]);
 
+  const canSearch = tokenReady && query.trim().length >= 2;
+  const [previousCanSearch, setPreviousCanSearch] = useState(canSearch);
+  if (previousCanSearch !== canSearch) {
+    setPreviousCanSearch(canSearch);
+    if (!canSearch) { setSuggestions([]); setSearching(false); }
+  }
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (!tokenReady || query.trim().length < 2) {
-      setSuggestions([]);
-      setSearching(false);
       return;
     }
     let current = true;

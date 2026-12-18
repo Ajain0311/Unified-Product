@@ -27,7 +27,10 @@ export const AdminFreeDevManagerScreen: React.FC = () => {
     if (health.status === 'rejected' || metrics.status === 'rejected') setError('Some diagnostics are unavailable. Check connection and retry.');
     setBusy(false);
   }, []);
-  useEffect(() => { void fetchMetrics(); }, [fetchMetrics]);
+  useEffect(() => {
+    const timer = setTimeout(() => { void fetchMetrics(); }, 0);
+    return () => clearTimeout(timer);
+  }, [fetchMetrics]);
   const metric = (label: string, value: unknown) => <View style={{ padding: 14, borderBottomWidth: 1, borderBottomColor: theme.cardBorder }} key={label}>
     <Text style={{ color: theme.textSecondary, fontSize: 13 }}>{label}</Text>
     <Text style={{ color: theme.textPrimary, fontWeight: '700', fontSize: 17, marginTop: 4 }}>{value == null ? 'Unavailable' : String(value)}</Text>

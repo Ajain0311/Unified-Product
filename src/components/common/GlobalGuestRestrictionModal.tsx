@@ -21,7 +21,7 @@ export const GlobalGuestRestrictionModal: React.FC = () => {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const activeRole = useRoleStore((s) => s.activeRole);
   const { language } = useLanguageStore();
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const openAuthModal = useAuthModalStore((s) => s.openAuthModal);
 
   // If guest browsing is permitted, user is logged in, or is master admin, do not restrict

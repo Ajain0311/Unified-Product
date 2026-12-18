@@ -27,7 +27,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const MarketplaceChatScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'MarketplaceChat'>>();
@@ -40,12 +40,12 @@ export const MarketplaceChatScreen: React.FC = () => {
     listingTitle: 'Listing',
     listingPrice: 0,
   };
-  const { listingId, sellerId, sellerName, listingTitle, listingPrice, listingImageUrl } = params;
+  const { listingId, sellerName, listingTitle, listingPrice, listingImageUrl } = params;
 
   const user = useAuthStore((s) => s.user);
   const currentUserId = user?.id ?? 0;
 
-  const [conversation, setConversation] = useState<ChatConversation | null>(null);
+  const [, setConversation] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -93,7 +93,7 @@ export const MarketplaceChatScreen: React.FC = () => {
   }, [listingId]);
 
   useEffect(() => {
-    loadConversation();
+    const initialLoad = setTimeout(() => { void loadConversation(); }, 0);
 
     // Listen for incoming messages
     const unsubscribe = signalRService.onChatMessageReceived((event: ChatMessageEvent) => {
@@ -157,6 +157,7 @@ export const MarketplaceChatScreen: React.FC = () => {
     });
 
     return () => {
+      clearTimeout(initialLoad);
       unsubscribe();
       if (activeConvIdRef.current) {
         signalRService.leaveChat(activeConvIdRef.current.toString()).catch(() => {});
@@ -203,7 +204,7 @@ export const MarketplaceChatScreen: React.FC = () => {
           )
         );
       }
-    } catch (err: any) {
+    } catch  {
       // Mark optimistic message as failed and restore text
       setMessages((prev) =>
         prev.map((m) =>

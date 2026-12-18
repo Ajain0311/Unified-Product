@@ -76,23 +76,15 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
     ];
   }, [variants]);
 
-  // Initialize addons from backend addons if present
-  const [addons, setAddons] = useState<AddonOption[]>([]);
-
-  React.useEffect(() => {
-    if (rawAddons && rawAddons.length > 0) {
-      setAddons(
-        rawAddons.map((a) => ({
-          id: a.id,
-          name: a.name,
-          price: a.price,
-          selected: Boolean(a.isDefault || a.selected),
-        }))
-      );
-    } else {
-      setAddons([]);
-    }
-  }, [rawAddons]);
+  const initialAddons = () => (rawAddons ?? []).map(a => ({
+    id: a.id, name: a.name, price: a.price, selected: Boolean(a.isDefault || a.selected),
+  }));
+  const [addons, setAddons] = useState<AddonOption[]>(initialAddons);
+  const [previousAddons, setPreviousAddons] = useState(rawAddons);
+  if (previousAddons !== rawAddons) {
+    setPreviousAddons(rawAddons);
+    setAddons(initialAddons());
+  }
 
   const portionPrice = portions[selectedPortionIndex]?.price || 0;
   const addonsTotal = addons
@@ -102,8 +94,7 @@ export const ItemCustomizationSheet: React.FC<ItemCustomizationSheetProps> = ({
   const grandTotal = (basePrice + portionPrice + addonsTotal) * quantity;
 
   const toggleAddon = (index: number) => {
-    const updated = [...addons];
-    updated[index].selected = !updated[index].selected;
+    const updated = addons.map((a, i) => i === index ? { ...a, selected: !a.selected } : a);
     setAddons(updated);
   };
 

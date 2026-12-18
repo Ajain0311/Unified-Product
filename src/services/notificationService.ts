@@ -94,7 +94,7 @@ if (Notifications?.setNotificationHandler) {
         shouldShowList: true,
       } as any),
     });
-  } catch (e) {
+  } catch  {
     // In certain testing/headless environments, setNotificationHandler may be a no-op
   }
 }

@@ -22,7 +22,7 @@ interface AdminOrdersScreenProps {
 type OrderType = 'FOOD' | 'RIDES';
 
 export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [orderType, setOrderType] = useState<OrderType>('FOOD');
   const [foodOrders, setFoodOrders] = useState<AdminFoodOrder[]>([]);
   const [rides, setRides] = useState<AdminRide[]>([]);
@@ -53,8 +53,13 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
     }
   }, [orderType, search]);
 
-  useEffect(() => {
+  const loadKey = JSON.stringify([orderType, search]);
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setIsLoading(true);
+  }
+  useEffect(() => {
     const delay = setTimeout(() => {
       fetchOrders();
     }, 250);

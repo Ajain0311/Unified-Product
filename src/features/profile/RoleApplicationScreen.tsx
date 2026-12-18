@@ -26,7 +26,7 @@ import { documentService } from '../../services/documentService';
 import { ApiEndpoints } from '../../constants/api';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { locationService } from '../../services/locationService';
-import { mapboxService, MapPlaceSuggestion, SelectedMapPlace } from '../../services/mapboxService';
+import { mapboxService, SelectedMapPlace } from '../../services/mapboxService';
 import { LocationMapPicker } from '../../components/maps/LocationMapPicker';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';

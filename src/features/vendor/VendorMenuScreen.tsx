@@ -55,7 +55,7 @@ function discountedPrice(base: number, discount: number): number {
 }
 
 export const VendorMenuScreen: React.FC = () => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [categories, setCategories] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -82,7 +82,8 @@ export const VendorMenuScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadMenu();
+    const timer = setTimeout(() => { void loadMenu(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadMenu]);
 
   const previewDiscount = useMemo(() => {

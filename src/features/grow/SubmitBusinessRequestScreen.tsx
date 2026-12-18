@@ -32,7 +32,7 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
   const [category, setCategory] = useState(route.params?.defaultCategory || '');
   const [businessName, setBusinessName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
+  const [contactEmail] = useState('');
   const [location, setLocation] = useState('');
   const [estimatedVolume, setEstimatedVolume] = useState('');
   const [description, setDescription] = useState('');

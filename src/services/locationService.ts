@@ -1,7 +1,7 @@
 import * as Location from 'expo-location';
 import { Linking, Platform } from 'react-native';
 import { mapboxService } from './mapboxService';
-import { CHITTORGARH_SERVICE_REGION, MANDPHIYA_SERVICE_CENTER } from '../config/serviceRegion';
+import { MANDPHIYA_SERVICE_CENTER } from '../config/serviceRegion';
 
 export type LocationPermissionStatus = 'granted' | 'denied' | 'undetermined';
 

@@ -1,6 +1,9 @@
 import { AppEnvironment } from '../config/environment';
 import { apiClient } from './apiClient';
 
+import { Platform } from 'react-native';
+import * as ImageManipulator from 'expo-image-manipulator';
+
 export interface StoredDocument {
   documentNo: string;
   documentName: string;
@@ -14,9 +17,6 @@ function absoluteImageUrl(path: string): string {
   const origin = AppEnvironment.baseUrl.replace(/\/api\/?$/, '');
   return `${origin}${path.startsWith('/') ? path : `/${path}`}`;
 }
-
-import { Platform } from 'react-native';
-import * as ImageManipulator from 'expo-image-manipulator';
 
 class DocumentService {
   async upload(uri: string, fileName = 'photo.jpg', assign?: 'profile'): Promise<StoredDocument> {

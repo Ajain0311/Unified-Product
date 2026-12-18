@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Image, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StatusBar, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -44,10 +44,10 @@ export const WaterSupplierDashboardScreen: React.FC = () => {
     return true;
   };
 
-  const load = useCallback(async () => {
+  const load = useCallback(async function loadSupplier() {
     if (!useAuthStore.getState().isAuthenticated) {
       setLoading(false);
-      useAuthModalStore.getState().openAuthModal({ title: 'Supplier sign in', subtitle: 'Sign in with OTP to manage supplier onboarding and orders.', onSuccess: () => { void load(); } });
+      useAuthModalStore.getState().openAuthModal({ title: 'Supplier sign in', subtitle: 'Sign in with OTP to manage supplier onboarding and orders.', onSuccess: () => { void loadSupplier(); } });
       return;
     }
     setLoading(true);
@@ -73,7 +73,7 @@ export const WaterSupplierDashboardScreen: React.FC = () => {
         setQuotes(payload(quoteResult) || []);
       }
     } catch (error: any) {
-      if (withAuthRetry(error, () => { void load(); })) return;
+      if (withAuthRetry(error, () => { void loadSupplier(); })) return;
       if (error?.statusCode !== 404) Alert.alert('Supplier portal unavailable', error?.message || 'Please retry.');
       setSupplier(null);
     } finally { setLoading(false); }

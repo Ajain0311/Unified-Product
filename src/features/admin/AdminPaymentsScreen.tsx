@@ -41,9 +41,15 @@ export const AdminPaymentsScreen: React.FC<{ navigation: any }> = () => {
     } finally { if (id === sequence.current) setLoading(false); }
   }, [module, status]);
 
+  const filterKey = JSON.stringify([module, status]);
+  const [previousFilters, setPreviousFilters] = useState(filterKey);
+  if (previousFilters !== filterKey) {
+    setPreviousFilters(filterKey);
+    setRows([]); setMore(false); setLoading(true);
+  }
   useEffect(() => {
-    setRows([]); setMore(false); void fetchPayments();
-    return () => { sequence.current++; };
+    const timer = setTimeout(() => { void fetchPayments(); }, 0);
+    return () => { clearTimeout(timer); sequence.current++; };
   }, [fetchPayments]);
   useEffect(() => {
     let active = true;

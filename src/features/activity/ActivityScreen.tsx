@@ -1,5 +1,5 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback } from 'react';
 import {
   View,
   Text,
@@ -53,7 +53,11 @@ export const ActivityScreen: React.FC = () => {
       if (token === useAuthStore.getState().token) setPaymentError(error?.message || 'Could not load payments');
     } finally { setPaymentLoading(false); }
   }, [token]);
-  useEffect(() => { setPayments([]); }, [token]);
+  const [previousResetKey, setPreviousResetKey] = useState(token);
+  if (previousResetKey !== token) {
+    setPreviousResetKey(token);
+    setPayments([]);
+  }
   useFocusEffect(useCallback(() => { if (activeTab === 3) void loadPayments(); }, [activeTab, loadPayments]));
   const [isLoading, setIsLoading] = useState<boolean>(true);
 

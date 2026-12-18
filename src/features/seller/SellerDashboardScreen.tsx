@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -21,7 +21,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [dues, setDues] = useState<{ totalSoldValue: number; pendingFeesDue: number } | null>(null);
   const [error, setError] = useState('');
@@ -243,7 +243,7 @@ export const SellerDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
             <View style={styles.emptyBox}>
               <Ionicons name="bag-handle-outline" size={48} color={colors.textTertiary} />
               <Text style={styles.emptyTitle}>No Listings Yet</Text>
-              <Text style={styles.emptySubtitle}>Tap 'Post Ad' above to sell electronics, vehicles, or items to citizens nearby.</Text>
+              <Text style={styles.emptySubtitle}>Tap &apos;Post Ad&apos; above to sell electronics, vehicles, or items to citizens nearby.</Text>
             </View>
           }
         />

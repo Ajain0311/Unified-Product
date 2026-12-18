@@ -19,7 +19,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [dashboard, setDashboard] = useState<VendorDashboardStats | null>(null);
   const [restaurant, setRestaurant] = useState<any | null>(null);
@@ -46,7 +46,8 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => { void loadData(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const handleToggleStatus = async (val: boolean) => {
@@ -117,7 +118,7 @@ export const VendorDashboardScreen: React.FC<{ navigation: any }> = ({ navigatio
               <Ionicons name="cash" size={20} color="#F59E0B" />
             </View>
             <Text style={styles.kpiValue}>₹{dashboard?.todaySalesAmount.toFixed(0) || '0'}</Text>
-            <Text style={styles.kpiLabel}>Today's Gross Sales</Text>
+            <Text style={styles.kpiLabel}>Today&apos;s Gross Sales</Text>
           </View>
 
           <View style={styles.kpiCard}>

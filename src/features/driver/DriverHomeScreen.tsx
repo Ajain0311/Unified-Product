@@ -23,20 +23,8 @@ import { driverService, DriverProfile, DriverRideItem } from '../../services/dri
 import { signalRService } from '../../services/signalr';
 import { locationService } from '../../services/locationService';
 import { mapboxService } from '../../services/mapboxService';
-import { useRoleStore } from '../../store/roleStore';
 import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import type { typography as Typography } from '../../theme/typography';
-
-const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
-let MapboxMaps: typeof import('@rnmapbox/maps') | null = null;
-if (canUseNativeMap) {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    MapboxMaps = require('@rnmapbox/maps');
-  } catch {
-    MapboxMaps = null;
-  }
-}
 import { spacing } from '../../theme/spacing';
 import { MainTabParamList } from '../../navigation/types';
 import { shadowStyle } from '../../utils/platformStyles';
@@ -53,12 +41,22 @@ import {
   type RouteRecalcSnapshot,
 } from '../ride/rideMapUtils';
 
+const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
+let MapboxMaps: typeof import('@rnmapbox/maps') | null = null;
+if (canUseNativeMap) {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    MapboxMaps = require('@rnmapbox/maps');
+  } catch {
+    MapboxMaps = null;
+  }
+}
+
 export const DriverHomeScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
 
   const route = useRoute<RouteProp<MainTabParamList, 'DriverHome'>>();
-  const { activeRole } = useRoleStore();
   const [profile, setProfile] = useState<DriverProfile | null>(null);
   const [isOnline, setIsOnline] = useState(false);
   const [activeRide, setActiveRide] = useState<any | null>(null);
@@ -187,20 +185,23 @@ export const DriverHomeScreen: React.FC = () => {
   );
 
   // Throttled Mapbox Directions — Phase A captain→pickup, Phase B captain→destination.
-  useEffect(() => {
-    if (!activeRide || rideIsTerminal || !routeEndpoints) {
+  const routeAvailable = !(!activeRide || rideIsTerminal || !routeEndpoints);
+  const [previousRouteAvailable, setPreviousRouteAvailable] = useState(routeAvailable);
+  if (previousRouteAvailable !== routeAvailable) {
+    setPreviousRouteAvailable(routeAvailable);
+    if (!routeAvailable) {
       setRoadRouteCoordinates(null);
       setRoadRouteMeta(null);
       setRouteLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (!activeRide || rideIsTerminal || !routeEndpoints) {
       lastRouteFetchRef.current = null;
       return;
     }
 
-    if (!mapboxService.isConfigured()) {
-      setRoadRouteCoordinates(null);
-      setRoadRouteMeta(null);
-      return;
-    }
+    if (!mapboxService.isConfigured()) return;
 
     const now = Date.now();
     if (!shouldRecalculateRoute(lastRouteFetchRef.current, routeEndpoints, now)) {
@@ -208,6 +209,7 @@ export const DriverHomeScreen: React.FC = () => {
     }
 
     let isSubscribed = true;
+    const timer = setTimeout(() => {
     setRouteLoading(true);
     mapboxService
       .getDirectionsRoute(
@@ -235,7 +237,9 @@ export const DriverHomeScreen: React.FC = () => {
         if (isSubscribed) setRouteLoading(false);
       });
 
+    }, 0);
     return () => {
+      clearTimeout(timer);
       isSubscribed = false;
     };
   }, [
@@ -304,7 +308,8 @@ export const DriverHomeScreen: React.FC = () => {
   };
 
   useEffect(() => {
-    loadDriverData();
+    const timer = setTimeout(() => { void loadDriverData(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadDriverData]);
 
   // AppState listener: synchronize available rides on background-to-foreground resume
@@ -319,6 +324,28 @@ export const DriverHomeScreen: React.FC = () => {
       subscription.remove();
     };
   }, [loadDriverData]);
+
+  const acceptingRide = useRef(false);
+  const handleAcceptRide = async (rideId: number) => {
+    if (acceptingRide.current || activeRide) return;
+    acceptingRide.current = true;
+    try {
+      const updatedRide = await driverService.acceptRide(rideId);
+      setActiveRide(updatedRide);
+      setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
+      Alert.alert('Trip Accepted! 🚖', `Ride #${updatedRide.rideNumber} is now assigned to you.`);
+    } catch (e: any) {
+      setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
+      Alert.alert(
+        'Ride Unavailable',
+        e.message || 'This ride has already been accepted by another driver.'
+      );
+      await loadDriverData();
+    } finally {
+      acceptingRide.current = false;
+    }
+  };
+
 
   // Deep-link handling: if launched via push notification with a focusRideId
   useEffect(() => {
@@ -565,27 +592,6 @@ export const DriverHomeScreen: React.FC = () => {
       setIsOnline(!val);
     } finally {
       setIsTogglingDuty(false);
-    }
-  };
-
-  const acceptingRide = useRef(false);
-  const handleAcceptRide = async (rideId: number) => {
-    if (acceptingRide.current || activeRide) return;
-    acceptingRide.current = true;
-    try {
-      const updatedRide = await driverService.acceptRide(rideId);
-      setActiveRide(updatedRide);
-      setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
-      Alert.alert('Trip Accepted! 🚖', `Ride #${updatedRide.rideNumber} is now assigned to you.`);
-    } catch (e: any) {
-      setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
-      Alert.alert(
-        'Ride Unavailable',
-        e.message || 'This ride has already been accepted by another driver.'
-      );
-      await loadDriverData();
-    } finally {
-      acceptingRide.current = false;
     }
   };
 

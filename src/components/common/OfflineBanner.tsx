@@ -22,7 +22,7 @@ export const OfflineBanner: React.FC<OfflineBannerProps> = ({ onRetry }) => {
     <View style={styles.banner}>
       <MaterialIcons name="cloud-off" size={18} color="#FFFFFF" style={styles.icon} />
       <Text style={styles.message} numberOfLines={1}>
-        You're offline. Reconnecting...
+        You&apos;re offline. Reconnecting...
       </Text>
       {onRetry && (
         <TouchableOpacity style={styles.retryButton} onPress={onRetry}>

@@ -29,13 +29,13 @@ export interface VendorOrderSummary {
   notes?: string;
   estimatedDeliveryMinutes?: number;
   createdAt: string;
-  items: Array<{
+  items: {
     id: number;
     itemName: string;
     quantity: number;
     unitPrice: number;
     totalPrice: number;
-  }>;
+  }[];
 }
 
 class VendorService {

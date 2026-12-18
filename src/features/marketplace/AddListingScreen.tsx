@@ -18,16 +18,15 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
 import { ListingSummary } from '../../models/marketplace';
-import { colors } from '../../theme/colors';
+
 import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { typography } from '../../theme/typography';
-import { spacing } from '../../theme/spacing';
+import { spacing, AppRadius, AppShadows } from '../../theme/spacing';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { documentService } from '../../services/documentService';
 import { LocationService } from '../../services/locationService';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
-import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';

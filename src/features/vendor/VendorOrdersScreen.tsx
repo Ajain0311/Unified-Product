@@ -20,7 +20,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const VendorOrdersScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [orders, setOrders] = useState<VendorOrderSummary[]>([]);
   const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED'>('ALL');
@@ -41,7 +41,8 @@ export const VendorOrdersScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadOrders();
+    const timer = setTimeout(() => { void loadOrders(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadOrders]);
 
   // Real-time kitchen orders & single-accept synchronization

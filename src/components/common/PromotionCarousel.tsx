@@ -41,7 +41,7 @@ export const PromotionCarousel: React.FC<PromotionCarouselProps> = ({
   onPressBanner,
   resolveImageUrl = (url) => url,
 }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (!banners || banners.length === 0) return null;

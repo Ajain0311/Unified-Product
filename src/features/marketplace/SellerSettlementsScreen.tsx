@@ -17,7 +17,7 @@ import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { spacing } from '../../theme/spacing';
 
 export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, isDark } = useLegacyTheme();
+  const { colors } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +36,8 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => { void loadData(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const records = data?.records || [];
@@ -101,7 +102,7 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
               <Ionicons name="pricetag-outline" size={48} color="#64748B" />
               <Text style={styles.emptyTitle}>No Sold Items Yet</Text>
               <Text style={styles.emptySub}>
-                When you mark your listings as 'SOLD' after closing a deal, your sales ledger and nominal 2% platform fee will appear here.
+                When you mark your listings as &apos;SOLD&apos; after closing a deal, your sales ledger and nominal 2% platform fee will appear here.
               </Text>
             </View>
           ) : (

@@ -21,12 +21,12 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { ListingDetail } from '../../models/marketplace';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
-import { colors } from '../../theme/colors';
+
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { OfflineBanner } from '../../components/common/OfflineBanner';
+
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';
@@ -201,7 +201,8 @@ export const ListingDetailScreen: React.FC = () => {
   }, [listingId, idNum]);
 
   useEffect(() => {
-    fetchListing();
+    const timer = setTimeout(() => { void fetchListing(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchListing]);
 
   const isFav = detail?.isFavorite;

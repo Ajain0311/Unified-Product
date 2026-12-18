@@ -21,7 +21,7 @@ import { SellerDashboardScreen } from '../features/seller/SellerDashboardScreen'
 import { AddListingScreen } from '../features/marketplace/AddListingScreen';
 import { AdminPortalScreen } from '../features/admin/AdminPortalScreen';
 import { MasterAdminControlPanelScreen } from '../features/masterAdmin/MasterAdminControlPanelScreen';
-import { isModuleEnabled, useModuleEnabled } from '../config/businessModules';
+import { useModuleEnabled } from '../config/businessModules';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 

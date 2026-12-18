@@ -22,7 +22,7 @@ interface AdminDriversScreenProps {
 type DriverFilter = 'ALL' | 'VERIFIED' | 'PENDING' | 'ONLINE';
 
 export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigation }) => {
-  const { colors: AppColors, isDark } = useLegacyTheme();
+  const { colors: AppColors } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(AppColors), [AppColors]);
   const [drivers, setDrivers] = useState<AdminDriver[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -43,7 +43,8 @@ export const AdminDriversScreen: React.FC<AdminDriversScreenProps> = ({ navigati
   }, []);
 
   useEffect(() => {
-    fetchDrivers();
+    const timer = setTimeout(() => { void fetchDrivers(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchDrivers]);
 
   const handleToggleVerification = async (driver: AdminDriver) => {

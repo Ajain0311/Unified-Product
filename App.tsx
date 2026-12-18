@@ -5,18 +5,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
-import { colors } from './src/theme/colors';
+
 import { notificationService } from './src/services/notificationService';
 import { AppEnvironment } from './src/config/environment';
 import { mapboxService } from './src/services/mapboxService';
 import { configService } from './src/services/configService';
 import { polyfillAlert } from './src/utils/alertPolyfill';
 import * as SplashScreen from 'expo-splash-screen';
-
-polyfillAlert();
-try {
-  SplashScreen?.preventAutoHideAsync?.().catch(() => {});
-} catch (_) {}
 import { useAppUpdateChecker } from './src/hooks/useAppUpdateChecker';
 import { useAppTheme, useThemeStore } from './src/theme/themeStore';
 import { useLanguageStore } from './src/store/languageStore';
@@ -30,6 +25,11 @@ import { GlobalGuestRestrictionModal } from './src/components/common/GlobalGuest
 import { apiClient } from './src/services/apiClient';
 import { useAuthModalStore } from './src/store/authModalStore';
 import { useAuthStore } from './src/store/authStore';
+
+polyfillAlert();
+try {
+  SplashScreen?.preventAutoHideAsync?.().catch(() => {});
+} catch {}
 
 export default function App() {
   const { theme, isDark } = useAppTheme();

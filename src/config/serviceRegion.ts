@@ -24,12 +24,12 @@ export interface ServiceRegion {
     minLongitude: number;
     maxLongitude: number;
   };
-  keyLandmarks: Array<{
+  keyLandmarks: {
     name: string;
     latitude: number;
     longitude: number;
     category: 'fort' | 'transit' | 'commercial' | 'civic';
-  }>;
+  }[];
 }
 
 export const CHITTORGARH_SERVICE_REGION: ServiceRegion = {

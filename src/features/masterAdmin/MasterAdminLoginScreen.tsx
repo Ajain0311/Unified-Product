@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
@@ -26,7 +26,7 @@ interface MasterAdminLoginScreenProps {
 }
 
 export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ navigation, route }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const switchRole = useRoleStore((s) => s.switchRole);
 
   const initialIdentifier = route?.params?.identifier || '';
@@ -34,11 +34,11 @@ export const MasterAdminLoginScreen: React.FC<MasterAdminLoginScreenProps> = ({ 
   // Form State
   const [usernameOrEmail, setUsernameOrEmail] = useState(initialIdentifier);
 
-  useEffect(() => {
-    if (route?.params?.identifier) {
-      setUsernameOrEmail(route.params.identifier);
-    }
-  }, [route?.params?.identifier]);
+  const [previousResetKey, setPreviousResetKey] = useState(route?.params?.identifier);
+  if (previousResetKey !== route?.params?.identifier) {
+    setPreviousResetKey(route?.params?.identifier);
+    if (route?.params?.identifier) setUsernameOrEmail(route.params.identifier);
+  }
   const [password, setPassword] = useState('');
   const [totpCode, setTotpCode] = useState('');
   const [recoveryCode, setRecoveryCode] = useState('');

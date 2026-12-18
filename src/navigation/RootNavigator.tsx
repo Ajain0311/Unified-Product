@@ -47,7 +47,7 @@ import { MyBusinessRequestsScreen } from '../features/grow/MyBusinessRequestsScr
 import { AdminBusinessRequestsScreen } from '../features/admin/AdminBusinessRequestsScreen';
 import { MasterAdminLoginScreen } from '../features/masterAdmin/MasterAdminLoginScreen';
 import { MasterAdminControlPanelScreen } from '../features/masterAdmin/MasterAdminControlPanelScreen';
-import { LazyScreen } from '../components/LazyScreen';
+
 import { useAppTheme, useReducedMotion } from '../theme/themeStore';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();

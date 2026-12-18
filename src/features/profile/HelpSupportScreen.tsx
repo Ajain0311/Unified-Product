@@ -82,12 +82,14 @@ export const HelpSupportScreen: React.FC = () => {
       if (useAuthStore.getState().token === token) setTicketError(error?.message || 'Could not load requests');
     }
   }, [token]);
-  React.useEffect(() => {
+  const [previousResetKey, setPreviousResetKey] = useState(token);
+  if (previousResetKey !== token) {
+    setPreviousResetKey(token);
     setRequests([]);
     setSubject('');
     setDescription('');
     setTicketError('');
-  }, [token]);
+  }
   const submit = async () => {
     if (sending || !subject.trim() || !description.trim()) return;
     setSending(true);

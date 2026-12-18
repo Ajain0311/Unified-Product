@@ -18,7 +18,7 @@ import { apiClient } from '../../services/apiClient';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 
 export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -51,7 +51,8 @@ export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }
   }, []);
 
   useEffect(() => {
-    fetchCoupons();
+    const timer = setTimeout(() => { void fetchCoupons(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchCoupons]);
 
   const openCreateModal = () => {

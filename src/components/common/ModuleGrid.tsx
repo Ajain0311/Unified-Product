@@ -8,7 +8,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { BUSINESS_MODULES, BusinessModuleConfig, resolveConfiguredModules } from '../../config/businessModules';
+import { BusinessModuleConfig, resolveConfiguredModules } from '../../config/businessModules';
 import { useAppTheme } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { AppSpacing, AppRadius, AppShadows } from '../../theme/spacing';

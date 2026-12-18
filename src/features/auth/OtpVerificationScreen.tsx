@@ -99,8 +99,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
   const hiddenInputRef = useRef<TextInput | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const otpSectionY = useRef(0);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(20)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(20));
 
   const otpBoxSize = Math.min(50, Math.max(42, Math.floor((windowWidth - 88) / 6) - 4));
 
@@ -417,7 +417,6 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
     return `${mins}:${secs}`;
   };
 
-  const fullOtpEntered = otp.length === AppConstants.otpLength;
 
   const isContinueDisabled = useMemo(() => {
     if (isLoading) return true;

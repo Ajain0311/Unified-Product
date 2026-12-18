@@ -29,7 +29,7 @@ import { ApiEndpoints } from '../../constants/api';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
+import { spacing, AppShadows } from '../../theme/spacing';
 import { useAppTheme } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { configService } from '../../services/configService';
@@ -76,7 +76,7 @@ const MenuItem: React.FC<MenuItemProps> = ({
 };
 
 function latestStatusForRole(
-  apps: Array<{ requestedRole?: string; status?: string; createdAt?: string }>,
+  apps: { requestedRole?: string; status?: string; createdAt?: string }[],
   role: string
 ): string | null {
   const forRole = apps

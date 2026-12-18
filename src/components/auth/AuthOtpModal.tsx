@@ -57,11 +57,13 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
   const verifyOtp = useAuthStore((s: any) => s.verifyOtp);
   const adminLogin = useAuthStore((s: any) => s.adminLogin);
 
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(40)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(40));
   const successHandledRef = useRef(false);
 
-  useEffect(() => {
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
     if (visible) {
       setStep('PHONE');
       setPhone('');
@@ -76,6 +78,11 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
       setTimerSeconds(30);
       setError(null);
       setIsLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (visible) {
       successHandledRef.current = false;
       Animated.parallel([
         Animated.timing(fadeAnim, {
@@ -93,7 +100,7 @@ export const AuthOtpModal: React.FC<AuthOtpModalProps> = ({
       fadeAnim.setValue(0);
       slideAnim.setValue(40);
     }
-  }, [visible]);
+  }, [visible, fadeAnim, slideAnim]);
 
   useEffect(() => {
     if (step !== 'OTP' || timerSeconds <= 0) return;

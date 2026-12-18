@@ -27,7 +27,7 @@ export const AppSearchBar: React.FC<AppSearchBarProps> = ({
   testID,
   style,
 }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
 
   const content = (
     <View

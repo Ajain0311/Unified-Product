@@ -11,14 +11,13 @@ import {
   Modal,
   ActivityIndicator,
   FlatList,
-  Dimensions,
   StatusBar,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 
-import { AppColors } from '../../theme/colors';
+
 import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 import { AppSearchBar } from '../../components/common/AppSearchBar';
 import { AppHeader } from '../../components/common/AppHeader';
@@ -30,7 +29,7 @@ import { useCartStore } from '../../store/cartStore';
 import { useAppTheme } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAuthStore } from '../../store/authStore';
-import { BUSINESS_MODULES, useConfiguredModules, useModuleEnabled } from '../../config/businessModules';
+import { useConfiguredModules, useModuleEnabled } from '../../config/businessModules';
 import { configService } from '../../services/configService';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
@@ -39,7 +38,6 @@ import { RestaurantSummary, FoodItem } from '../../models/food';
 import { ListingSummary } from '../../models/marketplace';
 import { resolveRestaurantImage } from '../food/FoodHomeScreen';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
 const TRENDING_SEARCHES = [
   { label: 'Pizza', icon: 'pizza-outline' },
@@ -118,7 +116,7 @@ const CUISINE_RECOMMENDATIONS = [
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const addItemToCart = useCartStore((state) => state.addItem);
   const { theme, isDark } = useAppTheme();
-  const { language, t } = useLanguageStore();
+  const { language } = useLanguageStore();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
   const ecosystemModules = useConfiguredModules('CUSTOMER');
   const isRidesActive = useModuleEnabled('rides');
@@ -130,7 +128,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [banners, setBanners] = useState<BannerItem[]>([]);
   const [deliverTo, setDeliverTo] = useState<string>('Select Delivery Address');
   const [restaurants, setRestaurants] = useState<RestaurantSummary[]>([]);
-  const [todayDeals, setTodayDeals] = useState<TodayDealItem[]>([]);
+  const [, setTodayDeals] = useState<TodayDealItem[]>([]);
   const [bazaarListings, setBazaarListings] = useState<ListingSummary[]>([]);
   const [unreadNotifCount, setUnreadNotifCount] = useState(0);
   const [homeAnnouncement, setHomeAnnouncement] = useState<{
@@ -302,37 +300,44 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   }, [dismissedAnnouncementId, isAuthenticated]);
 
   useEffect(() => {
-    loadHomeData();
+    const timer = setTimeout(() => { void loadHomeData(); }, 0);
+    return () => clearTimeout(timer);
   }, [loadHomeData]);
 
+  const [previousAuth, setPreviousAuth] = useState(isAuthenticated);
+  if (previousAuth !== isAuthenticated) {
+    setPreviousAuth(isAuthenticated);
+    if (!isAuthenticated) setDeliverTo('Select Delivery Address');
+  }
   useEffect(() => {
-    if (!isAuthenticated) {
-      setDeliverTo('Select Delivery Address');
-      return;
-    }
+    if (!isAuthenticated) return;
+    let current = true;
     apiClient
       .get<any>(ApiEndpoints.common.addresses, { suppressAuthPrompt: true })
       .then((res) => {
         const payload = res.data?.data || res.data;
-        setDeliverTo(resolveDeliveryAddress(payload));
+        if (current) setDeliverTo(resolveDeliveryAddress(payload));
       })
       .catch(() => {});
+    return () => { current = false; };
   }, [isAuthenticated]);
 
   const openSearch = () => setIsSearchOpen(true);
   const [searchWarning, setSearchWarning] = useState('');
-  useEffect(() => {
-    const search = searchQuery.trim();
+  const search = searchQuery.trim();
+  const searchKey = JSON.stringify([isSearchOpen, searchQuery, searchFilter, isFoodActive, isBazaarActive, isHotelsActive]);
+  const [previousSearchKey, setPreviousSearchKey] = useState(searchKey);
+  if (previousSearchKey !== searchKey) {
+    setPreviousSearchKey(searchKey);
     setFoodPool([]);
     setBazaarPool([]);
     setHotelPool([]);
     setSearchWarning('');
-    if (!isSearchOpen || !search) {
-      setSearchLoading(false);
-      return;
-    }
+    setSearchLoading(Boolean(isSearchOpen && search));
+  }
+  useEffect(() => {
+    if (!isSearchOpen || !search) return;
     let current = true;
-    setSearchLoading(true);
     const timer = setTimeout(async () => {
       const lookup = async (url: string, update: (items: any[]) => void) => {
         const response = await apiClient.get<any>(url, { params: { search, pageSize: 10 } });
@@ -350,7 +355,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       }
     }, 300);
     return () => { current = false; clearTimeout(timer); };
-  }, [isSearchOpen, searchQuery, searchFilter, isFoodActive, isBazaarActive, isHotelsActive]);
+  }, [isSearchOpen, search, searchFilter, isFoodActive, isBazaarActive, isHotelsActive]);
   const resetSearch = () => {
     setSearchFilter('ALL');
     setIsSearchOpen(false);
@@ -1004,7 +1009,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                       No matching items
                     </Text>
                     <Text style={[styles.searchEmptySubtitle, { color: theme.textSecondary }]}>
-                      No results found for "{searchQuery}". Try searching for another dish, stay, or item.
+                      No results found for &quot;{searchQuery}&quot;. Try searching for another dish, stay, or item.
                     </Text>
                   </View>
                 ) : (

@@ -24,22 +24,11 @@ import { signalRService, DriverLocationEvent, RideStatusEvent } from '../../serv
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { RatingModal } from '../../components/RatingModal';
-import { LocationMapPicker } from '../../components/maps/LocationMapPicker';
+
 import { locationService } from '../../services/locationService';
 import { mapboxService } from '../../services/mapboxService';
 import { shadowStyle } from '../../utils/platformStyles';
-import {
-  getRideMapPhase,
-  shouldRevealDestination,
-  resolveRouteEndpoints,
-  shouldRecalculateRoute,
-  isValidLatLng,
-  isTerminalRideStatus,
-  buildLineGeoJson,
-  collectMapPoints,
-  boundsFromPoints,
-  type RouteRecalcSnapshot,
-} from './rideMapUtils';
+import { getRideMapPhase, shouldRevealDestination, resolveRouteEndpoints, shouldRecalculateRoute, isValidLatLng, buildLineGeoJson, collectMapPoints, boundsFromPoints, type RouteRecalcSnapshot } from './rideMapUtils';
 
 const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 let MapboxMaps: typeof import('@rnmapbox/maps') | null = null;
@@ -56,7 +45,6 @@ export const ActiveRideScreen: React.FC = () => {
   const { theme, isDark } = useAppTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveRide'>>();
-  const rideId = route.params?.rideId || 'RD-5021';
   const rideNumericId = route.params?.rideNumericId;
   const initialRideData = route.params?.rideData;
 
@@ -406,20 +394,23 @@ export const ActiveRideScreen: React.FC = () => {
   );
 
   // Throttled Mapbox Directions — phase A driver→pickup, phase B driver→destination.
-  useEffect(() => {
-    if (rideIsTerminal || !routeEndpoints) {
+  const routeAvailable = !(rideIsTerminal || !routeEndpoints);
+  const [previousRouteAvailable, setPreviousRouteAvailable] = useState(routeAvailable);
+  if (previousRouteAvailable !== routeAvailable) {
+    setPreviousRouteAvailable(routeAvailable);
+    if (!routeAvailable) {
       setRoadRouteCoordinates(null);
       setRoadRouteMeta(null);
       setRouteLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (rideIsTerminal || !routeEndpoints) {
       lastRouteFetchRef.current = null;
       return;
     }
 
-    if (!mapboxService.isConfigured()) {
-      setRoadRouteCoordinates(null);
-      setRoadRouteMeta(null);
-      return;
-    }
+    if (!mapboxService.isConfigured()) return;
 
     const now = Date.now();
     if (!shouldRecalculateRoute(lastRouteFetchRef.current, routeEndpoints, now)) {
@@ -427,6 +418,7 @@ export const ActiveRideScreen: React.FC = () => {
     }
 
     let isSubscribed = true;
+    const timer = setTimeout(() => {
     setRouteLoading(true);
     mapboxService
       .getDirectionsRoute(
@@ -454,7 +446,9 @@ export const ActiveRideScreen: React.FC = () => {
         if (isSubscribed) setRouteLoading(false);
       });
 
+    }, 0);
     return () => {
+      clearTimeout(timer);
       isSubscribed = false;
     };
   }, [

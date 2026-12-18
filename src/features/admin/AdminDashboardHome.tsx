@@ -1,22 +1,12 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-  RefreshControl,
-  ActivityIndicator,
-  Alert,
-  Switch,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, RefreshControl, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../theme/colors';
 import { useAppTheme } from '../../theme/themeStore';
 import { apiClient } from '../../services/apiClient';
 import { useAuthStore } from '../../store/authStore';
 import { storage } from '../../services/storage';
-import { configService } from '../../services/configService';
+
 import { AdminDashboardData, AdminActivity } from './types';
 
 interface AdminDashboardHomeProps {
@@ -45,7 +35,8 @@ export const AdminDashboardHome: React.FC<AdminDashboardHomeProps> = ({ navigati
   }, []);
 
   useEffect(() => {
-    fetchDashboard();
+    const timer = setTimeout(() => { void fetchDashboard(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchDashboard]);
 
   const handleLogout = () => {

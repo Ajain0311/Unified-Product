@@ -173,7 +173,8 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
   };
 
   useEffect(() => {
-    loadRestaurantData();
+    const timer = setTimeout(() => { void loadRestaurantData(); }, 0);
+    return () => clearTimeout(timer);
   }, [restaurantNumericId]);
 
   const filteredItems = foodItems.filter((f) => {
@@ -351,7 +352,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
     addItemToCart(restaurantNumericId, restaurantName, cartItem);
   };
 
-  const handleAddItem = (item: FoodItemRow) => {
+  const handleAddItem = (item: FoodItemRow, cartItemId: number) => {
     if (restaurantBusinessType === 'BAR') {
       Alert.alert('Menu browsing only', 'Bar and lounge orders are not enabled. Please contact the venue directly.');
       return;
@@ -364,7 +365,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
       setActiveItemForCustomization(item);
     } else {
       const cartItem: CartItem = {
-        id: Date.now(),
+        id: cartItemId,
         foodItemId: item.id,
         name: item.name,
         basePrice: item.price,
@@ -608,7 +609,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
                   return (
                     <TouchableOpacity
                       style={styles.addButton}
-                      onPress={() => handleAddItem(item)}
+                      onPress={() => handleAddItem(item, Date.now())}
                       activeOpacity={0.8}
                       accessibilityRole="button"
                       accessibilityLabel={`Add ${item.name}`}

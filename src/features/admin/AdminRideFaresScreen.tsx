@@ -25,7 +25,7 @@ function vehicleIcon(type: string): keyof typeof Ionicons.glyphMap {
 }
 
 export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [rules, setRules] = useState<MappedFareRule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -65,7 +65,8 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
   }, []);
 
   useEffect(() => {
-    fetchFares();
+    const timer = setTimeout(() => { void fetchFares(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchFares]);
 
   const openEditModal = (r: MappedFareRule) => {

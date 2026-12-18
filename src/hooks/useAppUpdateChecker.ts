@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import { useEffect } from 'react';
 import { Alert, Platform, Linking } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
@@ -9,10 +9,10 @@ interface GitHubReleaseResponse {
   tag_name: string;
   name: string;
   body: string;
-  assets: Array<{
+  assets: {
     name: string;
     browser_download_url: string;
-  }>;
+  }[];
 }
 
 const GITHUB_REPO = 'Ajain0311/Unified-Product';

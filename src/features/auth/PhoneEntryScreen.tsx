@@ -22,7 +22,7 @@ import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { shadowStyle } from '../../utils/platformStyles';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
-import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
+import { AppRadius, AppShadows } from '../../theme/spacing';
 import { CHITTORGARH_SERVICE_REGION } from '../../config/serviceRegion';
 
 interface PhoneEntryScreenProps {

@@ -39,7 +39,7 @@ const DISPLAY_HOUR_OPTIONS = [
 ];
 
 export const AdminSettingsScreen: React.FC<AdminSettingsScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [settings, setSettings] = useState<AdminSetting[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -122,7 +122,8 @@ export const AdminSettingsScreen: React.FC<AdminSettingsScreenProps> = ({ naviga
   };
 
   useEffect(() => {
-    fetchSettings();
+    const timer = setTimeout(() => { void fetchSettings(); }, 0);
+    return () => clearTimeout(timer);
   }, [fetchSettings]);
 
   const handleSendBroadcast = async () => {
