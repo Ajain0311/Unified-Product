@@ -1,7 +1,7 @@
 /**
  * Map Resource & Service Region Optimization Manager
  * Chittorgarh District Focus (Lat: ~24.8887, Lng: ~74.6269)
- * 
+ *
  * Ensures lightweight map rendering, on-demand tile caching, and prevents downloading
  * massive state-wide or nation-wide offline maps unnecessarily.
  */
@@ -20,10 +20,10 @@ export const CHITTORGARH_SERVICE_REGION: ServiceRegionBounds = {
   name: 'Chittorgarh District, Rajasthan',
   centerLat: 24.8887,
   centerLng: 74.6269,
-  minLat: 24.4500,
-  maxLat: 25.3500,
-  minLng: 74.2500,
-  maxLng: 75.1500,
+  minLat: 24.45,
+  maxLat: 25.35,
+  minLng: 74.25,
+  maxLng: 75.15,
 };
 
 class MapResourceManager {
@@ -38,10 +38,7 @@ class MapResourceManager {
   public isCoordinateInServiceRegion(lat: number, lng: number): boolean {
     const region = CHITTORGARH_SERVICE_REGION;
     return (
-      lat >= region.minLat &&
-      lat <= region.maxLat &&
-      lng >= region.minLng &&
-      lng <= region.maxLng
+      lat >= region.minLat && lat <= region.maxLat && lng >= region.minLng && lng <= region.maxLng
     );
   }
 

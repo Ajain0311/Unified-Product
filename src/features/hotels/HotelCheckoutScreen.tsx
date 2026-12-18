@@ -16,8 +16,7 @@ const validDate = (s: string) =>
   Number.isFinite(Date.parse(s)) &&
   new Date(s).toISOString().slice(0, 10) === s;
 export function HotelCheckoutScreen() {
-  const { roomId } =
-    useRoute<RouteProp<RootStackParamList, 'HotelCheckout'>>().params;
+  const { roomId } = useRoute<RouteProp<RootStackParamList, 'HotelCheckout'>>().params;
   const { nav, t, field, card, text } = useStayUI();
   const { rows, error, busy, refresh } = useFeed(hotelService.rooms);
   const room = rows.find((r) => String(r.id) === roomId);
@@ -42,13 +41,11 @@ export function HotelCheckoutScreen() {
   async function submit() {
     if (!valid || !room || saving || !form.guestName.trim()) return;
     if (!useAuthStore.getState().isAuthenticated) {
-      useAuthModalStore
-        .getState()
-        .openAuthModal({
-          title: t('Sign in to reserve', 'लॉग इन करें'),
-          subtitle: room.hotelName,
-          onSuccess: () => {},
-        });
+      useAuthModalStore.getState().openAuthModal({
+        title: t('Sign in to reserve', 'लॉग इन करें'),
+        subtitle: room.hotelName,
+        onSuccess: () => {},
+      });
       return;
     }
     const payload = {
@@ -84,11 +81,7 @@ export function HotelCheckoutScreen() {
     guestName: t('Guest name', 'अतिथि का नाम'),
   };
   return (
-    <Frame
-      title={room?.hotelName || t('Reserve', 'बुकिंग')}
-      reload={refresh}
-      busy={busy}
-    >
+    <Frame title={room?.hotelName || t('Reserve', 'बुकिंग')} reload={refresh} busy={busy}>
       {room ? (
         <View style={card}>
           <Text style={text}>{room.roomName}</Text>
@@ -124,9 +117,7 @@ export function HotelCheckoutScreen() {
           />
         </View>
       ) : !busy ? (
-        <Text style={text}>
-          {error || t('Room unavailable', 'कमरा उपलब्ध नहीं है')}
-        </Text>
+        <Text style={text}>{error || t('Room unavailable', 'कमरा उपलब्ध नहीं है')}</Text>
       ) : null}
     </Frame>
   );

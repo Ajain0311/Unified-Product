@@ -80,7 +80,11 @@ export interface LanguageState {
   setLanguage: (lang: LanguageCode) => void;
   toggleLanguage: () => void;
   initLanguage: () => Promise<void>;
-  applyPlatformLanguageControls: (controls?: { allowUserLanguageSwitch?: boolean; supportedLanguages?: string[]; defaultLanguage?: string }) => void;
+  applyPlatformLanguageControls: (controls?: {
+    allowUserLanguageSwitch?: boolean;
+    supportedLanguages?: string[];
+    defaultLanguage?: string;
+  }) => void;
 }
 
 export const useLanguageStore = create<LanguageState>((set, get) => {
@@ -96,7 +100,11 @@ export const useLanguageStore = create<LanguageState>((set, get) => {
     translations: TRANSLATIONS.en,
     t: translators.en,
 
-    applyPlatformLanguageControls: (controls?: { allowUserLanguageSwitch?: boolean; supportedLanguages?: string[]; defaultLanguage?: string }) => {
+    applyPlatformLanguageControls: (controls?: {
+      allowUserLanguageSwitch?: boolean;
+      supportedLanguages?: string[];
+      defaultLanguage?: string;
+    }) => {
       if (!controls) return;
       const isAllowed = controls.allowUserLanguageSwitch ?? true;
       const defaultLang: LanguageCode = controls.defaultLanguage === 'hi' ? 'hi' : 'en';

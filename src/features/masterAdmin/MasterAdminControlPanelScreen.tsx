@@ -14,10 +14,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../theme/themeStore';
-import {
-  masterAdminService,
-  MasterAdminPlatformConfig,
-} from '../../services/masterAdminService';
+import { masterAdminService, MasterAdminPlatformConfig } from '../../services/masterAdminService';
 import { PlatformModulePublicConfig, configService } from '../../services/configService';
 import { useRoleStore } from '../../store/roleStore';
 
@@ -30,7 +27,7 @@ type TabType = 'modules' | 'theme' | 'language' | 'settings' | 'security';
 export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScreenProps> = ({
   navigation,
 }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const switchRole = useRoleStore((s) => s.switchRole);
 
   const [activeTab, setActiveTab] = useState<TabType>('modules');
@@ -39,7 +36,7 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
   const [isSaving, setIsSaving] = useState(false);
 
   // Platform Configuration State
-  const [config, setConfig] = useState<MasterAdminPlatformConfig | null>(null);
+  const [, setConfig] = useState<MasterAdminPlatformConfig | null>(null);
   const [modules, setModules] = useState<PlatformModulePublicConfig[]>([]);
 
   // Theme State
@@ -83,10 +80,13 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               text: 'Login',
               onPress: () => navigation.replace('MasterAdminLogin'),
             },
-          ]
+          ],
         );
       } else {
-        Alert.alert('Configuration Error', err.message || 'Failed to fetch platform configuration.');
+        Alert.alert(
+          'Configuration Error',
+          err.message || 'Failed to fetch platform configuration.',
+        );
       }
     } finally {
       setIsLoading(false);
@@ -95,7 +95,10 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
   }, [navigation]);
 
   useEffect(() => {
-    loadConfig();
+    const timer = setTimeout(() => {
+      void loadConfig();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadConfig]);
 
   const handleRefresh = () => {
@@ -106,7 +109,7 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
   // Module Reordering and Toggling
   const toggleModuleStatus = (moduleKey: string) => {
     setModules((prev) =>
-      prev.map((m) => (m.key === moduleKey ? { ...m, isEnabled: !m.isEnabled } : m))
+      prev.map((m) => (m.key === moduleKey ? { ...m, isEnabled: !m.isEnabled } : m)),
     );
   };
 
@@ -157,7 +160,10 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
 
   const saveLanguage = async () => {
     if (!supportedLanguages.includes(defaultLanguage)) {
-      Alert.alert('Invalid Configuration', `Default language '${defaultLanguage}' must be in the supported languages list.`);
+      Alert.alert(
+        'Invalid Configuration',
+        `Default language '${defaultLanguage}' must be in the supported languages list.`,
+      );
       return;
     }
 
@@ -241,9 +247,17 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
   }
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
       {/* Top Header Bar */}
-      <View style={[styles.headerBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
+      <View
+        style={[
+          styles.headerBar,
+          { backgroundColor: theme.surface, borderBottomColor: theme.border },
+        ]}
+      >
         <View style={styles.headerLeft}>
           <View style={styles.crownCircle}>
             <Ionicons name="key" size={18} color="#D97706" />
@@ -279,8 +293,14 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
       </View>
 
       {/* Navigation Segment Tabs */}
-      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabScroll}>
+      <View
+        style={[styles.tabBar, { backgroundColor: theme.surface, borderBottomColor: theme.border }]}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.tabScroll}
+        >
           <TouchableOpacity
             style={[styles.tabItem, activeTab === 'modules' && styles.tabItemActive]}
             onPress={() => setActiveTab('modules')}
@@ -290,7 +310,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               size={16}
               color={activeTab === 'modules' ? '#D97706' : theme.textSecondary}
             />
-            <Text style={[styles.tabText, activeTab === 'modules' && styles.tabTextActive]}>Modules</Text>
+            <Text style={[styles.tabText, activeTab === 'modules' && styles.tabTextActive]}>
+              Modules
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -302,7 +324,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               size={16}
               color={activeTab === 'theme' ? '#D97706' : theme.textSecondary}
             />
-            <Text style={[styles.tabText, activeTab === 'theme' && styles.tabTextActive]}>Theme</Text>
+            <Text style={[styles.tabText, activeTab === 'theme' && styles.tabTextActive]}>
+              Theme
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -314,7 +338,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               size={16}
               color={activeTab === 'language' ? '#D97706' : theme.textSecondary}
             />
-            <Text style={[styles.tabText, activeTab === 'language' && styles.tabTextActive]}>Language</Text>
+            <Text style={[styles.tabText, activeTab === 'language' && styles.tabTextActive]}>
+              Language
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -326,7 +352,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               size={16}
               color={activeTab === 'settings' ? '#D97706' : theme.textSecondary}
             />
-            <Text style={[styles.tabText, activeTab === 'settings' && styles.tabTextActive]}>Killswitches</Text>
+            <Text style={[styles.tabText, activeTab === 'settings' && styles.tabTextActive]}>
+              Killswitches
+            </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -338,7 +366,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               size={16}
               color={activeTab === 'security' ? '#D97706' : theme.textSecondary}
             />
-            <Text style={[styles.tabText, activeTab === 'security' && styles.tabTextActive]}>Security</Text>
+            <Text style={[styles.tabText, activeTab === 'security' && styles.tabTextActive]}>
+              Security
+            </Text>
           </TouchableOpacity>
         </ScrollView>
       </View>
@@ -346,14 +376,18 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
       {/* Main Content Area */}
       <ScrollView
         contentContainerStyle={styles.scrollContent}
-        refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor="#D97706" />}
+        refreshControl={
+          <RefreshControl refreshing={isRefreshing} onRefresh={handleRefresh} tintColor="#D97706" />
+        }
       >
         {/* TAB 1: MODULES MANAGEMENT */}
         {activeTab === 'modules' && (
           <View>
             <View style={styles.sectionTitleRow}>
               <View>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Ecosystem Modules</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Ecosystem Modules
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Reorder modules or toggle killswitch to show/hide across app
                 </Text>
@@ -367,7 +401,12 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="save-outline" size={15} color="#FFFFFF" style={{ marginRight: 4 }} />
+                    <Ionicons
+                      name="save-outline"
+                      size={15}
+                      color="#FFFFFF"
+                      style={{ marginRight: 4 }}
+                    />
                     <Text style={styles.saveBtnText}>Save</Text>
                   </>
                 )}
@@ -379,7 +418,10 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                 key={item.key}
                 style={[
                   styles.moduleCard,
-                  { backgroundColor: theme.surface, borderColor: item.isEnabled ? theme.border : '#EF4444' },
+                  {
+                    backgroundColor: theme.surface,
+                    borderColor: item.isEnabled ? theme.border : '#EF4444',
+                  },
                 ]}
               >
                 <View style={styles.reorderCol}>
@@ -390,7 +432,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                   >
                     <Ionicons name="chevron-up" size={16} color={theme.textPrimary} />
                   </TouchableOpacity>
-                  <Text style={[styles.sortOrderText, { color: theme.textSecondary }]}>{index + 1}</Text>
+                  <Text style={[styles.sortOrderText, { color: theme.textSecondary }]}>
+                    {index + 1}
+                  </Text>
                   <TouchableOpacity
                     style={[styles.arrowBtn, index === modules.length - 1 && { opacity: 0.2 }]}
                     onPress={() => moveModule(index, 'down')}
@@ -402,7 +446,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
 
                 <View style={styles.moduleInfo}>
                   <View style={styles.moduleNameRow}>
-                    <Text style={[styles.moduleName, { color: theme.textPrimary }]}>{item.nameEn}</Text>
+                    <Text style={[styles.moduleName, { color: theme.textPrimary }]}>
+                      {item.nameEn}
+                    </Text>
                     <View
                       style={[
                         styles.statusPill,
@@ -445,7 +491,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
           <View>
             <View style={styles.sectionTitleRow}>
               <View>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Theme Controls</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Theme Controls
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Manage user switching permission and platform default theme
                 </Text>
@@ -459,14 +507,24 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="save-outline" size={15} color="#FFFFFF" style={{ marginRight: 4 }} />
+                    <Ionicons
+                      name="save-outline"
+                      size={15}
+                      color="#FFFFFF"
+                      style={{ marginRight: 4 }}
+                    />
                     <Text style={styles.saveBtnText}>Save</Text>
                   </>
                 )}
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
               <View style={styles.settingRow}>
                 <View style={styles.settingTextCol}>
                   <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
@@ -493,7 +551,10 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               <TouchableOpacity
                 style={[
                   styles.themeOptionCard,
-                  { backgroundColor: '#FFFFFF', borderColor: defaultTheme === 'light' ? '#D97706' : '#E2E8F0' },
+                  {
+                    backgroundColor: '#FFFFFF',
+                    borderColor: defaultTheme === 'light' ? '#D97706' : '#E2E8F0',
+                  },
                   defaultTheme === 'light' && styles.themeOptionActive,
                 ]}
                 onPress={() => setDefaultTheme('light')}
@@ -512,7 +573,10 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               <TouchableOpacity
                 style={[
                   styles.themeOptionCard,
-                  { backgroundColor: '#0F172A', borderColor: defaultTheme === 'dark' ? '#D97706' : '#334155' },
+                  {
+                    backgroundColor: '#0F172A',
+                    borderColor: defaultTheme === 'dark' ? '#D97706' : '#334155',
+                  },
                   defaultTheme === 'dark' && styles.themeOptionActive,
                 ]}
                 onPress={() => setDefaultTheme('dark')}
@@ -520,7 +584,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               >
                 <Ionicons name="moon" size={28} color="#818CF8" />
                 <Text style={[styles.themeOptionTitle, { color: '#FFFFFF' }]}>Dark Theme</Text>
-                <Text style={[styles.themeOptionSubtitle, { color: '#94A3B8' }]}>Battery-efficient sleek night mode</Text>
+                <Text style={[styles.themeOptionSubtitle, { color: '#94A3B8' }]}>
+                  Battery-efficient sleek night mode
+                </Text>
                 {defaultTheme === 'dark' && (
                   <View style={styles.activeCheckmark}>
                     <Ionicons name="checkmark-circle" size={18} color="#D97706" />
@@ -536,7 +602,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
           <View>
             <View style={styles.sectionTitleRow}>
               <View>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Localization Controls</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Localization Controls
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Manage user language toggling and platform default locale
                 </Text>
@@ -550,14 +618,24 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="save-outline" size={15} color="#FFFFFF" style={{ marginRight: 4 }} />
+                    <Ionicons
+                      name="save-outline"
+                      size={15}
+                      color="#FFFFFF"
+                      style={{ marginRight: 4 }}
+                    />
                     <Text style={styles.saveBtnText}>Save</Text>
                   </>
                 )}
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.border }]}>
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: theme.surface, borderColor: theme.border },
+              ]}
+            >
               <View style={styles.settingRow}>
                 <View style={styles.settingTextCol}>
                   <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
@@ -580,14 +658,23 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               Supported Platform Languages
             </Text>
 
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 8 }]}>
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 8 },
+              ]}
+            >
               <TouchableOpacity
                 style={styles.langCheckRow}
                 onPress={() => toggleSupportedLanguage('en')}
               >
                 <View>
-                  <Text style={[styles.langCheckTitle, { color: theme.textPrimary }]}>English (en)</Text>
-                  <Text style={[styles.langCheckSub, { color: theme.textSecondary }]}>Standard International Locale</Text>
+                  <Text style={[styles.langCheckTitle, { color: theme.textPrimary }]}>
+                    English (en)
+                  </Text>
+                  <Text style={[styles.langCheckSub, { color: theme.textSecondary }]}>
+                    Standard International Locale
+                  </Text>
                 </View>
                 <Ionicons
                   name={supportedLanguages.includes('en') ? 'checkbox' : 'square-outline'}
@@ -603,8 +690,12 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                 onPress={() => toggleSupportedLanguage('hi')}
               >
                 <View>
-                  <Text style={[styles.langCheckTitle, { color: theme.textPrimary }]}>हिन्दी (hi)</Text>
-                  <Text style={[styles.langCheckSub, { color: theme.textSecondary }]}>National Hindi Locale</Text>
+                  <Text style={[styles.langCheckTitle, { color: theme.textPrimary }]}>
+                    हिन्दी (hi)
+                  </Text>
+                  <Text style={[styles.langCheckSub, { color: theme.textSecondary }]}>
+                    National Hindi Locale
+                  </Text>
                 </View>
                 <Ionicons
                   name={supportedLanguages.includes('hi') ? 'checkbox' : 'square-outline'}
@@ -624,7 +715,10 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                   key={lang}
                   style={[
                     styles.defaultLangChip,
-                    { backgroundColor: theme.surface, borderColor: defaultLanguage === lang ? '#D97706' : theme.border },
+                    {
+                      backgroundColor: theme.surface,
+                      borderColor: defaultLanguage === lang ? '#D97706' : theme.border,
+                    },
                     defaultLanguage === lang && { backgroundColor: '#D9770615' },
                   ]}
                   onPress={() => setDefaultLanguage(lang)}
@@ -653,7 +747,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
           <View>
             <View style={styles.sectionTitleRow}>
               <View>
-                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Platform Killswitches</Text>
+                <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+                  Platform Killswitches
+                </Text>
                 <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
                   Global platform controls and real-time announcement ticker
                 </Text>
@@ -667,24 +763,47 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <Ionicons name="save-outline" size={15} color="#FFFFFF" style={{ marginRight: 4 }} />
+                    <Ionicons
+                      name="save-outline"
+                      size={15}
+                      color="#FFFFFF"
+                      style={{ marginRight: 4 }}
+                    />
                     <Text style={styles.saveBtnText}>Save</Text>
                   </>
                 )}
               </TouchableOpacity>
             </View>
 
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: maintenanceMode ? '#EF4444' : theme.border }]}>
+            <View
+              style={[
+                styles.settingCard,
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: maintenanceMode ? '#EF4444' : theme.border,
+                },
+              ]}
+            >
               <View style={styles.settingRow}>
                 <View style={styles.settingTextCol}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                    <Ionicons name="warning" size={16} color={maintenanceMode ? '#EF4444' : theme.textTertiary} />
-                    <Text style={[styles.settingTitle, { color: maintenanceMode ? '#EF4444' : theme.textPrimary }]}>
+                    <Ionicons
+                      name="warning"
+                      size={16}
+                      color={maintenanceMode ? '#EF4444' : theme.textTertiary}
+                    />
+                    <Text
+                      style={[
+                        styles.settingTitle,
+                        { color: maintenanceMode ? '#EF4444' : theme.textPrimary },
+                      ]}
+                    >
                       Emergency Maintenance Mode
                     </Text>
                   </View>
                   <Text style={[styles.settingDesc, { color: theme.textSecondary }]}>
-                    When active, platforms lock customer transactions while allowing admin operations.
+                    When active, platforms lock customer transactions while allowing admin
+                    operations.
                   </Text>
                 </View>
                 <Switch
@@ -696,7 +815,12 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               </View>
             </View>
 
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 12 }]}>
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 12 },
+              ]}
+            >
               <View style={styles.settingRow}>
                 <View style={styles.settingTextCol}>
                   <Text style={[styles.settingTitle, { color: theme.textPrimary }]}>
@@ -718,7 +842,12 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
             <Text style={[styles.subSectionTitle, { color: theme.textPrimary, marginTop: 20 }]}>
               Broadcast Announcement Banner
             </Text>
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 8 }]}>
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 8 },
+              ]}
+            >
               <TextInput
                 style={[styles.announcementInput, { color: theme.textPrimary }]}
                 placeholder="Enter live announcement text displayed on user home screen..."
@@ -735,16 +864,25 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
         {/* TAB 5: SECURITY AUDIT & CREDENTIALS */}
         {activeTab === 'security' && (
           <View>
-            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>Master Admin Security</Text>
+            <Text style={[styles.sectionTitle, { color: theme.textPrimary }]}>
+              Master Admin Security
+            </Text>
             <Text style={[styles.sectionSubtitle, { color: theme.textSecondary }]}>
               MFA Authenticator credentials and privileged policy verification
             </Text>
 
-            <View style={[styles.settingCard, { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 14 }]}>
+            <View
+              style={[
+                styles.settingCard,
+                { backgroundColor: theme.surface, borderColor: theme.border, marginTop: 14 },
+              ]}
+            >
               <View style={styles.securityRow}>
                 <Ionicons name="shield-checkmark" size={24} color="#059669" />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.securityTitle, { color: theme.textPrimary }]}>Authenticator MFA: ACTIVE</Text>
+                  <Text style={[styles.securityTitle, { color: theme.textPrimary }]}>
+                    Authenticator MFA: ACTIVE
+                  </Text>
                   <Text style={[styles.securityDesc, { color: theme.textSecondary }]}>
                     Time-Based One-Time Password (RFC 6238) active with monotonic replay prevention.
                   </Text>
@@ -756,7 +894,9 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               <View style={styles.securityRow}>
                 <Ionicons name="key" size={24} color="#D97706" />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.securityTitle, { color: theme.textPrimary }]}>Access Policy: MasterAdminOnly</Text>
+                  <Text style={[styles.securityTitle, { color: theme.textPrimary }]}>
+                    Access Policy: MasterAdminOnly
+                  </Text>
                   <Text style={[styles.securityDesc, { color: theme.textSecondary }]}>
                     Requires role claim MASTER_ADMIN and backend verified claim mfa_verified=true.
                   </Text>
@@ -768,9 +908,12 @@ export const MasterAdminControlPanelScreen: React.FC<MasterAdminControlPanelScre
               <View style={styles.securityRow}>
                 <Ionicons name="lock-closed" size={24} color="#3B82F6" />
                 <View style={{ flex: 1 }}>
-                  <Text style={[styles.securityTitle, { color: theme.textPrimary }]}>Session Lifetime</Text>
+                  <Text style={[styles.securityTitle, { color: theme.textPrimary }]}>
+                    Session Lifetime
+                  </Text>
                   <Text style={[styles.securityDesc, { color: theme.textSecondary }]}>
-                    Privileged 8-hour token. Phone OTP login and role switching bypass are strictly barred.
+                    Privileged 8-hour token. Phone OTP login and role switching bypass are strictly
+                    barred.
                   </Text>
                 </View>
               </View>

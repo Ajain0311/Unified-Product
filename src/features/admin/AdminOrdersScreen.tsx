@@ -22,7 +22,7 @@ interface AdminOrdersScreenProps {
 type OrderType = 'FOOD' | 'RIDES';
 
 export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [orderType, setOrderType] = useState<OrderType>('FOOD');
   const [foodOrders, setFoodOrders] = useState<AdminFoodOrder[]>([]);
   const [rides, setRides] = useState<AdminRide[]>([]);
@@ -53,8 +53,13 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
     }
   }, [orderType, search]);
 
-  useEffect(() => {
+  const loadKey = JSON.stringify([orderType, search]);
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setIsLoading(true);
+  }
+  useEffect(() => {
     const delay = setTimeout(() => {
       fetchOrders();
     }, 250);
@@ -96,17 +101,9 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
           <View style={styles.headerRight}>
             <Text style={styles.priceHighlight}>₹{item.grandTotal}</Text>
             <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: getStatusColor(item.status) + '20' },
-              ]}
+              style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) + '20' }]}
             >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  { color: getStatusColor(item.status) },
-                ]}
-              >
+              <Text style={[styles.statusBadgeText, { color: getStatusColor(item.status) }]}>
                 {item.status}
               </Text>
             </View>
@@ -141,7 +138,9 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
       <View style={styles.card}>
         <View style={styles.cardHeader}>
           <View style={styles.headerLeft}>
-            <Text style={styles.orderNumber}>{item.vehicleType} • {item.rideNumber}</Text>
+            <Text style={styles.orderNumber}>
+              {item.vehicleType} • {item.rideNumber}
+            </Text>
             <Text style={styles.restaurantName}>
               <Ionicons name="person-outline" size={12} color={AppColors.primary} />{' '}
               {item.customerName} ({item.customerPhone})
@@ -150,17 +149,9 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
           <View style={styles.headerRight}>
             <Text style={styles.priceHighlight}>₹{item.actualFare || item.estimatedFare}</Text>
             <View
-              style={[
-                styles.statusBadge,
-                { backgroundColor: getStatusColor(item.status) + '20' },
-              ]}
+              style={[styles.statusBadge, { backgroundColor: getStatusColor(item.status) + '20' }]}
             >
-              <Text
-                style={[
-                  styles.statusBadgeText,
-                  { color: getStatusColor(item.status) },
-                ]}
-              >
+              <Text style={[styles.statusBadgeText, { color: getStatusColor(item.status) }]}>
                 {item.status}
               </Text>
             </View>
@@ -169,7 +160,8 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
 
         <View style={styles.routeBox}>
           <Text style={styles.routeLine} numberOfLines={1}>
-            <Ionicons name="radio-button-on" size={12} color={AppColors.secondary} /> From: {item.pickupAddress}
+            <Ionicons name="radio-button-on" size={12} color={AppColors.secondary} /> From:{' '}
+            {item.pickupAddress}
           </Text>
           <Text style={styles.routeLine} numberOfLines={1}>
             <Ionicons name="location" size={12} color={AppColors.red} /> To: {item.dropoffAddress}
@@ -230,7 +222,12 @@ export const AdminOrdersScreen: React.FC<AdminOrdersScreenProps> = ({ navigation
 
       {/* Search Bar */}
       <View style={[styles.searchContainer, { backgroundColor: theme.surface }]}>
-        <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: theme.background, borderColor: theme.cardBorder },
+          ]}
+        >
           <Ionicons name="search" size={18} color={theme.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: theme.textPrimary }]}

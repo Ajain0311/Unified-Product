@@ -41,7 +41,7 @@ export const PromotionCarousel: React.FC<PromotionCarouselProps> = ({
   onPressBanner,
   resolveImageUrl = (url) => url,
 }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [activeIndex, setActiveIndex] = useState(0);
 
   if (!banners || banners.length === 0) return null;
@@ -80,11 +80,7 @@ export const PromotionCarousel: React.FC<PromotionCarouselProps> = ({
               ]}
             >
               {imgUri ? (
-                <Image
-                  source={{ uri: imgUri }}
-                  style={styles.image}
-                  resizeMode="cover"
-                />
+                <Image source={{ uri: imgUri }} style={styles.image} resizeMode="cover" />
               ) : (
                 <LinearGradient
                   colors={item.gradient || ['#3B82F6', '#8B5CF6']}
@@ -121,7 +117,12 @@ export const PromotionCarousel: React.FC<PromotionCarouselProps> = ({
                   {item.ctaText ? (
                     <View style={styles.ctaButton}>
                       <Text style={styles.ctaText}>{item.ctaText}</Text>
-                      <Ionicons name="arrow-forward" size={11} color="#FFFFFF" style={{ marginLeft: 3 }} />
+                      <Ionicons
+                        name="arrow-forward"
+                        size={11}
+                        color="#FFFFFF"
+                        style={{ marginLeft: 3 }}
+                      />
                     </View>
                   ) : null}
                 </View>

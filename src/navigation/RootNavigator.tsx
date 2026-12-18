@@ -47,7 +47,7 @@ import { MyBusinessRequestsScreen } from '../features/grow/MyBusinessRequestsScr
 import { AdminBusinessRequestsScreen } from '../features/admin/AdminBusinessRequestsScreen';
 import { MasterAdminLoginScreen } from '../features/masterAdmin/MasterAdminLoginScreen';
 import { MasterAdminControlPanelScreen } from '../features/masterAdmin/MasterAdminControlPanelScreen';
-import { LazyScreen } from '../components/LazyScreen';
+
 import { useAppTheme, useReducedMotion } from '../theme/themeStore';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -56,17 +56,17 @@ const RootNavigatorComponent: React.FC = () => {
   const { theme } = useAppTheme();
   const reducedMotion = useReducedMotion();
 
-  const screenOptions = React.useMemo(() => ({
-    headerShown: false,
-    animation: reducedMotion ? 'none' as const : 'slide_from_right' as const,
-    contentStyle: { backgroundColor: theme.background },
-  }), [theme.background, reducedMotion]);
+  const screenOptions = React.useMemo(
+    () => ({
+      headerShown: false,
+      animation: reducedMotion ? ('none' as const) : ('slide_from_right' as const),
+      contentStyle: { backgroundColor: theme.background },
+    }),
+    [theme.background, reducedMotion],
+  );
 
   return (
-    <Stack.Navigator
-      initialRouteName="Splash"
-      screenOptions={screenOptions}
-    >
+    <Stack.Navigator initialRouteName="Splash" screenOptions={screenOptions}>
       <Stack.Screen name="Splash" component={SplashScreen} />
       <Stack.Screen name="PhoneEntry" component={PhoneEntryScreen} />
       <Stack.Screen name="OtpVerification" component={OtpVerificationScreen} />
@@ -91,7 +91,10 @@ const RootNavigatorComponent: React.FC = () => {
       <Stack.Screen name="DriverEarnings" component={DriverEarningsScreen} />
       <Stack.Screen name="AdminCoupons" component={AdminCouponsScreen} />
       <Stack.Screen name="AdminHotelCommissions" component={AdminHotelCommissionsScreen} />
-      <Stack.Screen name="AdminRestaurantCommissions" component={AdminRestaurantCommissionsScreen} />
+      <Stack.Screen
+        name="AdminRestaurantCommissions"
+        component={AdminRestaurantCommissionsScreen}
+      />
       <Stack.Screen name="AdminRideFares" component={AdminRideFaresScreen} />
       <Stack.Screen name="AdminRoleApplications" component={AdminRoleApplicationsScreen} />
       <Stack.Screen name="AdminWaterSuppliers" component={AdminWaterSuppliersScreen} />

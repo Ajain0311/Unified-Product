@@ -20,10 +20,12 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const VendorOrdersScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const [orders, setOrders] = useState<VendorOrderSummary[]>([]);
-  const [filter, setFilter] = useState<'ALL' | 'PENDING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED'>('ALL');
+  const [filter, setFilter] = useState<
+    'ALL' | 'PENDING' | 'PREPARING' | 'READY' | 'DELIVERED' | 'CANCELLED'
+  >('ALL');
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
@@ -41,7 +43,10 @@ export const VendorOrdersScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadOrders();
+    const timer = setTimeout(() => {
+      void loadOrders();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadOrders]);
 
   // Real-time kitchen orders & single-accept synchronization
@@ -74,24 +79,21 @@ export const VendorOrdersScreen: React.FC = () => {
             Alert.alert(
               '🔔 New Food Order Received!',
               `Order #${newOrder.orderNumber}\nTotal: ₹${newOrder.grandTotal}\nItems: ${newOrder.items?.length || 1}`,
-              [{ text: 'View Kitchen', style: 'default' }]
+              [{ text: 'View Kitchen', style: 'default' }],
             );
           });
 
           unregAccepted = signalRService.onOrderAcceptedByOther((data: any) => {
             if (!data?.orderId) return;
             setOrders((prev) =>
-              prev.map((o) => (o.id === data.orderId ? { ...o, status: data.status } : o))
+              prev.map((o) => (o.id === data.orderId ? { ...o, status: data.status } : o)),
             );
             // Customer cancel: kitchen needs an explicit heads-up (vendor self-cancel already knows).
             if (
               String(data.status || '').toUpperCase() === 'CANCELLED' &&
               data.cancelledBy === 'customer'
             ) {
-              Alert.alert(
-                'Order Cancelled ❌',
-                `Order #${data.orderNumber || data.orderId}`
-              );
+              Alert.alert('Order Cancelled ❌', `Order #${data.orderNumber || data.orderId}`);
             }
           });
         }
@@ -112,12 +114,13 @@ export const VendorOrdersScreen: React.FC = () => {
     setUpdatingOrderId(orderId);
     try {
       await vendorService.updateOrderStatus(orderId, nextStatus);
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o))
-      );
+      setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: nextStatus } : o)));
     } catch (e: any) {
       loadOrders();
-      Alert.alert('Kitchen Notice', e.message || 'Could not update order status. It may have already been accepted.');
+      Alert.alert(
+        'Kitchen Notice',
+        e.message || 'Could not update order status. It may have already been accepted.',
+      );
     } finally {
       setUpdatingOrderId(null);
     }
@@ -138,7 +141,10 @@ export const VendorOrdersScreen: React.FC = () => {
           <View>
             <Text style={styles.orderNumber}>Order #{item.orderNumber}</Text>
             <Text style={styles.orderTime}>
-              {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {new Date(item.createdAt).toLocaleTimeString([], {
+                hour: '2-digit',
+                minute: '2-digit',
+              })}
             </Text>
           </View>
           <View style={styles.headerRight}>
@@ -154,7 +160,9 @@ export const VendorOrdersScreen: React.FC = () => {
           {item.items.map((it) => (
             <View key={it.id} style={styles.itemRow}>
               <Text style={styles.itemQuantity}>{it.quantity}x</Text>
-              <Text style={styles.itemName} numberOfLines={1}>{it.itemName}</Text>
+              <Text style={styles.itemName} numberOfLines={1}>
+                {it.itemName}
+              </Text>
               <Text style={styles.itemPrice}>₹{it.totalPrice}</Text>
             </View>
           ))}
@@ -169,16 +177,36 @@ export const VendorOrdersScreen: React.FC = () => {
                 disabled={isUpdating}
                 onPress={() => handleUpdateStatus(item.id, 'ACCEPTED')}
               >
-                {isUpdating ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.btnText}>Accept Order</Text>}
+                {isUpdating ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.btnText}>Accept Order</Text>
+                )}
               </TouchableOpacity>
               <TouchableOpacity
-                style={[styles.statusBtn, { backgroundColor: '#EF444420', borderWidth: 1, borderColor: '#EF4444', paddingHorizontal: 16 }]}
+                style={[
+                  styles.statusBtn,
+                  {
+                    backgroundColor: '#EF444420',
+                    borderWidth: 1,
+                    borderColor: '#EF4444',
+                    paddingHorizontal: 16,
+                  },
+                ]}
                 disabled={isUpdating}
                 onPress={() => {
-                  Alert.alert('Reject Order', `Are you sure you want to reject order #${item.orderNumber}?`, [
-                    { text: 'Cancel', style: 'cancel' },
-                    { text: 'Reject', style: 'destructive', onPress: () => handleUpdateStatus(item.id, 'CANCELLED') },
-                  ]);
+                  Alert.alert(
+                    'Reject Order',
+                    `Are you sure you want to reject order #${item.orderNumber}?`,
+                    [
+                      { text: 'Cancel', style: 'cancel' },
+                      {
+                        text: 'Reject',
+                        style: 'destructive',
+                        onPress: () => handleUpdateStatus(item.id, 'CANCELLED'),
+                      },
+                    ],
+                  );
                 }}
               >
                 <Text style={[styles.btnText, { color: '#EF4444' }]}>Reject</Text>
@@ -192,7 +220,11 @@ export const VendorOrdersScreen: React.FC = () => {
               disabled={isUpdating}
               onPress={() => handleUpdateStatus(item.id, 'PREPARING')}
             >
-              {isUpdating ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.btnText}>Start Preparing</Text>}
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.btnText}>Start Preparing</Text>
+              )}
             </TouchableOpacity>
           )}
 
@@ -202,7 +234,11 @@ export const VendorOrdersScreen: React.FC = () => {
               disabled={isUpdating}
               onPress={() => handleUpdateStatus(item.id, 'READY')}
             >
-              {isUpdating ? <ActivityIndicator size="small" color="#FFFFFF" /> : <Text style={styles.btnText}>Mark Food Ready</Text>}
+              {isUpdating ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.btnText}>Mark Food Ready</Text>
+              )}
             </TouchableOpacity>
           )}
 
@@ -239,12 +275,18 @@ export const VendorOrdersScreen: React.FC = () => {
 
   function getStatusColor(st: string) {
     switch (st) {
-      case 'DELIVERED': return '#10B981';
-      case 'READY': return '#8B5CF6';
-      case 'PREPARING': return '#3B82F6';
-      case 'ACCEPTED': return '#F59E0B';
-      case 'CANCELLED': return '#EF4444';
-      default: return '#94A3B8';
+      case 'DELIVERED':
+        return '#10B981';
+      case 'READY':
+        return '#8B5CF6';
+      case 'PREPARING':
+        return '#3B82F6';
+      case 'ACCEPTED':
+        return '#F59E0B';
+      case 'CANCELLED':
+        return '#EF4444';
+      default:
+        return '#94A3B8';
     }
   }
 
@@ -268,18 +310,20 @@ export const VendorOrdersScreen: React.FC = () => {
         contentContainerStyle={styles.filterScrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        {(['ALL', 'PENDING', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED'] as const).map((chip) => (
-          <TouchableOpacity
-            key={chip}
-            style={[styles.filterChip, filter === chip && styles.filterChipActive]}
-            onPress={() => setFilter(chip)}
-            activeOpacity={0.8}
-          >
-            <Text style={[styles.filterChipText, filter === chip && styles.filterChipTextActive]}>
-              {chip === 'DELIVERED' ? 'DELIVERY' : chip}
-            </Text>
-          </TouchableOpacity>
-        ))}
+        {(['ALL', 'PENDING', 'PREPARING', 'READY', 'DELIVERED', 'CANCELLED'] as const).map(
+          (chip) => (
+            <TouchableOpacity
+              key={chip}
+              style={[styles.filterChip, filter === chip && styles.filterChipActive]}
+              onPress={() => setFilter(chip)}
+              activeOpacity={0.8}
+            >
+              <Text style={[styles.filterChipText, filter === chip && styles.filterChipTextActive]}>
+                {chip === 'DELIVERED' ? 'DELIVERY' : chip}
+              </Text>
+            </TouchableOpacity>
+          ),
+        )}
       </ScrollView>
 
       {isLoading ? (
@@ -292,12 +336,23 @@ export const VendorOrdersScreen: React.FC = () => {
           keyExtractor={(item) => item.id.toString()}
           renderItem={renderOrderItem}
           contentContainerStyle={styles.listContent}
-          refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={() => { setIsRefreshing(true); loadOrders(); }} tintColor="#F59E0B" />}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                loadOrders();
+              }}
+              tintColor="#F59E0B"
+            />
+          }
           ListEmptyComponent={
             <View style={styles.emptyBox}>
               <Ionicons name="fast-food-outline" size={48} color={colors.textTertiary} />
               <Text style={styles.emptyTitle}>No Orders in this Queue</Text>
-              <Text style={styles.emptySubtitle}>Incoming food delivery orders will be displayed here.</Text>
+              <Text style={styles.emptySubtitle}>
+                Incoming food delivery orders will be displayed here.
+              </Text>
             </View>
           }
         />
@@ -306,167 +361,168 @@ export const VendorOrdersScreen: React.FC = () => {
   );
 };
 
-const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  title: {
-    ...typography.h2,
-    color: colors.textPrimary,
-  },
-  subtitle: {
-    ...typography.bodySm,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  filterScroll: {
-    flexGrow: 0,
-    marginVertical: spacing.sm,
-  },
-  filterScrollContent: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    gap: spacing.xs,
-    paddingRight: spacing.lg,
-  },
-  filterChip: {
-    paddingVertical: 7,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    flexShrink: 0,
-  },
-  filterChipActive: {
-    backgroundColor: '#F59E0B',
-    borderColor: '#F59E0B',
-  },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  filterChipTextActive: {
-    color: '#000000',
-  },
-  listContent: {
-    padding: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  orderCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 18,
-    padding: spacing.md,
-    marginBottom: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: spacing.sm,
-  },
-  orderNumber: {
-    ...typography.h4,
-    color: colors.textPrimary,
-  },
-  orderTime: {
-    ...typography.caption,
-    color: colors.textTertiary,
-    marginTop: 2,
-  },
-  headerRight: {
-    alignItems: 'flex-end',
-  },
-  grandTotal: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: '#10B981',
-  },
-  statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginTop: 4,
-  },
-  statusText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.5,
-  },
-  itemList: {
-    backgroundColor: colors.surfaceSecondary,
-    borderRadius: 12,
-    padding: spacing.sm,
-    marginVertical: spacing.sm,
-    gap: 4,
-  },
-  itemRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  itemQuantity: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#F59E0B',
-    width: 28,
-  },
-  itemName: {
-    ...typography.bodySm,
-    color: colors.textPrimary,
-    flex: 1,
-  },
-  itemPrice: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.textSecondary,
-  },
-  actionRow: {
-    marginTop: spacing.xs,
-  },
-  statusBtn: {
-    paddingVertical: 10,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  btnText: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: '#FFFFFF',
-    letterSpacing: 0.5,
-  },
-  centerBox: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  emptyBox: {
-    alignItems: 'center',
-    paddingVertical: spacing.xxl,
-  },
-  emptyTitle: {
-    ...typography.h4,
-    color: colors.textPrimary,
-    marginTop: spacing.md,
-  },
-  emptySubtitle: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: 4,
-    maxWidth: 240,
-  },
-});
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
+  StyleSheet.create({
+    safeArea: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      paddingHorizontal: spacing.md,
+      paddingTop: spacing.sm,
+    },
+    headerTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    title: {
+      ...typography.h2,
+      color: colors.textPrimary,
+    },
+    subtitle: {
+      ...typography.bodySm,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    filterScroll: {
+      flexGrow: 0,
+      marginVertical: spacing.sm,
+    },
+    filterScrollContent: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.md,
+      gap: spacing.xs,
+      paddingRight: spacing.lg,
+    },
+    filterChip: {
+      paddingVertical: 7,
+      paddingHorizontal: 12,
+      borderRadius: 20,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      flexShrink: 0,
+    },
+    filterChipActive: {
+      backgroundColor: '#F59E0B',
+      borderColor: '#F59E0B',
+    },
+    filterChipText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    filterChipTextActive: {
+      color: '#000000',
+    },
+    listContent: {
+      padding: spacing.md,
+      paddingBottom: spacing.xxl,
+    },
+    orderCard: {
+      backgroundColor: colors.surface,
+      borderRadius: 18,
+      padding: spacing.md,
+      marginBottom: spacing.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    cardHeader: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'flex-start',
+      marginBottom: spacing.sm,
+    },
+    orderNumber: {
+      ...typography.h4,
+      color: colors.textPrimary,
+    },
+    orderTime: {
+      ...typography.caption,
+      color: colors.textTertiary,
+      marginTop: 2,
+    },
+    headerRight: {
+      alignItems: 'flex-end',
+    },
+    grandTotal: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: '#10B981',
+    },
+    statusBadge: {
+      paddingHorizontal: 8,
+      paddingVertical: 3,
+      borderRadius: 6,
+      marginTop: 4,
+    },
+    statusText: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.5,
+    },
+    itemList: {
+      backgroundColor: colors.surfaceSecondary,
+      borderRadius: 12,
+      padding: spacing.sm,
+      marginVertical: spacing.sm,
+      gap: 4,
+    },
+    itemRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    itemQuantity: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#F59E0B',
+      width: 28,
+    },
+    itemName: {
+      ...typography.bodySm,
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    itemPrice: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    actionRow: {
+      marginTop: spacing.xs,
+    },
+    statusBtn: {
+      paddingVertical: 10,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    btnText: {
+      fontSize: 13,
+      fontWeight: '800',
+      color: '#FFFFFF',
+      letterSpacing: 0.5,
+    },
+    centerBox: {
+      flex: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    emptyBox: {
+      alignItems: 'center',
+      paddingVertical: spacing.xxl,
+    },
+    emptyTitle: {
+      ...typography.h4,
+      color: colors.textPrimary,
+      marginTop: spacing.md,
+    },
+    emptySubtitle: {
+      ...typography.caption,
+      color: colors.textSecondary,
+      textAlign: 'center',
+      marginTop: 4,
+      maxWidth: 240,
+    },
+  });

@@ -71,7 +71,8 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
       const query = params.toString() ? `?${params.toString()}` : '';
       const res = await apiClient.get<any>(`/grow/admin/requests${query}`);
       if (version !== requestVersion.current) return;
-      if (!res.success || !Array.isArray(res.data)) throw new Error(res.message || 'Could not load requests');
+      if (!res.success || !Array.isArray(res.data))
+        throw new Error(res.message || 'Could not load requests');
       setRequests(res.data);
     } catch (err: any) {
       if (version === requestVersion.current) setError(err?.message || 'Could not load requests');
@@ -85,7 +86,10 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
 
   useEffect(() => {
     const timeout = setTimeout(fetchRequests, 300);
-    return () => { clearTimeout(timeout); requestVersion.current++; };
+    return () => {
+      clearTimeout(timeout);
+      requestVersion.current++;
+    };
   }, [statusFilter, typeFilter, search]);
 
   const handleOpenReview = (item: AdminBusinessRequest) => {
@@ -120,7 +124,11 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
   const getStatusBadge = (status: string) => {
     const s = (status || '').toUpperCase();
     if (s === 'APPROVED' || s === 'COMPLETED') {
-      return { bg: '#DEF7EC', text: '#03543F', label: s === 'COMPLETED' ? 'Live in Catalogue' : 'Approved' };
+      return {
+        bg: '#DEF7EC',
+        text: '#03543F',
+        label: s === 'COMPLETED' ? 'Live in Catalogue' : 'Approved',
+      };
     }
     if (s === 'UNDER_REVIEW') {
       return { bg: '#FEF3C7', text: '#92400E', label: 'Under Review' };
@@ -189,9 +197,16 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
         </Text>
 
         {item.adminNotes ? (
-          <View style={[styles.notesBox, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.notesBox,
+              { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+            ]}
+          >
             <Text style={[styles.notesLabel, { color: theme.textTertiary }]}>Review Note:</Text>
-            <Text style={[styles.notesText, { color: theme.textSecondary }]}>{item.adminNotes}</Text>
+            <Text style={[styles.notesText, { color: theme.textSecondary }]}>
+              {item.adminNotes}
+            </Text>
           </View>
         ) : null}
 
@@ -224,27 +239,70 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
           <Ionicons name="arrow-back" size={20} color={theme.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerTitleWrap}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Request & Support Desk</Text>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            Request & Support Desk
+          </Text>
           <Text style={[styles.headerSubtitle, { color: theme.textTertiary }]}>
             Review requests and customer issues
           </Text>
         </View>
       </View>
 
-      <TextInput value={search} onChangeText={setSearch} placeholder="Search requests or phone"
-        accessibilityLabel="Search requests" placeholderTextColor={theme.textTertiary}
-        style={{ color: theme.textPrimary, backgroundColor: theme.surface, borderColor: theme.cardBorder, borderWidth: 1, borderRadius: 10, margin: 12, padding: 12 }} />
-      <ScrollView horizontal style={{ flexGrow: 0 }} contentContainerStyle={styles.filterRow} showsHorizontalScrollIndicator={false}>
-        {types.map(t => <TouchableOpacity key={t.key} onPress={() => setTypeFilter(t.key)} accessibilityRole="button"
-          accessibilityState={{ selected: typeFilter === t.key }}
-          style={[styles.filterChip, { backgroundColor: typeFilter === t.key ? theme.accent : theme.surface, borderColor: theme.cardBorder }]}>
-          <Text style={[styles.filterChipText, { color: typeFilter === t.key ? '#fff' : theme.textSecondary }]}>{t.label}</Text>
-        </TouchableOpacity>)}
+      <TextInput
+        value={search}
+        onChangeText={setSearch}
+        placeholder="Search requests or phone"
+        accessibilityLabel="Search requests"
+        placeholderTextColor={theme.textTertiary}
+        style={{
+          color: theme.textPrimary,
+          backgroundColor: theme.surface,
+          borderColor: theme.cardBorder,
+          borderWidth: 1,
+          borderRadius: 10,
+          margin: 12,
+          padding: 12,
+        }}
+      />
+      <ScrollView
+        horizontal
+        style={{ flexGrow: 0 }}
+        contentContainerStyle={styles.filterRow}
+        showsHorizontalScrollIndicator={false}
+      >
+        {types.map((t) => (
+          <TouchableOpacity
+            key={t.key}
+            onPress={() => setTypeFilter(t.key)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: typeFilter === t.key }}
+            style={[
+              styles.filterChip,
+              {
+                backgroundColor: typeFilter === t.key ? theme.accent : theme.surface,
+                borderColor: theme.cardBorder,
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.filterChipText,
+                { color: typeFilter === t.key ? '#fff' : theme.textSecondary },
+              ]}
+            >
+              {t.label}
+            </Text>
+          </TouchableOpacity>
+        ))}
       </ScrollView>
       {/* Filter Chips */}
       <View style={styles.filterWrap}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterRow}>
-          {statuses.map(s => {
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}
+        >
+          {statuses.map((s) => {
             const isSelected = statusFilter === s.key;
             return (
               <TouchableOpacity
@@ -259,7 +317,12 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
                 ]}
                 activeOpacity={0.8}
               >
-                <Text style={[styles.filterChipText, { color: isSelected ? '#FFFFFF' : theme.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    { color: isSelected ? '#FFFFFF' : theme.textSecondary },
+                  ]}
+                >
                   {s.label}
                 </Text>
               </TouchableOpacity>
@@ -268,17 +331,25 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
         </ScrollView>
       </View>
 
-      {error ? <TouchableOpacity onPress={fetchRequests} accessibilityRole="button" style={{ padding: 16 }}>
-        <Text style={{ color: theme.textPrimary }}>{error} · Retry</Text>
-      </TouchableOpacity> : loading ? (
+      {error ? (
+        <TouchableOpacity
+          onPress={fetchRequests}
+          accessibilityRole="button"
+          style={{ padding: 16 }}
+        >
+          <Text style={{ color: theme.textPrimary }}>{error} · Retry</Text>
+        </TouchableOpacity>
+      ) : loading ? (
         <View style={styles.centerWrap}>
           <ActivityIndicator size="small" color={theme.accent} />
-          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading incoming requests...</Text>
+          <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+            Loading incoming requests...
+          </Text>
         </View>
       ) : (
         <FlatList
           data={requests}
-          keyExtractor={item => String(item.id)}
+          keyExtractor={(item) => String(item.id)}
           renderItem={renderItem}
           contentContainerStyle={styles.listContent}
           refreshControl={
@@ -294,7 +365,9 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
           ListEmptyComponent={
             <View style={styles.centerWrap}>
               <Ionicons name="file-tray-outline" size={40} color={theme.textTertiary} />
-              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>No requests matching filter</Text>
+              <Text style={[styles.emptyText, { color: theme.textSecondary }]}>
+                No requests matching filter
+              </Text>
             </View>
           }
         />
@@ -308,7 +381,12 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
         onRequestClose={() => setSelectedRequest(null)}
       >
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.modalCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
+          >
             <View style={styles.modalHeader}>
               <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
                 Review Request #{selectedRequest?.id}
@@ -324,7 +402,7 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
 
             <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Change Status</Text>
             <View style={styles.statusSelectRow}>
-              {['UNDER_REVIEW', 'APPROVED', 'INFO_REQUIRED', 'REJECTED', 'COMPLETED'].map(st => {
+              {['UNDER_REVIEW', 'APPROVED', 'INFO_REQUIRED', 'REJECTED', 'COMPLETED'].map((st) => {
                 const isSelected = newStatus === st;
                 return (
                   <TouchableOpacity
@@ -339,7 +417,12 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
                     ]}
                     activeOpacity={0.8}
                   >
-                    <Text style={[styles.statusSelectText, { color: isSelected ? '#FFFFFF' : theme.textSecondary }]}>
+                    <Text
+                      style={[
+                        styles.statusSelectText,
+                        { color: isSelected ? '#FFFFFF' : theme.textSecondary },
+                      ]}
+                    >
                       {st.replace('_', ' ')}
                     </Text>
                   </TouchableOpacity>
@@ -347,11 +430,17 @@ export const AdminBusinessRequestsScreen: React.FC = () => {
               })}
             </View>
 
-            <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Admin Feedback Notes</Text>
+            <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
+              Admin Feedback Notes
+            </Text>
             <TextInput
               style={[
                 styles.notesInput,
-                { backgroundColor: theme.surface, borderColor: theme.cardBorder, color: theme.textPrimary },
+                {
+                  backgroundColor: theme.surface,
+                  borderColor: theme.cardBorder,
+                  color: theme.textPrimary,
+                },
               ]}
               placeholder="Enter instructions, requirements, or reason for approval/rejection..."
               placeholderTextColor={theme.textTertiary}

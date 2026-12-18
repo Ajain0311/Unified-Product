@@ -47,7 +47,7 @@ export const AppButton: React.FC<AppButtonProps> = ({
   const { theme } = useAppTheme();
   const isOutlineStyle = isOutlined || variant === 'outline';
   const isGhostStyle = variant === 'ghost';
-  
+
   const bg = backgroundColor || (variant === 'secondary' ? theme.secondary : theme.primary);
   const tc = textColor || (isOutlineStyle ? bg : isGhostStyle ? bg : contrastText(bg));
 

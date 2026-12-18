@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  Modal,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, Modal } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useSystemSettingsStore } from '../../store/systemSettingsStore';
@@ -21,7 +15,7 @@ export const GlobalGuestRestrictionModal: React.FC = () => {
   const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
   const activeRole = useRoleStore((s) => s.activeRole);
   const { language } = useLanguageStore();
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const openAuthModal = useAuthModalStore((s) => s.openAuthModal);
 
   // If guest browsing is permitted, user is logged in, or is master admin, do not restrict

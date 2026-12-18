@@ -1,5 +1,14 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, LayoutChangeEvent, StyleSheet, Text, TextStyle, View, ViewStyle } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  LayoutChangeEvent,
+  StyleSheet,
+  Text,
+  TextStyle,
+  View,
+  ViewStyle,
+} from 'react-native';
 
 type MarqueeTextProps = {
   text: string;
@@ -19,7 +28,7 @@ export const MarqueeText: React.FC<MarqueeTextProps> = ({
   style,
   gap = 48,
 }) => {
-  const offset = useRef(new Animated.Value(0)).current;
+  const [offset] = useState(() => new Animated.Value(0));
   const [boxWidth, setBoxWidth] = useState(0);
   const [textWidth, setTextWidth] = useState(0);
 
@@ -63,11 +72,7 @@ export const MarqueeText: React.FC<MarqueeTextProps> = ({
   return (
     <View style={[styles.clip, style]} onLayout={onBoxLayout}>
       {/* Hidden measure pass */}
-      <Text
-        style={[styles.measure, textStyle]}
-        onLayout={onTextLayout}
-        numberOfLines={1}
-      >
+      <Text style={[styles.measure, textStyle]} onLayout={onTextLayout} numberOfLines={1}>
         {text}
       </Text>
 

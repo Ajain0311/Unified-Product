@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { User, SendOtpResponse, AuthResponse } from '../models/auth';
 import { storage } from '../services/storage';
-import { apiClient, ApiError } from '../services/apiClient';
+import { apiClient } from '../services/apiClient';
 import { ApiEndpoints } from '../constants/api';
 import { signalRService } from '../services/signalr';
 import { notificationService } from '../services/notificationService';
@@ -23,7 +23,11 @@ interface AuthState {
   verifyOtp: (mobileNumber: string, otpCode: string, fullName?: string) => Promise<AuthResponse>;
   adminLogin: (mobileNumber: string, password: string, otpCode: string) => Promise<AuthResponse>;
   forgotPassword: (mobileNumber: string) => Promise<SendOtpResponse>;
-  resetPassword: (mobileNumber: string, otpCode: string, newPassword: string) => Promise<AuthResponse>;
+  resetPassword: (
+    mobileNumber: string,
+    otpCode: string,
+    newPassword: string,
+  ) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   updateUser: (user: Partial<User>) => void;
   clearError: () => void;
@@ -42,39 +46,83 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const token = await storage.getToken();
       if (!token) {
-        set({ user: null, token: null, isAuthenticated: false, isLoading: false, isFallbackSession: false });
+        set({
+          user: null,
+          token: null,
+          isAuthenticated: false,
+          isLoading: false,
+          isFallbackSession: false,
+        });
         return false;
       }
 
       const cachedUser = await storage.getUserData<User>();
       if (cachedUser) {
-        set({ user: cachedUser, token, isAuthenticated: true, isLoading: false, isFallbackSession: token.startsWith('dev_') });
+        set({
+          user: cachedUser,
+          token,
+          isAuthenticated: true,
+          isLoading: false,
+          isFallbackSession: token.startsWith('dev_'),
+        });
       }
 
       // Proactively fetch updated profile from backend if reachable
       try {
         if (token.startsWith('dev_')) {
           await storage.clearAll();
-          set({ user: null, token: null, isAuthenticated: false, isLoading: false, isFallbackSession: false });
+          set({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isLoading: false,
+            isFallbackSession: false,
+          });
           return false;
         }
 
-        const res = await apiClient.get<{ success: boolean; data: User }>(ApiEndpoints.auth.profile);
+        const res = await apiClient.get<{ success: boolean; data: User }>(
+          ApiEndpoints.auth.profile,
+        );
         if (res.success && res.data) {
           await storage.setUserData(res.data);
-          set({ user: res.data, token, isAuthenticated: true, isLoading: false, isFallbackSession: false });
+          set({
+            user: res.data,
+            token,
+            isAuthenticated: true,
+            isLoading: false,
+            isFallbackSession: false,
+          });
         }
       } catch (err: any) {
         if (err?.statusCode === 401 || err?.isUnauthorized) {
           await storage.clearAll();
-          set({ user: null, token: null, isAuthenticated: false, isLoading: false, isFallbackSession: false });
+          set({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isLoading: false,
+            isFallbackSession: false,
+          });
           return false;
         }
         if (cachedUser && !token.startsWith('dev_')) {
-          set({ user: cachedUser, token, isAuthenticated: true, isLoading: false, isFallbackSession: false });
+          set({
+            user: cachedUser,
+            token,
+            isAuthenticated: true,
+            isLoading: false,
+            isFallbackSession: false,
+          });
         } else {
           await storage.clearAll();
-          set({ user: null, token: null, isAuthenticated: false, isLoading: false, isFallbackSession: false });
+          set({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isLoading: false,
+            isFallbackSession: false,
+          });
           return false;
         }
       }
@@ -86,7 +134,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       return true;
     } catch {
-      set({ user: null, token: null, isAuthenticated: false, isLoading: false, isFallbackSession: false });
+      set({
+        user: null,
+        token: null,
+        isAuthenticated: false,
+        isLoading: false,
+        isFallbackSession: false,
+      });
       return false;
     }
   },
@@ -129,7 +183,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
         if (response.user?.roles) {
           await useRoleStore.getState().syncWithUserRoles(response.user.roles);
-          if (response.user.roles.includes('MASTER_ADMIN') || response.user.roles.includes('MasterAdmin')) {
+          if (
+            response.user.roles.includes('MASTER_ADMIN') ||
+            response.user.roles.includes('MasterAdmin')
+          ) {
             await storage.setMasterAdminMfaVerified(true);
           }
         }
@@ -167,7 +224,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         });
         if (response.user?.roles) {
           await useRoleStore.getState().syncWithUserRoles(response.user.roles);
-          if (response.user.roles.includes('MASTER_ADMIN') || response.user.roles.includes('MasterAdmin')) {
+          if (
+            response.user.roles.includes('MASTER_ADMIN') ||
+            response.user.roles.includes('MasterAdmin')
+          ) {
             await storage.setMasterAdminMfaVerified(true);
           }
         }
@@ -202,7 +262,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       const response = await apiClient.post<AuthResponse>('/auth/reset-password', {
         mobileNumber,
         otpCode,
-        newPassword
+        newPassword,
       });
       return response;
     } catch (e: any) {

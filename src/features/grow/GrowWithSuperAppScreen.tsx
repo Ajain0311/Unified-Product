@@ -1,11 +1,5 @@
 import React from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
-} from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -28,7 +22,10 @@ export const GrowWithSuperAppScreen: React.FC = () => {
     {
       id: 'driver',
       title: language === 'hi' ? 'राइडर / ड्राइवर बनें' : 'Become a Rider / Driver',
-      subtitle: language === 'hi' ? 'बाइक, ऑटो या कैब चलाएं और रोज़ाना कमाएं' : 'Drive bike taxi, auto, or cab & earn daily',
+      subtitle:
+        language === 'hi'
+          ? 'बाइक, ऑटो या कैब चलाएं और रोज़ाना कमाएं'
+          : 'Drive bike taxi, auto, or cab & earn daily',
       icon: 'bicycle',
       iconColor: '#2563EB',
       bgColor: '#EFF6FF',
@@ -37,7 +34,10 @@ export const GrowWithSuperAppScreen: React.FC = () => {
     {
       id: 'restaurant',
       title: language === 'hi' ? 'रेस्टोरेंट / कैफे जोड़ें' : 'Add Your Restaurant / Cafe',
-      subtitle: language === 'hi' ? 'ऑनलाइन खाने के ऑर्डर प्राप्त करें और बिक्री बढ़ाएं' : 'Receive online food orders & grow sales',
+      subtitle:
+        language === 'hi'
+          ? 'ऑनलाइन खाने के ऑर्डर प्राप्त करें और बिक्री बढ़ाएं'
+          : 'Receive online food orders & grow sales',
       icon: 'restaurant',
       iconColor: '#EA580C',
       bgColor: '#FFF7ED',
@@ -46,7 +46,10 @@ export const GrowWithSuperAppScreen: React.FC = () => {
     {
       id: 'hotel',
       title: language === 'hi' ? 'होटल / स्टे रजिस्टर करें' : 'List Hotel / Home Stay',
-      subtitle: language === 'hi' ? 'कमरे लिस्ट करें और डायरेक्ट कस्टमर बुकिंग पाएं' : 'List rooms & get verified guest bookings',
+      subtitle:
+        language === 'hi'
+          ? 'कमरे लिस्ट करें और डायरेक्ट कस्टमर बुकिंग पाएं'
+          : 'List rooms & get verified guest bookings',
       icon: 'business',
       iconColor: '#7C3AED',
       bgColor: '#F5F3FF',
@@ -55,7 +58,10 @@ export const GrowWithSuperAppScreen: React.FC = () => {
     {
       id: 'seller',
       title: language === 'hi' ? 'दुकानदार / सेलर बनें' : 'Sell on City Bazaar',
-      subtitle: language === 'hi' ? 'इलेक्ट्रॉनिक्स, सामान या अपनी दुकान का सामान बेचें' : 'Sell retail goods, mobiles, vehicles & more',
+      subtitle:
+        language === 'hi'
+          ? 'इलेक्ट्रॉनिक्स, सामान या अपनी दुकान का सामान बेचें'
+          : 'Sell retail goods, mobiles, vehicles & more',
       icon: 'storefront',
       iconColor: '#059669',
       bgColor: '#ECFDF5',
@@ -79,7 +85,9 @@ export const GrowWithSuperAppScreen: React.FC = () => {
             {language === 'hi' ? 'पार्टनर बनें' : 'Grow with RJ09 Sewa'}
           </Text>
           <Text style={[styles.headerSubtitle, { color: theme.textTertiary }]}>
-            {language === 'hi' ? 'बिज़नेस जोड़ें और कमाई शुरू करें' : 'Start earning with your vehicle or business'}
+            {language === 'hi'
+              ? 'बिज़नेस जोड़ें और कमाई शुरू करें'
+              : 'Start earning with your vehicle or business'}
           </Text>
         </View>
       </View>
@@ -87,7 +95,10 @@ export const GrowWithSuperAppScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {!isAuthenticated && (
           <TouchableOpacity
-            style={[styles.loginPromptCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
+            style={[
+              styles.loginPromptCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
             onPress={() =>
               openAuthModal({
                 title: language === 'hi' ? 'लॉगिन करें' : 'Sign In to RJ09 Sewa',
@@ -108,7 +119,9 @@ export const GrowWithSuperAppScreen: React.FC = () => {
                   {language === 'hi' ? 'लॉगिन नहीं किया है?' : 'Not signed in yet?'}
                 </Text>
                 <Text style={[styles.loginPromptSub, { color: theme.textSecondary }]}>
-                  {language === 'hi' ? 'पार्टनरशिप ट्रैक करने के लिए साइन इन करें' : 'Sign in to track your partner applications'}
+                  {language === 'hi'
+                    ? 'पार्टनरशिप ट्रैक करने के लिए साइन इन करें'
+                    : 'Sign in to track your partner applications'}
                 </Text>
               </View>
             </View>
@@ -121,7 +134,12 @@ export const GrowWithSuperAppScreen: React.FC = () => {
         )}
 
         {/* Simple MVP Callout */}
-        <View style={[styles.calloutCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.calloutCard,
+            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          ]}
+        >
           <Text style={[styles.calloutTitle, { color: theme.textPrimary }]}>
             {language === 'hi' ? 'आप क्या शुरू करना चाहते हैं?' : 'How would you like to partner?'}
           </Text>
@@ -137,10 +155,7 @@ export const GrowWithSuperAppScreen: React.FC = () => {
           {partnerOptions.map((item) => (
             <TouchableOpacity
               key={item.id}
-              style={[
-                styles.card,
-                { backgroundColor: theme.card, borderColor: theme.cardBorder },
-              ]}
+              style={[styles.card, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}
               onPress={item.action}
               activeOpacity={0.75}
             >
@@ -149,7 +164,9 @@ export const GrowWithSuperAppScreen: React.FC = () => {
               </View>
               <View style={styles.cardTextContainer}>
                 <Text style={[styles.cardTitle, { color: theme.textPrimary }]}>{item.title}</Text>
-                <Text style={[styles.cardSub, { color: theme.textSecondary }]}>{item.subtitle}</Text>
+                <Text style={[styles.cardSub, { color: theme.textSecondary }]}>
+                  {item.subtitle}
+                </Text>
               </View>
               <Ionicons name="chevron-forward" size={20} color={theme.textTertiary} />
             </TouchableOpacity>
@@ -159,7 +176,9 @@ export const GrowWithSuperAppScreen: React.FC = () => {
         {/* Simple Bottom Help / Request link */}
         <TouchableOpacity
           style={[styles.customHelpBox, { borderColor: theme.cardBorder }]}
-          onPress={() => navigation.navigate('SubmitBusinessRequest', { defaultType: 'NEW_PRODUCT' })}
+          onPress={() =>
+            navigation.navigate('SubmitBusinessRequest', { defaultType: 'NEW_PRODUCT' })
+          }
           activeOpacity={0.7}
         >
           <Ionicons name="bulb-outline" size={18} color={theme.accent} />

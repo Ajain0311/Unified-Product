@@ -20,7 +20,7 @@ import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { mapHotelCommission, mapSettlementBatch, money } from './adminFinanceMappers';
 
 export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [hotels, setHotels] = useState<ReturnType<typeof mapHotelCommission>[]>([]);
   const [batches, setBatches] = useState<ReturnType<typeof mapSettlementBatch>[]>([]);
   const [activeTab, setActiveTab] = useState<'HOTELS' | 'BATCHES'>('HOTELS');
@@ -35,13 +35,17 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
 
   // Rate Modal
   const [rateModalVisible, setRateModalVisible] = useState(false);
-  const [selectedHotel, setSelectedHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(null);
+  const [selectedHotel, setSelectedHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(
+    null,
+  );
   const [newRate, setNewRate] = useState('');
   const [isSavingRate, setIsSavingRate] = useState(false);
 
   // Settlement Batch Creation Modal
   const [settlementModalVisible, setSettlementModalVisible] = useState(false);
-  const [settlementHotel, setSettlementHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(null);
+  const [settlementHotel, setSettlementHotel] = useState<ReturnType<
+    typeof mapHotelCommission
+  > | null>(null);
   const [proofs, setProofs] = useState<Record<number, string>>({});
   const [collectionRef, setCollectionRef] = useState('');
   const [isCreatingBatch, setIsCreatingBatch] = useState(false);
@@ -63,7 +67,8 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
       setBatches(Array.isArray(batchesData) ? batchesData.map(mapSettlementBatch) : []);
     } catch (err: any) {
       if (!silent) {
-        const msg = err?.response?.data?.message || err?.message || 'Could not load commission data';
+        const msg =
+          err?.response?.data?.message || err?.message || 'Could not load commission data';
         setErrorMessage(msg);
         console.warn('[AdminHotelCommissions] Fetch error:', msg);
       }
@@ -76,7 +81,10 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
 
   // Initial load
   useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   // Real-Time Listener & Background Polling
@@ -113,7 +121,9 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
     const totalPendingCommission = hotels.reduce((sum, h) => sum + (h.pendingBalance || 0), 0);
     const totalGrossSales = hotels.reduce((sum, h) => sum + (h.grossSales || 0), 0);
     const totalBatchedCount = batches.length;
-    const pendingApprovalBatches = batches.filter((b) => b.status.toUpperCase() !== 'APPROVED').length;
+    const pendingApprovalBatches = batches.filter(
+      (b) => b.status.toUpperCase() !== 'APPROVED',
+    ).length;
 
     return {
       totalPendingCommission,
@@ -130,8 +140,7 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
     if (query) {
       list = list.filter(
         (h) =>
-          h.restaurantName.toLowerCase().includes(query) ||
-          String(h.restaurantId).includes(query)
+          h.restaurantName.toLowerCase().includes(query) || String(h.restaurantId).includes(query),
       );
     }
     if (filterMode === 'PENDING') {
@@ -151,7 +160,7 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
         (b) =>
           b.restaurantName.toLowerCase().includes(query) ||
           b.batchNumber.toLowerCase().includes(query) ||
-          (b.reference && b.reference.toLowerCase().includes(query))
+          (b.reference && b.reference.toLowerCase().includes(query)),
       );
     }
     if (filterMode === 'PENDING') {
@@ -205,19 +214,25 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
         referenceProof: collectionRef.trim() || undefined,
         periodEnd: new Date().toISOString(),
       });
-      Alert.alert('Batch Created', 'Settlement batch created from pending ledger entries. You can approve it next.');
+      Alert.alert(
+        'Batch Created',
+        'Settlement batch created from pending ledger entries. You can approve it next.',
+      );
       setSettlementModalVisible(false);
       setActiveTab('BATCHES');
       fetchData(true);
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Could not create settlement');
+      Alert.alert(
+        'Error',
+        err?.response?.data?.message || err?.message || 'Could not create settlement',
+      );
     } finally {
       setIsCreatingBatch(false);
     }
   };
 
   const handleApproveBatch = (batchId: number) => {
-    const batch = batches.find(b => b.id === batchId);
+    const batch = batches.find((b) => b.id === batchId);
     const proof = (proofs[batchId] || batch?.reference || '').trim();
     if (!proof) return Alert.alert('Receipt required', 'Enter the verified collection reference.');
 
@@ -230,7 +245,9 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
           text: 'Approve',
           onPress: async () => {
             try {
-              await apiClient.post<any>(`/admin/settlement-batches/${batchId}/approve`, { referenceProof: proof });
+              await apiClient.post<any>(`/admin/settlement-batches/${batchId}/approve`, {
+                referenceProof: proof,
+              });
               Alert.alert('Success', 'Batch approved and settled successfully.');
               fetchData(true);
             } catch (err: any) {
@@ -238,7 +255,7 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -247,37 +264,72 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button">
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
         <View style={styles.titleWrapper}>
-          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Hotel Commissions & Settlement</Text>
+          <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+            Hotel Commissions & Settlement
+          </Text>
           <View style={styles.liveIndicatorRow}>
-            <View style={[styles.liveDot, { backgroundColor: isLiveSyncing ? AppColors.yellow : '#10B981' }]} />
-            <Text style={[styles.liveText, { color: theme.textSecondary }]}>{isLiveSyncing ? 'Syncing...' : 'Real-Time Active'}</Text>
+            <View
+              style={[
+                styles.liveDot,
+                { backgroundColor: isLiveSyncing ? AppColors.yellow : '#10B981' },
+              ]}
+            />
+            <Text style={[styles.liveText, { color: theme.textSecondary }]}>
+              {isLiveSyncing ? 'Syncing...' : 'Real-Time Active'}
+            </Text>
           </View>
         </View>
-        <TouchableOpacity onPress={() => fetchData(true)} style={[styles.refreshIconBtn, { backgroundColor: theme.background }]}>
+        <TouchableOpacity
+          onPress={() => fetchData(true)}
+          style={[styles.refreshIconBtn, { backgroundColor: theme.background }]}
+        >
           <Ionicons name="refresh" size={20} color={theme.primary} />
         </TouchableOpacity>
       </View>
 
       {/* Summary KPI Strip */}
-      <View style={[styles.kpiContainer, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.kpiContainer,
+          { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+        ]}
+      >
         <View style={styles.kpiBox}>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Pending Balance</Text>
-          <Text style={[styles.kpiVal, { color: AppColors.yellow }]}>₹{money(summary.totalPendingCommission)}</Text>
+          <Text style={[styles.kpiVal, { color: AppColors.yellow }]}>
+            ₹{money(summary.totalPendingCommission)}
+          </Text>
         </View>
         <View style={[styles.kpiDivider, { backgroundColor: theme.cardBorder }]} />
         <View style={styles.kpiBox}>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Gross Sales</Text>
-          <Text style={[styles.kpiVal, { color: theme.textPrimary }]}>₹{money(summary.totalGrossSales)}</Text>
+          <Text style={[styles.kpiVal, { color: theme.textPrimary }]}>
+            ₹{money(summary.totalGrossSales)}
+          </Text>
         </View>
         <View style={[styles.kpiDivider, { backgroundColor: theme.cardBorder }]} />
         <View style={styles.kpiBox}>
           <Text style={[styles.kpiLabel, { color: theme.textSecondary }]}>Pending Batches</Text>
-          <Text style={[styles.kpiVal, { color: summary.pendingApprovalBatches > 0 ? '#F87171' : '#10B981' }]}>
+          <Text
+            style={[
+              styles.kpiVal,
+              { color: summary.pendingApprovalBatches > 0 ? '#F87171' : '#10B981' },
+            ]}
+          >
             {summary.pendingApprovalBatches}
           </Text>
         </View>
@@ -285,11 +337,25 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
 
       {/* Search and Quick Filters */}
       <View style={styles.controlsSection}>
-        <View style={[styles.searchBar, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-          <Ionicons name="search" size={16} color={theme.textSecondary} style={{ marginRight: 8 }} />
+        <View
+          style={[
+            styles.searchBar,
+            { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+          ]}
+        >
+          <Ionicons
+            name="search"
+            size={16}
+            color={theme.textSecondary}
+            style={{ marginRight: 8 }}
+          />
           <TextInput
             style={[styles.searchInput, { color: theme.textPrimary }]}
-            placeholder={activeTab === 'HOTELS' ? 'Search hotel name or ID...' : 'Search batch #, hotel or ref...'}
+            placeholder={
+              activeTab === 'HOTELS'
+                ? 'Search hotel name or ID...'
+                : 'Search batch #, hotel or ref...'
+            }
             placeholderTextColor={theme.textTertiary}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -309,7 +375,10 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
               style={[
                 styles.filterChip,
                 { backgroundColor: theme.surface, borderColor: theme.cardBorder },
-                filterMode === mode && { backgroundColor: theme.primary + '20', borderColor: theme.primary }
+                filterMode === mode && {
+                  backgroundColor: theme.primary + '20',
+                  borderColor: theme.primary,
+                },
               ]}
               onPress={() => setFilterMode(mode)}
             >
@@ -317,7 +386,7 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
                 style={[
                   styles.filterChipText,
                   { color: theme.textSecondary },
-                  filterMode === mode && { color: theme.primary, fontWeight: '700' }
+                  filterMode === mode && { color: theme.primary, fontWeight: '700' },
                 ]}
               >
                 {mode === 'ALL' ? 'All' : mode === 'PENDING' ? 'Pending' : 'Settled'}
@@ -364,7 +433,11 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={() => fetchData(true)} tintColor={AppColors.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => fetchData(true)}
+              tintColor={AppColors.primary}
+            />
           }
         >
           {filteredHotels.length === 0 ? (
@@ -397,7 +470,9 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
                   </View>
                   <View style={styles.statCol}>
                     <Text style={styles.statLabel}>Commission</Text>
-                    <Text style={[styles.statVal, { color: AppColors.primary }]}>₹{money(h.totalCommission)}</Text>
+                    <Text style={[styles.statVal, { color: AppColors.primary }]}>
+                      ₹{money(h.totalCommission)}
+                    </Text>
                   </View>
                 </View>
 
@@ -408,7 +483,10 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
                     <Text style={styles.settledHint}>Settled: ₹{money(h.settledAmount)}</Text>
                   </View>
                   {h.pendingBalance > 0 && (
-                    <TouchableOpacity style={styles.settleBtn} onPress={() => openSettlementModal(h)}>
+                    <TouchableOpacity
+                      style={styles.settleBtn}
+                      onPress={() => openSettlementModal(h)}
+                    >
                       <Text style={styles.settleBtnText}>Create Batch</Text>
                     </TouchableOpacity>
                   )}
@@ -421,7 +499,11 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={() => fetchData(true)} tintColor={AppColors.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => fetchData(true)}
+              tintColor={AppColors.primary}
+            />
           }
         >
           {filteredBatches.length === 0 ? (
@@ -446,7 +528,12 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
                       { backgroundColor: isApproved(b.status) ? '#10B98120' : '#F59E0B20' },
                     ]}
                   >
-                    <Text style={[styles.statusText, { color: isApproved(b.status) ? '#10B981' : '#F59E0B' }]}>
+                    <Text
+                      style={[
+                        styles.statusText,
+                        { color: isApproved(b.status) ? '#10B981' : '#F59E0B' },
+                      ]}
+                    >
                       {b.status}
                     </Text>
                   </View>
@@ -461,12 +548,20 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
                 </View>
 
                 {b.status === 'PENDING_APPROVAL' && !b.reference && (
-                  <TextInput style={[styles.modalInput, { color: theme.textPrimary }]} placeholder="Verified collection receipt"
-                    maxLength={100} placeholderTextColor={theme.textSecondary} value={proofs[b.id] || ''}
-                    onChangeText={value => setProofs(prev => ({ ...prev, [b.id]: value }))} />
+                  <TextInput
+                    style={[styles.modalInput, { color: theme.textPrimary }]}
+                    placeholder="Verified collection receipt"
+                    maxLength={100}
+                    placeholderTextColor={theme.textSecondary}
+                    value={proofs[b.id] || ''}
+                    onChangeText={(value) => setProofs((prev) => ({ ...prev, [b.id]: value }))}
+                  />
                 )}
                 {b.status === 'PENDING_APPROVAL' && (
-                  <TouchableOpacity style={styles.approveBtn} onPress={() => handleApproveBatch(b.id)}>
+                  <TouchableOpacity
+                    style={styles.approveBtn}
+                    onPress={() => handleApproveBatch(b.id)}
+                  >
                     <Ionicons name="checkmark-circle-outline" size={16} color="#FFF" />
                     <Text style={styles.approveBtnText}>Approve & Settle</Text>
                   </TouchableOpacity>
@@ -478,14 +573,28 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
       )}
 
       {/* Commission Rate Modal */}
-      <Modal visible={rateModalVisible} transparent animationType="fade" onRequestClose={() => setRateModalVisible(false)}>
+      <Modal
+        visible={rateModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRateModalVisible(false)}
+      >
         <FormKeyboardAvoid>
           <View style={styles.modalOverlay}>
             <View style={[styles.modalBox, { backgroundColor: theme.surface }]}>
-              <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>Set Prospective Commission Rate</Text>
+              <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>
+                Set Prospective Commission Rate
+              </Text>
               <Text style={styles.modalSub}>{selectedHotel?.restaurantName}</Text>
               <TextInput
-                style={[styles.modalInput, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
+                style={[
+                  styles.modalInput,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
                 value={newRate}
                 onChangeText={setNewRate}
                 keyboardType="numeric"
@@ -493,11 +602,22 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
                 placeholderTextColor={theme.textTertiary}
               />
               <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setRateModalVisible(false)}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setRateModalVisible(false)}
+                >
                   <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: theme.primary }]} onPress={handleSaveRate} disabled={isSavingRate}>
-                  {isSavingRate ? <ActivityIndicator color="#FFF" /> : <Text style={styles.confirmBtnText}>Save Rate</Text>}
+                <TouchableOpacity
+                  style={[styles.confirmBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleSaveRate}
+                  disabled={isSavingRate}
+                >
+                  {isSavingRate ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.confirmBtnText}>Save Rate</Text>
+                  )}
                 </TouchableOpacity>
               </View>
             </View>
@@ -515,15 +635,27 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
         <FormKeyboardAvoid>
           <View style={styles.modalOverlay}>
             <View style={[styles.modalBox, { backgroundColor: theme.surface }]}>
-              <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>Create Collection Batch</Text>
+              <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>
+                Create Collection Batch
+              </Text>
               <Text style={styles.modalSub}>{settlementHotel?.restaurantName}</Text>
               <Text style={[styles.hintText, { color: theme.textSecondary }]}>
-                Pending balance ₹{money(settlementHotel?.pendingBalance)}. Only unbatched entries through today will be included.
+                Pending balance ₹{money(settlementHotel?.pendingBalance)}. Only unbatched entries
+                through today will be included.
               </Text>
 
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Collection Reference / Receipt</Text>
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                Collection Reference / Receipt
+              </Text>
               <TextInput
-                style={[styles.modalInput, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
+                style={[
+                  styles.modalInput,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
                 value={collectionRef}
                 onChangeText={setCollectionRef}
                 placeholder="e.g. CHEQUE-10294 or CASH-REC"
@@ -531,10 +663,17 @@ export const AdminHotelCommissionsScreen: React.FC<{ navigation: any }> = ({ nav
               />
 
               <View style={styles.modalActions}>
-                <TouchableOpacity style={styles.cancelBtn} onPress={() => setSettlementModalVisible(false)}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setSettlementModalVisible(false)}
+                >
                   <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: theme.primary }]} onPress={handleCreateSettlement} disabled={isCreatingBatch}>
+                <TouchableOpacity
+                  style={[styles.confirmBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleCreateSettlement}
+                  disabled={isCreatingBatch}
+                >
                   {isCreatingBatch ? (
                     <ActivityIndicator color="#FFF" />
                   ) : (
@@ -623,7 +762,13 @@ const styles = StyleSheet.create({
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   loadingText: { marginTop: 12, color: AppColors.textSecondary },
   errorText: { marginTop: 12, color: '#FCA5A5', textAlign: 'center' },
-  retryBtn: { marginTop: 16, backgroundColor: AppColors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
+  retryBtn: {
+    marginTop: 16,
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
   retryBtnText: { color: '#FFF', fontWeight: '700' },
   scrollContent: { padding: 16, paddingBottom: 40 },
   card: {
@@ -670,11 +815,21 @@ const styles = StyleSheet.create({
   balLabel: { fontSize: 11, color: AppColors.textSecondary },
   balVal: { fontSize: 16, fontWeight: '800', color: AppColors.yellow, marginTop: 2 },
   settledHint: { fontSize: 11, color: AppColors.textSecondary, marginTop: 2 },
-  settleBtn: { backgroundColor: AppColors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 },
+  settleBtn: {
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+  },
   settleBtnText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   statusText: { fontSize: 11, fontWeight: '700' },
-  batchMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  batchMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+  },
   batchAmount: { fontSize: 18, fontWeight: '800', color: '#FFF' },
   batchDate: { fontSize: 12, color: AppColors.textSecondary, flexShrink: 1, textAlign: 'right' },
   approveBtn: {
@@ -690,7 +845,13 @@ const styles = StyleSheet.create({
   approveBtnText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
   emptyContainer: { alignItems: 'center', marginTop: 60 },
   emptyText: { marginTop: 12, color: AppColors.textSecondary },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
   modalBox: { width: '100%', backgroundColor: AppColors.surface, borderRadius: 16, padding: 20 },
   modalHeading: { fontSize: 16, fontWeight: '700', color: '#FFF' },
   modalSub: { fontSize: 13, color: AppColors.primary, marginTop: 4, marginBottom: 12 },
@@ -709,6 +870,11 @@ const styles = StyleSheet.create({
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
   cancelBtn: { paddingVertical: 10, paddingHorizontal: 16 },
   cancelBtnText: { color: AppColors.textSecondary, fontWeight: '600' },
-  confirmBtn: { backgroundColor: AppColors.primary, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  confirmBtn: {
+    backgroundColor: AppColors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
   confirmBtnText: { color: '#FFF', fontWeight: '700' },
 });

@@ -17,7 +17,7 @@ import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { spacing } from '../../theme/spacing';
 
 export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { colors, isDark } = useLegacyTheme();
+  const { colors } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors), [colors]);
   const [data, setData] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -36,7 +36,10 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
   }, []);
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      void loadData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [loadData]);
 
   const records = data?.records || [];
@@ -49,7 +52,13 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
           <Text style={styles.headerTitle}>Marketplace Sales & Dues</Text>
           <Text style={styles.headerSub}>Sold listings, platform fee & dues</Text>
         </View>
-        <TouchableOpacity style={styles.refreshBtn} onPress={() => { setIsRefreshing(true); loadData(); }}>
+        <TouchableOpacity
+          style={styles.refreshBtn}
+          onPress={() => {
+            setIsRefreshing(true);
+            loadData();
+          }}
+        >
           <Ionicons name="refresh" size={18} color={colors.primary} />
         </TouchableOpacity>
       </View>
@@ -72,7 +81,12 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
         <View style={styles.kpiDivider} />
         <View style={styles.kpiBox}>
           <Text style={styles.kpiLabel}>Pending Dues</Text>
-          <Text style={[styles.kpiVal, { color: (data?.pendingFeesDue || 0) > 0 ? '#F59E0B' : '#10B981' }]}>
+          <Text
+            style={[
+              styles.kpiVal,
+              { color: (data?.pendingFeesDue || 0) > 0 ? '#F59E0B' : '#10B981' },
+            ]}
+          >
             ₹{(data?.pendingFeesDue || 0).toLocaleString()}
           </Text>
           <Text style={styles.kpiSub}>
@@ -91,7 +105,10 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
           refreshControl={
             <RefreshControl
               refreshing={isRefreshing}
-              onRefresh={() => { setIsRefreshing(true); loadData(); }}
+              onRefresh={() => {
+                setIsRefreshing(true);
+                loadData();
+              }}
               tintColor="#3B82F6"
             />
           }
@@ -101,14 +118,17 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
               <Ionicons name="pricetag-outline" size={48} color="#64748B" />
               <Text style={styles.emptyTitle}>No Sold Items Yet</Text>
               <Text style={styles.emptySub}>
-                When you mark your listings as 'SOLD' after closing a deal, your sales ledger and nominal 2% platform fee will appear here.
+                When you mark your listings as &apos;SOLD&apos; after closing a deal, your sales
+                ledger and nominal 2% platform fee will appear here.
               </Text>
             </View>
           ) : (
             records.map((r: any) => (
               <View key={r.id} style={styles.card}>
                 <View style={styles.cardHeader}>
-                  <Text style={styles.itemTitle} numberOfLines={1}>{r.title}</Text>
+                  <Text style={styles.itemTitle} numberOfLines={1}>
+                    {r.title}
+                  </Text>
                   <View
                     style={[
                       styles.badge,
@@ -146,7 +166,12 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
                 </View>
 
                 <Text style={styles.dateText}>
-                  Marked Sold: {new Date(r.createdAt).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })}
+                  Marked Sold:{' '}
+                  {new Date(r.createdAt).toLocaleDateString([], {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                  })}
                 </Text>
               </View>
             ))
@@ -157,61 +182,62 @@ export const SellerSettlementsScreen: React.FC<{ navigation: any }> = ({ navigat
   );
 };
 
-const createStyles = (colors: LegacyPalette) => StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: colors.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    gap: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: '#1E293B',
-  },
-  headerTitle: { fontSize: 16, fontWeight: '700', color: '#FFF' },
-  headerSub: { fontSize: 11, color: '#94A3B8' },
-  refreshBtn: { padding: 8, borderRadius: 8, backgroundColor: '#1E293B' },
-  kpiContainer: {
-    flexDirection: 'row',
-    backgroundColor: '#0F172A',
-    margin: spacing.md,
-    borderRadius: 12,
-    paddingVertical: 14,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-  },
-  kpiBox: { flex: 1, alignItems: 'center' },
-  kpiLabel: { fontSize: 11, color: '#94A3B8' },
-  kpiVal: { fontSize: 15, fontWeight: '800', color: '#FFF', marginTop: 4 },
-  kpiSub: { fontSize: 10, color: '#64748B', marginTop: 2 },
-  kpiDivider: { width: 1, height: 28, backgroundColor: '#1E293B' },
-  centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  scrollList: { padding: spacing.md, paddingBottom: 40 },
-  card: {
-    backgroundColor: '#0F172A',
-    borderRadius: 12,
-    padding: spacing.md,
-    marginBottom: spacing.sm,
-    borderWidth: 1,
-    borderColor: '#1E293B',
-  },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  itemTitle: { fontSize: 14, fontWeight: '700', color: '#FFF', flex: 1, marginRight: 8 },
-  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
-  badgeText: { fontSize: 11, fontWeight: '700' },
-  row: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginVertical: 10,
-    paddingVertical: 8,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#1E293B',
-  },
-  detailLabel: { fontSize: 11, color: '#94A3B8' },
-  detailVal: { fontSize: 13, fontWeight: '700', color: '#FFF', marginTop: 2 },
-  dateText: { fontSize: 11, color: '#64748B' },
-  emptyBox: { alignItems: 'center', marginTop: 60, paddingHorizontal: 24 },
-  emptyTitle: { fontSize: 16, fontWeight: '700', color: '#FFF', marginTop: 12 },
-  emptySub: { fontSize: 12, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 },
-});
+const createStyles = (colors: LegacyPalette) =>
+  StyleSheet.create({
+    safeArea: { flex: 1, backgroundColor: colors.background },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      gap: 12,
+      borderBottomWidth: 1,
+      borderBottomColor: '#1E293B',
+    },
+    headerTitle: { fontSize: 16, fontWeight: '700', color: '#FFF' },
+    headerSub: { fontSize: 11, color: '#94A3B8' },
+    refreshBtn: { padding: 8, borderRadius: 8, backgroundColor: '#1E293B' },
+    kpiContainer: {
+      flexDirection: 'row',
+      backgroundColor: '#0F172A',
+      margin: spacing.md,
+      borderRadius: 12,
+      paddingVertical: 14,
+      borderWidth: 1,
+      borderColor: '#1E293B',
+    },
+    kpiBox: { flex: 1, alignItems: 'center' },
+    kpiLabel: { fontSize: 11, color: '#94A3B8' },
+    kpiVal: { fontSize: 15, fontWeight: '800', color: '#FFF', marginTop: 4 },
+    kpiSub: { fontSize: 10, color: '#64748B', marginTop: 2 },
+    kpiDivider: { width: 1, height: 28, backgroundColor: '#1E293B' },
+    centerBox: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+    scrollList: { padding: spacing.md, paddingBottom: 40 },
+    card: {
+      backgroundColor: '#0F172A',
+      borderRadius: 12,
+      padding: spacing.md,
+      marginBottom: spacing.sm,
+      borderWidth: 1,
+      borderColor: '#1E293B',
+    },
+    cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+    itemTitle: { fontSize: 14, fontWeight: '700', color: '#FFF', flex: 1, marginRight: 8 },
+    badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
+    badgeText: { fontSize: 11, fontWeight: '700' },
+    row: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      marginVertical: 10,
+      paddingVertical: 8,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: '#1E293B',
+    },
+    detailLabel: { fontSize: 11, color: '#94A3B8' },
+    detailVal: { fontSize: 13, fontWeight: '700', color: '#FFF', marginTop: 2 },
+    dateText: { fontSize: 11, color: '#64748B' },
+    emptyBox: { alignItems: 'center', marginTop: 60, paddingHorizontal: 24 },
+    emptyTitle: { fontSize: 16, fontWeight: '700', color: '#FFF', marginTop: 12 },
+    emptySub: { fontSize: 12, color: '#64748B', textAlign: 'center', marginTop: 6, lineHeight: 18 },
+  });

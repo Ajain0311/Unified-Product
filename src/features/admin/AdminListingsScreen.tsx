@@ -26,7 +26,7 @@ interface AdminListingsScreenProps {
 }
 
 export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [tab, setTab] = useState<TabKey>('FOOD');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -67,9 +67,17 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
     }
   }, [tab, search, statusFilter]);
 
-  useEffect(() => {
+  const loadKey = JSON.stringify([tab, search, statusFilter]);
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setLoading(true);
-    load();
+  }
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void load();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [load]);
 
   const filteredHint = useMemo(() => {
@@ -156,7 +164,10 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
           setBusyId(id);
           try {
             if (kind === 'FOOD') {
-              await apiClient.post(ApiEndpoints.admin.foodItems, { action: 'DELETE', foodItemId: id });
+              await apiClient.post(ApiEndpoints.admin.foodItems, {
+                action: 'DELETE',
+                foodItemId: id,
+              });
             } else {
               await apiClient.post(ApiEndpoints.admin.marketplaceListings, {
                 action: 'DELETE',
@@ -183,7 +194,7 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
         isAvailable: !item.isAvailable,
       });
       setFoodItems((prev) =>
-        prev.map((f) => (f.id === item.id ? { ...f, isAvailable: !item.isAvailable } : f))
+        prev.map((f) => (f.id === item.id ? { ...f, isAvailable: !item.isAvailable } : f)),
       );
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Could not update status');
@@ -203,8 +214,8 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
       });
       setListings((prev) =>
         prev.map((l) =>
-          l.id === item.id ? { ...l, status: next, isActive: next === 'ACTIVE' } : l
-        )
+          l.id === item.id ? { ...l, status: next, isActive: next === 'ACTIVE' } : l,
+        ),
       );
     } catch (e: any) {
       Alert.alert('Error', e?.message || 'Could not update status');
@@ -244,7 +255,12 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
         ))}
       </View>
 
-      <View style={[styles.searchRow, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.searchRow,
+          { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+        ]}
+      >
         <Ionicons name="search" size={16} color={theme.textSecondary} />
         <TextInput
           style={[styles.searchInput, { color: theme.textPrimary }]}
@@ -268,7 +284,11 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
         </TouchableOpacity>
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chips}
+      >
         {statusChips.map((s) => (
           <TouchableOpacity
             key={s}
@@ -412,7 +432,10 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
                   </View>
                   <Text style={styles.price}>₹{item.price}</Text>
                   <View style={styles.actions}>
-                    <TouchableOpacity style={styles.actionBtn} onPress={() => openEditListing(item)}>
+                    <TouchableOpacity
+                      style={styles.actionBtn}
+                      onPress={() => openEditListing(item)}
+                    >
                       <Ionicons name="pencil" size={14} color="#FFF" />
                       <Text style={styles.actionText}>Edit</Text>
                     </TouchableOpacity>
@@ -456,57 +479,100 @@ export const AdminListingsScreen: React.FC<AdminListingsScreenProps> = ({ naviga
         </ScrollView>
       )}
 
-      <Modal visible={editVisible} transparent animationType="slide" onRequestClose={() => setEditVisible(false)}>
+      <Modal
+        visible={editVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setEditVisible(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
-            <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
-              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
-                Edit {editKind === 'FOOD' ? 'Food Item' : 'Marketplace Listing'}
-              </Text>
-              <TouchableOpacity onPress={() => setEditVisible(false)}>
-                <Ionicons name="close" size={22} color={theme.textPrimary} />
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalCard, { backgroundColor: theme.surface }]}>
+              <View style={[styles.modalHeader, { borderBottomColor: theme.cardBorder }]}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Edit {editKind === 'FOOD' ? 'Food Item' : 'Marketplace Listing'}
+                </Text>
+                <TouchableOpacity onPress={() => setEditVisible(false)}>
+                  <Ionicons name="close" size={22} color={theme.textPrimary} />
+                </TouchableOpacity>
+              </View>
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Name</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+                value={editName}
+                onChangeText={setEditName}
+                placeholderTextColor={theme.textTertiary}
+              />
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Price (₹)</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+                value={editPrice}
+                onChangeText={setEditPrice}
+                keyboardType="decimal-pad"
+                placeholderTextColor={theme.textTertiary}
+              />
+              {editKind === 'FOOD' && (
+                <>
+                  <Text style={[styles.label, { color: theme.textSecondary }]}>Discount %</Text>
+                  <TextInput
+                    style={[
+                      styles.input,
+                      {
+                        backgroundColor: theme.background,
+                        color: theme.textPrimary,
+                        borderColor: theme.cardBorder,
+                      },
+                    ]}
+                    value={editDiscount}
+                    onChangeText={setEditDiscount}
+                    keyboardType="decimal-pad"
+                    placeholderTextColor={theme.textTertiary}
+                  />
+                </>
+              )}
+              <Text style={[styles.label, { color: theme.textSecondary }]}>Description</Text>
+              <TextInput
+                style={[
+                  styles.input,
+                  {
+                    minHeight: 70,
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+                value={editDesc}
+                onChangeText={setEditDesc}
+                multiline
+                placeholderTextColor={theme.textTertiary}
+              />
+              <TouchableOpacity
+                style={[styles.saveBtn, { backgroundColor: theme.primary }]}
+                onPress={saveEdit}
+                disabled={saving}
+              >
+                {saving ? (
+                  <ActivityIndicator color="#FFF" />
+                ) : (
+                  <Text style={styles.saveBtnText}>Save Changes</Text>
+                )}
               </TouchableOpacity>
             </View>
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Name</Text>
-            <TextInput style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]} value={editName} onChangeText={setEditName} placeholderTextColor={theme.textTertiary} />
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Price (₹)</Text>
-            <TextInput
-              style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-              value={editPrice}
-              onChangeText={setEditPrice}
-              keyboardType="decimal-pad"
-              placeholderTextColor={theme.textTertiary}
-            />
-            {editKind === 'FOOD' && (
-              <>
-                <Text style={[styles.label, { color: theme.textSecondary }]}>Discount %</Text>
-                <TextInput
-                  style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                  value={editDiscount}
-                  onChangeText={setEditDiscount}
-                  keyboardType="decimal-pad"
-                  placeholderTextColor={theme.textTertiary}
-                />
-              </>
-            )}
-            <Text style={[styles.label, { color: theme.textSecondary }]}>Description</Text>
-            <TextInput
-              style={[styles.input, { minHeight: 70, backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-              value={editDesc}
-              onChangeText={setEditDesc}
-              multiline
-              placeholderTextColor={theme.textTertiary}
-            />
-            <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.primary }]} onPress={saveEdit} disabled={saving}>
-              {saving ? (
-                <ActivityIndicator color="#FFF" />
-              ) : (
-                <Text style={styles.saveBtnText}>Save Changes</Text>
-              )}
-            </TouchableOpacity>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </View>

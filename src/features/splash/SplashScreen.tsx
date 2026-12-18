@@ -2,7 +2,6 @@ import React, { useEffect } from 'react';
 import { View, Text, StyleSheet, Image } from 'react-native';
 import * as ExpoSplashScreen from 'expo-splash-screen';
 import { useAuthStore } from '../../store/authStore';
-import { useAppTheme } from '../../theme/themeStore';
 import { shadowStyle } from '../../utils/platformStyles';
 
 interface SplashScreenProps {
@@ -11,13 +10,12 @@ interface SplashScreenProps {
 
 export const SplashScreen: React.FC<SplashScreenProps> = ({ navigation }) => {
   const checkAuth = useAuthStore((state) => state.checkAuth);
-  const { theme } = useAppTheme();
 
   useEffect(() => {
     // Dismiss the native OS splash screen once the React Native splash view is mounted (guarded for backward compatibility)
     try {
       ExpoSplashScreen?.hideAsync?.().catch(() => {});
-    } catch (_) {}
+    } catch {}
 
     let cancelled = false;
     // Guaranteed intro duration (1.2s) so branding is visible consistently across fast and slow devices

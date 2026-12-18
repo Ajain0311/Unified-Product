@@ -27,7 +27,9 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
     <View style={[styles.container, style]}>
       <View style={styles.titleColumn}>
         <View style={styles.titleRow}>
-          <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
+          <Text accessibilityRole="header" style={[styles.title, { color: theme.textPrimary }]}>
+            {title}
+          </Text>
           {badge && (
             <View style={[styles.badge, { backgroundColor: theme.primaryMuted }]}>
               <Text style={[styles.badgeText, { color: theme.primary }]}>{badge}</Text>
@@ -41,13 +43,19 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       {actionText && onAction && (
         <TouchableOpacity
           onPress={onAction}
-          accessibilityRole="button" accessibilityLabel={actionText}
+          accessibilityRole="button"
+          accessibilityLabel={actionText}
           style={styles.actionBtn}
           activeOpacity={0.7}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
           <Text style={[styles.actionText, { color: theme.primary }]}>{actionText}</Text>
-          <Ionicons name="chevron-forward" size={14} color={theme.primary} style={styles.actionIcon} />
+          <Ionicons
+            name="chevron-forward"
+            size={14}
+            color={theme.primary}
+            style={styles.actionIcon}
+          />
         </TouchableOpacity>
       )}
     </View>

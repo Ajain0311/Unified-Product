@@ -19,7 +19,7 @@ import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { mapHotelCommission, mapSettlementBatch, money } from './adminFinanceMappers';
 
 export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [hotels, setHotels] = useState<ReturnType<typeof mapHotelCommission>[]>([]);
   const [batches, setBatches] = useState<ReturnType<typeof mapSettlementBatch>[]>([]);
   const [activeTab, setActiveTab] = useState<'RESTAURANTS' | 'BATCHES'>('RESTAURANTS');
@@ -28,12 +28,16 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const [rateModalVisible, setRateModalVisible] = useState(false);
-  const [selectedHotel, setSelectedHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(null);
+  const [selectedHotel, setSelectedHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(
+    null,
+  );
   const [newRate, setNewRate] = useState('');
   const [isSavingRate, setIsSavingRate] = useState(false);
 
   const [settlementModalVisible, setSettlementModalVisible] = useState(false);
-  const [settlementHotel, setSettlementHotel] = useState<ReturnType<typeof mapHotelCommission> | null>(null);
+  const [settlementHotel, setSettlementHotel] = useState<ReturnType<
+    typeof mapHotelCommission
+  > | null>(null);
   const [proofs, setProofs] = useState<Record<number, string>>({});
   const [collectionRef, setCollectionRef] = useState('');
   const [isCreatingBatch, setIsCreatingBatch] = useState(false);
@@ -62,7 +66,10 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
   }, []);
 
   useEffect(() => {
-    fetchData();
+    const timer = setTimeout(() => {
+      void fetchData();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchData]);
 
   const openRateModal = (h: ReturnType<typeof mapHotelCommission>) => {
@@ -109,19 +116,25 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
         referenceProof: collectionRef.trim() || undefined,
         periodEnd: new Date().toISOString(),
       });
-      Alert.alert('Batch Created', 'Settlement batch created from pending ledger entries. You can approve it next.');
+      Alert.alert(
+        'Batch Created',
+        'Settlement batch created from pending ledger entries. You can approve it next.',
+      );
       setSettlementModalVisible(false);
       setActiveTab('BATCHES');
       fetchData(true);
     } catch (err: any) {
-      Alert.alert('Error', err?.response?.data?.message || err?.message || 'Could not create settlement');
+      Alert.alert(
+        'Error',
+        err?.response?.data?.message || err?.message || 'Could not create settlement',
+      );
     } finally {
       setIsCreatingBatch(false);
     }
   };
 
   const handleApproveBatch = (batchId: number) => {
-    const batch = batches.find(b => b.id === batchId);
+    const batch = batches.find((b) => b.id === batchId);
     const proof = (proofs[batchId] || batch?.reference || '').trim();
     if (!proof) return Alert.alert('Receipt required', 'Enter the verified collection reference.');
 
@@ -134,7 +147,9 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
           text: 'Approve',
           onPress: async () => {
             try {
-              await apiClient.post<any>(`/admin/settlement-batches/${batchId}/approve`, { referenceProof: proof });
+              await apiClient.post<any>(`/admin/settlement-batches/${batchId}/approve`, {
+                referenceProof: proof,
+              });
               Alert.alert('Success', 'Batch approved and settled successfully.');
               fetchData(true);
             } catch (err: any) {
@@ -142,7 +157,7 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
             }
           },
         },
-      ]
+      ],
     );
   };
 
@@ -150,26 +165,67 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button">
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Restaurant Commissions & Settlement</Text>
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          Restaurant Commissions & Settlement
+        </Text>
         <View style={{ width: 24 }} />
       </View>
 
-      <View style={[styles.tabBar, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.tabBar,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'RESTAURANTS' && [styles.tabItemActive, { borderBottomColor: theme.primary }]]}
+          style={[
+            styles.tabItem,
+            activeTab === 'RESTAURANTS' && [
+              styles.tabItemActive,
+              { borderBottomColor: theme.primary },
+            ],
+          ]}
           onPress={() => setActiveTab('RESTAURANTS')}
         >
-          <Text style={[styles.tabText, { color: theme.textSecondary }, activeTab === 'RESTAURANTS' && { color: theme.primary }]}>Hotels Ledger</Text>
+          <Text
+            style={[
+              styles.tabText,
+              { color: theme.textSecondary },
+              activeTab === 'RESTAURANTS' && { color: theme.primary },
+            ]}
+          >
+            Hotels Ledger
+          </Text>
         </TouchableOpacity>
         <TouchableOpacity
-          style={[styles.tabItem, activeTab === 'BATCHES' && [styles.tabItemActive, { borderBottomColor: theme.primary }]]}
+          style={[
+            styles.tabItem,
+            activeTab === 'BATCHES' && [styles.tabItemActive, { borderBottomColor: theme.primary }],
+          ]}
           onPress={() => setActiveTab('BATCHES')}
         >
-          <Text style={[styles.tabText, { color: theme.textSecondary }, activeTab === 'BATCHES' && { color: theme.primary }]}>Settlement Batches</Text>
+          <Text
+            style={[
+              styles.tabText,
+              { color: theme.textSecondary },
+              activeTab === 'BATCHES' && { color: theme.primary },
+            ]}
+          >
+            Settlement Batches
+          </Text>
         </TouchableOpacity>
       </View>
 
@@ -190,7 +246,11 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={() => fetchData(true)} tintColor={AppColors.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => fetchData(true)}
+              tintColor={AppColors.primary}
+            />
           }
         >
           {hotels.length === 0 ? (
@@ -223,18 +283,45 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
                   </View>
                   <View style={styles.statCol}>
                     <Text style={styles.statLabel}>Commission</Text>
-                    <Text style={[styles.statVal, { color: AppColors.primary }]}>₹{money(h.totalCommission)}</Text>
+                    <Text style={[styles.statVal, { color: AppColors.primary }]}>
+                      ₹{money(h.totalCommission)}
+                    </Text>
                   </View>
                 </View>
 
                 {/* Payment Method Breakdown: Online vs COD */}
-                <View style={{ backgroundColor: '#0F172A', borderRadius: 10, padding: 10, marginTop: 10, borderWidth: 1, borderColor: '#334155' }}>
-                  <Text style={{ fontSize: 11, fontWeight: '700', color: '#94A3B8', marginBottom: 6, textTransform: 'uppercase' }}>
+                <View
+                  style={{
+                    backgroundColor: '#0F172A',
+                    borderRadius: 10,
+                    padding: 10,
+                    marginTop: 10,
+                    borderWidth: 1,
+                    borderColor: '#334155',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: '#94A3B8',
+                      marginBottom: 6,
+                      textTransform: 'uppercase',
+                    }}
+                  >
                     Cashflow & Settlement Flow Breakdown
                   </Text>
-                  
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Text style={{ fontSize: 12, color: '#CBD5E1' }}>Online Orders (Payout Due):</Text>
+
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: '#CBD5E1' }}>
+                      Online Orders (Payout Due):
+                    </Text>
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#10B981' }}>
                       ₹{money(h.adminPayableToPartner)}
                     </Text>
@@ -243,8 +330,16 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
                     Gross Online: ₹{money(h.onlineSalesAmount)} less {h.ratePercent}% comm
                   </Text>
 
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                    <Text style={{ fontSize: 12, color: '#CBD5E1' }}>COD Orders (Comm to Collect):</Text>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, color: '#CBD5E1' }}>
+                      COD Orders (Comm to Collect):
+                    </Text>
                     <Text style={{ fontSize: 12, fontWeight: '700', color: '#EF4444' }}>
                       ₹{money(h.partnerPayableToAdmin)}
                     </Text>
@@ -255,10 +350,26 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
 
                   <View style={{ height: 1, backgroundColor: '#334155', marginVertical: 4 }} />
 
-                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>Net Settlement Position:</Text>
-                    <Text style={{ fontSize: 13, fontWeight: '800', color: h.netSettlementBalance >= 0 ? '#10B981' : '#F59E0B' }}>
-                      {h.netSettlementBalance >= 0 ? `Pay Partner: ₹${money(h.netSettlementBalance)}` : `Collect from Partner: ₹${money(Math.abs(h.netSettlementBalance))}`}
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                    }}
+                  >
+                    <Text style={{ fontSize: 12, fontWeight: '700', color: '#FFFFFF' }}>
+                      Net Settlement Position:
+                    </Text>
+                    <Text
+                      style={{
+                        fontSize: 13,
+                        fontWeight: '800',
+                        color: h.netSettlementBalance >= 0 ? '#10B981' : '#F59E0B',
+                      }}
+                    >
+                      {h.netSettlementBalance >= 0
+                        ? `Pay Partner: ₹${money(h.netSettlementBalance)}`
+                        : `Collect from Partner: ₹${money(Math.abs(h.netSettlementBalance))}`}
                     </Text>
                   </View>
                 </View>
@@ -270,7 +381,10 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
                     <Text style={styles.settledHint}>Settled: ₹{money(h.settledAmount)}</Text>
                   </View>
                   {h.pendingBalance > 0 && (
-                    <TouchableOpacity style={styles.settleBtn} onPress={() => openSettlementModal(h)}>
+                    <TouchableOpacity
+                      style={styles.settleBtn}
+                      onPress={() => openSettlementModal(h)}
+                    >
                       <Text style={styles.settleBtnText}>Create Batch</Text>
                     </TouchableOpacity>
                   )}
@@ -283,7 +397,11 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={() => fetchData(true)} tintColor={AppColors.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => fetchData(true)}
+              tintColor={AppColors.primary}
+            />
           }
         >
           {batches.length === 0 ? (
@@ -308,7 +426,12 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
                       { backgroundColor: isApproved(b.status) ? '#10B98120' : '#F59E0B20' },
                     ]}
                   >
-                    <Text style={[styles.statusText, { color: isApproved(b.status) ? '#10B981' : '#F59E0B' }]}>
+                    <Text
+                      style={[
+                        styles.statusText,
+                        { color: isApproved(b.status) ? '#10B981' : '#F59E0B' },
+                      ]}
+                    >
                       {b.status}
                     </Text>
                   </View>
@@ -323,12 +446,20 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
                 </View>
 
                 {b.status === 'PENDING_APPROVAL' && !b.reference && (
-                  <TextInput style={[styles.modalInput, { color: theme.textPrimary }]} placeholder="Verified collection receipt"
-                    maxLength={100} placeholderTextColor={theme.textSecondary} value={proofs[b.id] || ''}
-                    onChangeText={value => setProofs(prev => ({ ...prev, [b.id]: value }))} />
+                  <TextInput
+                    style={[styles.modalInput, { color: theme.textPrimary }]}
+                    placeholder="Verified collection receipt"
+                    maxLength={100}
+                    placeholderTextColor={theme.textSecondary}
+                    value={proofs[b.id] || ''}
+                    onChangeText={(value) => setProofs((prev) => ({ ...prev, [b.id]: value }))}
+                  />
                 )}
                 {b.status === 'PENDING_APPROVAL' && (
-                  <TouchableOpacity style={styles.approveBtn} onPress={() => handleApproveBatch(b.id)}>
+                  <TouchableOpacity
+                    style={styles.approveBtn}
+                    onPress={() => handleApproveBatch(b.id)}
+                  >
                     <Ionicons name="checkmark-circle-outline" size={16} color="#FFF" />
                     <Text style={styles.approveBtnText}>Approve & Settle</Text>
                   </TouchableOpacity>
@@ -339,30 +470,55 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
         </ScrollView>
       )}
 
-      <Modal visible={rateModalVisible} transparent animationType="fade" onRequestClose={() => setRateModalVisible(false)}>
+      <Modal
+        visible={rateModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setRateModalVisible(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>Set Prospective Commission Rate</Text>
-            <Text style={styles.modalSub}>{selectedHotel?.restaurantName}</Text>
-            <TextInput
-              style={[styles.modalInput, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-              value={newRate}
-              onChangeText={setNewRate}
-              keyboardType="numeric"
-              placeholder="e.g. 15.0"
-              placeholderTextColor={theme.textTertiary}
-            />
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setRateModalVisible(false)}>
-                <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: theme.primary }]} onPress={handleSaveRate} disabled={isSavingRate}>
-                {isSavingRate ? <ActivityIndicator color="#FFF" /> : <Text style={styles.confirmBtnText}>Save Rate</Text>}
-              </TouchableOpacity>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalBox, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>
+                Set Prospective Commission Rate
+              </Text>
+              <Text style={styles.modalSub}>{selectedHotel?.restaurantName}</Text>
+              <TextInput
+                style={[
+                  styles.modalInput,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+                value={newRate}
+                onChangeText={setNewRate}
+                keyboardType="numeric"
+                placeholder="e.g. 15.0"
+                placeholderTextColor={theme.textTertiary}
+              />
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setRateModalVisible(false)}
+                >
+                  <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.confirmBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleSaveRate}
+                  disabled={isSavingRate}
+                >
+                  {isSavingRate ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.confirmBtnText}>Save Rate</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
 
@@ -373,37 +529,56 @@ export const AdminRestaurantCommissionsScreen: React.FC<{ navigation: any }> = (
         onRequestClose={() => setSettlementModalVisible(false)}
       >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalBox, { backgroundColor: theme.surface }]}>
-            <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>Create Collection Batch</Text>
-            <Text style={styles.modalSub}>{settlementHotel?.restaurantName}</Text>
-            <Text style={[styles.hintText, { color: theme.textSecondary }]}>
-              Pending balance ₹{money(settlementHotel?.pendingBalance)}. Only unbatched entries through today will be included.
-            </Text>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalBox, { backgroundColor: theme.surface }]}>
+              <Text style={[styles.modalHeading, { color: theme.textPrimary }]}>
+                Create Collection Batch
+              </Text>
+              <Text style={styles.modalSub}>{settlementHotel?.restaurantName}</Text>
+              <Text style={[styles.hintText, { color: theme.textSecondary }]}>
+                Pending balance ₹{money(settlementHotel?.pendingBalance)}. Only unbatched entries
+                through today will be included.
+              </Text>
 
-            <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Collection Reference / Receipt</Text>
-            <TextInput
-              style={[styles.modalInput, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-              value={collectionRef}
-              onChangeText={setCollectionRef}
-              placeholder="e.g. CHEQUE-10294 or CASH-REC"
-              placeholderTextColor={theme.textTertiary}
-            />
+              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                Collection Reference / Receipt
+              </Text>
+              <TextInput
+                style={[
+                  styles.modalInput,
+                  {
+                    backgroundColor: theme.background,
+                    color: theme.textPrimary,
+                    borderColor: theme.cardBorder,
+                  },
+                ]}
+                value={collectionRef}
+                onChangeText={setCollectionRef}
+                placeholder="e.g. CHEQUE-10294 or CASH-REC"
+                placeholderTextColor={theme.textTertiary}
+              />
 
-            <View style={styles.modalActions}>
-              <TouchableOpacity style={styles.cancelBtn} onPress={() => setSettlementModalVisible(false)}>
-                <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancel</Text>
-              </TouchableOpacity>
-              <TouchableOpacity style={[styles.confirmBtn, { backgroundColor: theme.primary }]} onPress={handleCreateSettlement} disabled={isCreatingBatch}>
-                {isCreatingBatch ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <Text style={styles.confirmBtnText}>Create Batch</Text>
-                )}
-              </TouchableOpacity>
+              <View style={styles.modalActions}>
+                <TouchableOpacity
+                  style={styles.cancelBtn}
+                  onPress={() => setSettlementModalVisible(false)}
+                >
+                  <Text style={[styles.cancelBtnText, { color: theme.textSecondary }]}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.confirmBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleCreateSettlement}
+                  disabled={isCreatingBatch}
+                >
+                  {isCreatingBatch ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.confirmBtnText}>Create Batch</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
             </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </View>
@@ -424,8 +599,19 @@ const styles = StyleSheet.create({
     borderBottomColor: AppColors.border,
   },
   backBtn: { padding: 4 },
-  headerTitle: { fontSize: 16, fontWeight: '700', color: '#FFF', flexShrink: 1, textAlign: 'center' },
-  tabBar: { flexDirection: 'row', backgroundColor: AppColors.surface, borderBottomWidth: 1, borderBottomColor: AppColors.border },
+  headerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#FFF',
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  tabBar: {
+    flexDirection: 'row',
+    backgroundColor: AppColors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: AppColors.border,
+  },
   tabItem: { flex: 1, paddingVertical: 12, alignItems: 'center' },
   tabItemActive: { borderBottomWidth: 2, borderBottomColor: AppColors.primary },
   tabText: { color: AppColors.textSecondary, fontSize: 14, fontWeight: '600' },
@@ -433,7 +619,13 @@ const styles = StyleSheet.create({
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   loadingText: { marginTop: 12, color: AppColors.textSecondary },
   errorText: { marginTop: 12, color: '#FCA5A5', textAlign: 'center' },
-  retryBtn: { marginTop: 16, backgroundColor: AppColors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
+  retryBtn: {
+    marginTop: 16,
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
   retryBtnText: { color: '#FFF', fontWeight: '700' },
   scrollContent: { padding: 16, paddingBottom: 40 },
   card: {
@@ -480,11 +672,21 @@ const styles = StyleSheet.create({
   balLabel: { fontSize: 11, color: AppColors.textSecondary },
   balVal: { fontSize: 16, fontWeight: '800', color: AppColors.yellow, marginTop: 2 },
   settledHint: { fontSize: 11, color: AppColors.textSecondary, marginTop: 2 },
-  settleBtn: { backgroundColor: AppColors.primary, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 },
+  settleBtn: {
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 6,
+  },
   settleBtnText: { color: '#FFF', fontSize: 12, fontWeight: '700' },
   statusPill: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6 },
   statusText: { fontSize: 11, fontWeight: '700' },
-  batchMeta: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 },
+  batchMeta: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginTop: 12,
+  },
   batchAmount: { fontSize: 18, fontWeight: '800', color: '#FFF' },
   batchDate: { fontSize: 12, color: AppColors.textSecondary, flexShrink: 1, textAlign: 'right' },
   approveBtn: {
@@ -500,7 +702,13 @@ const styles = StyleSheet.create({
   approveBtnText: { color: '#FFF', fontSize: 13, fontWeight: '700' },
   emptyContainer: { alignItems: 'center', marginTop: 60 },
   emptyText: { marginTop: 12, color: AppColors.textSecondary },
-  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'center', alignItems: 'center', padding: 20 },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
   modalBox: { width: '100%', backgroundColor: AppColors.surface, borderRadius: 16, padding: 20 },
   modalHeading: { fontSize: 16, fontWeight: '700', color: '#FFF' },
   modalSub: { fontSize: 13, color: AppColors.primary, marginTop: 4, marginBottom: 12 },
@@ -519,6 +727,11 @@ const styles = StyleSheet.create({
   modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 20 },
   cancelBtn: { paddingVertical: 10, paddingHorizontal: 16 },
   cancelBtnText: { color: AppColors.textSecondary, fontWeight: '600' },
-  confirmBtn: { backgroundColor: AppColors.primary, paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  confirmBtn: {
+    backgroundColor: AppColors.primary,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
   confirmBtnText: { color: '#FFF', fontWeight: '700' },
 });

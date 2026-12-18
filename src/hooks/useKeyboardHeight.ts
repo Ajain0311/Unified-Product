@@ -16,11 +16,14 @@ export function useKeyboardHeight(options?: {
   const androidMode = options?.androidMode ?? 'pad';
   const [height, setHeight] = useState(0);
 
+  const [previousEnabled, setPreviousEnabled] = useState(enabled);
+  if (previousEnabled !== enabled) {
+    setPreviousEnabled(enabled);
+    if (!enabled) setHeight(0);
+  }
+
   useEffect(() => {
-    if (!enabled) {
-      setHeight(0);
-      return;
-    }
+    if (!enabled) return;
 
     const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
     const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
@@ -43,5 +46,5 @@ export function useKeyboardHeight(options?: {
     };
   }, [enabled, androidMode]);
 
-  return height;
+  return enabled ? height : 0;
 }

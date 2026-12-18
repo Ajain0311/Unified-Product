@@ -16,7 +16,12 @@ interface Envelope<T> {
 }
 
 function unwrap<T>(payload: Envelope<T> | T): T {
-  if (payload && typeof payload === 'object' && 'data' in payload && (payload as Envelope<T>).data !== undefined) {
+  if (
+    payload &&
+    typeof payload === 'object' &&
+    'data' in payload &&
+    (payload as Envelope<T>).data !== undefined
+  ) {
     return (payload as Envelope<T>).data as T;
   }
   return payload as T;
@@ -29,12 +34,15 @@ export const paymentApi = {
   },
 
   async createOrder(request: CreatePaymentOrderRequest): Promise<PaymentOrderResult> {
-    const res = await apiClient.post<Envelope<PaymentOrderResult>>(ApiEndpoints.common.paymentsCreate, {
-      amount: request.amount,
-      currency: request.currency ?? 'INR',
-      receiptId: request.receiptId ?? `rcpt_${Date.now()}`,
-      module: request.module,
-    });
+    const res = await apiClient.post<Envelope<PaymentOrderResult>>(
+      ApiEndpoints.common.paymentsCreate,
+      {
+        amount: request.amount,
+        currency: request.currency ?? 'INR',
+        receiptId: request.receiptId ?? `rcpt_${Date.now()}`,
+        module: request.module,
+      },
+    );
     const data = unwrap(res);
     if (data && data.success === false) {
       throw new Error(data.errorMessage || 'Could not create payment order');
@@ -45,7 +53,7 @@ export const paymentApi = {
   async verify(request: VerifyPaymentRequest): Promise<PaymentVerificationResult> {
     const res = await apiClient.post<Envelope<PaymentVerificationResult>>(
       ApiEndpoints.common.paymentsVerify,
-      request
+      request,
     );
     return unwrap(res);
   },
@@ -53,7 +61,7 @@ export const paymentApi = {
   async mockComplete(request: MockCompletePaymentRequest): Promise<PaymentVerificationResult> {
     const res = await apiClient.post<Envelope<PaymentVerificationResult>>(
       ApiEndpoints.common.paymentsMockComplete,
-      request
+      request,
     );
     return unwrap(res);
   },

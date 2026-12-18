@@ -29,7 +29,7 @@ import { ApiEndpoints } from '../../constants/api';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { colors } from '../../theme/colors';
 import { typography } from '../../theme/typography';
-import { spacing, AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
+import { spacing, AppShadows } from '../../theme/spacing';
 import { useAppTheme } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { configService } from '../../services/configService';
@@ -64,7 +64,9 @@ const MenuItem: React.FC<MenuItemProps> = ({
           <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>{title}</Text>
           {badgeLabel ? (
             <View style={[styles.roleBadge, { backgroundColor: `${badgeColor || color}25` }]}>
-              <Text style={[styles.roleBadgeText, { color: badgeColor || color }]}>{badgeLabel}</Text>
+              <Text style={[styles.roleBadgeText, { color: badgeColor || color }]}>
+                {badgeLabel}
+              </Text>
             </View>
           ) : null}
         </View>
@@ -76,8 +78,8 @@ const MenuItem: React.FC<MenuItemProps> = ({
 };
 
 function latestStatusForRole(
-  apps: Array<{ requestedRole?: string; status?: string; createdAt?: string }>,
-  role: string
+  apps: { requestedRole?: string; status?: string; createdAt?: string }[],
+  role: string,
 ): string | null {
   const forRole = apps
     .filter((a) => String(a.requestedRole || '').toUpperCase() === role)
@@ -89,7 +91,9 @@ function latestStatusForRole(
   return forRole[0]?.status ? String(forRole[0].status).toUpperCase() : null;
 }
 
-function roleAppBadge(status: string | null): { label: string; color: string; subtitle: string } | null {
+function roleAppBadge(
+  status: string | null,
+): { label: string; color: string; subtitle: string } | null {
   if (!status) return null;
   if (status === 'PENDING') {
     return {
@@ -158,7 +162,7 @@ export const ProfileScreen: React.FC = () => {
       return () => {
         cancelled = true;
       };
-    }, [])
+    }, []),
   );
 
   const driverBadge = roleAppBadge(driverAppStatus);
@@ -235,7 +239,7 @@ export const ProfileScreen: React.FC = () => {
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Sign In', onPress: () => navigation.navigate('PhoneEntry') },
-        ]
+        ],
       );
       return;
     }
@@ -255,11 +259,22 @@ export const ProfileScreen: React.FC = () => {
     : 'GE';
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+    >
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
 
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
           <MaterialIcons name="chevron-left" size={28} color={theme.textPrimary} />
         </TouchableOpacity>
@@ -272,7 +287,13 @@ export const ProfileScreen: React.FC = () => {
       <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         {/* Profile Card / Guest Card */}
         {user ? (
-          <View style={[styles.profileCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
+          <View
+            style={[
+              styles.profileCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              AppShadows.subtle,
+            ]}
+          >
             <View style={[styles.avatarGradient, { backgroundColor: theme.primary }]}>
               <Text style={styles.avatarInitials}>{initials}</Text>
             </View>
@@ -295,7 +316,13 @@ export const ProfileScreen: React.FC = () => {
             </TouchableOpacity>
           </View>
         ) : (
-          <View style={[styles.guestCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
+          <View
+            style={[
+              styles.guestCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              AppShadows.subtle,
+            ]}
+          >
             <View style={styles.guestCardHeader}>
               <View style={[styles.avatarGradient, { backgroundColor: theme.primary }]}>
                 <Ionicons name="person-outline" size={26} color="#FFFFFF" />
@@ -304,7 +331,9 @@ export const ProfileScreen: React.FC = () => {
                 <Text style={[styles.profileName, { color: theme.textPrimary }]}>
                   {language === 'hi' ? 'अतिथि (Guest Explorer)' : 'Guest Explorer'}
                 </Text>
-                <View style={[styles.verifiedBadge, { backgroundColor: 'rgba(59, 130, 246, 0.12)' }]}>
+                <View
+                  style={[styles.verifiedBadge, { backgroundColor: 'rgba(59, 130, 246, 0.12)' }]}
+                >
                   <Text style={[styles.verifiedBadgeText, { color: '#2563EB' }]}>
                     {language === 'hi' ? 'अतिथि मोड' : 'Guest Mode'}
                   </Text>
@@ -312,19 +341,27 @@ export const ProfileScreen: React.FC = () => {
               </View>
             </View>
 
-            <Text style={[styles.guestPerksTitle, { color: theme.textPrimary }]}>Unlock Member Privileges</Text>
+            <Text style={[styles.guestPerksTitle, { color: theme.textPrimary }]}>
+              Unlock Member Privileges
+            </Text>
             <View style={styles.guestPerksList}>
               <View style={styles.guestPerkRow}>
                 <Ionicons name="fast-food-outline" size={15} color={theme.primary} />
-                <Text style={[styles.guestPerkText, { color: theme.textSecondary }]}>Order food from top restaurants</Text>
+                <Text style={[styles.guestPerkText, { color: theme.textSecondary }]}>
+                  Order food from top restaurants
+                </Text>
               </View>
               <View style={styles.guestPerkRow}>
                 <Ionicons name="car-outline" size={15} color="#2563EB" />
-                <Text style={[styles.guestPerkText, { color: theme.textSecondary }]}>Book quick bike, auto & cab rides</Text>
+                <Text style={[styles.guestPerkText, { color: theme.textSecondary }]}>
+                  Book quick bike, auto & cab rides
+                </Text>
               </View>
               <View style={styles.guestPerkRow}>
                 <Ionicons name="location-outline" size={15} color="#059669" />
-                <Text style={[styles.guestPerkText, { color: theme.textSecondary }]}>Save your delivery addresses & order history</Text>
+                <Text style={[styles.guestPerkText, { color: theme.textSecondary }]}>
+                  Save your delivery addresses & order history
+                </Text>
               </View>
             </View>
 
@@ -342,7 +379,11 @@ export const ProfileScreen: React.FC = () => {
         {/* Multi-Role Switcher Card */}
         {hasMultipleRoles && (
           <TouchableOpacity
-            style={[styles.roleSwitchCard, { backgroundColor: theme.card, borderColor: `${activeConfig.color}60` }, AppShadows.subtle]}
+            style={[
+              styles.roleSwitchCard,
+              { backgroundColor: theme.card, borderColor: `${activeConfig.color}60` },
+              AppShadows.subtle,
+            ]}
             activeOpacity={0.8}
             onPress={() => setRoleModalVisible(true)}
           >
@@ -356,8 +397,12 @@ export const ProfileScreen: React.FC = () => {
                   <Text style={styles.switchBadgeText}>SWITCH</Text>
                 </View>
               </View>
-              <Text style={[styles.roleTitle, { color: activeConfig.color }]}>{activeConfig.badge}</Text>
-              <Text style={[styles.roleSubtitle, { color: theme.textSecondary }]}>{activeConfig.tagline}</Text>
+              <Text style={[styles.roleTitle, { color: activeConfig.color }]}>
+                {activeConfig.badge}
+              </Text>
+              <Text style={[styles.roleSubtitle, { color: theme.textSecondary }]}>
+                {activeConfig.tagline}
+              </Text>
             </View>
             <MaterialIcons name="swap-horiz" size={24} color={theme.textSecondary} />
           </TouchableOpacity>
@@ -367,7 +412,13 @@ export const ProfileScreen: React.FC = () => {
         <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>
           {language === 'hi' ? 'गतिविधि और ऑर्डर' : 'Activity & Orders'}
         </Text>
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            AppShadows.subtle,
+          ]}
+        >
           <MenuItem
             icon="fastfood"
             title={language === 'hi' ? 'फूड ऑर्डर्स' : 'Food Orders'}
@@ -387,7 +438,9 @@ export const ProfileScreen: React.FC = () => {
           <MenuItem
             icon="store"
             title={language === 'hi' ? 'मार्केटप्लेस विज्ञापन' : 'Marketplace Listings'}
-            subtitle={language === 'hi' ? 'आपके सक्रिय और बिके हुए सामान' : 'Your active and sold items'}
+            subtitle={
+              language === 'hi' ? 'आपके सक्रिय और बिके हुए सामान' : 'Your active and sold items'
+            }
             color={colors.primary}
             onPress={() => requireAuth(() => navigation.navigate('Activity', { initialTab: 2 }))}
           />
@@ -395,7 +448,9 @@ export const ProfileScreen: React.FC = () => {
           <MenuItem
             icon="account-balance-wallet"
             title={language === 'hi' ? 'बाज़ार विक्रेता भुगतान' : 'Bazaar Seller Settlements'}
-            subtitle={language === 'hi' ? 'बिके हुए सामान का शुल्क और बकाया' : 'View sold listings fee and dues'}
+            subtitle={
+              language === 'hi' ? 'बिके हुए सामान का शुल्क और बकाया' : 'View sold listings fee and dues'
+            }
             color="#059669"
             onPress={() => requireAuth(() => navigation.navigate('SellerSettlements'))}
           />
@@ -405,7 +460,13 @@ export const ProfileScreen: React.FC = () => {
         <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>
           {language === 'hi' ? 'सुपरऐप के साथ बिज़नेस व समाधान' : 'Business & Solutions'}
         </Text>
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            AppShadows.subtle,
+          ]}
+        >
           <MenuItem
             icon="rocket-launch"
             title={language === 'hi' ? 'सुपरऐप के साथ बिज़नेस बढ़ाएं' : 'Grow with SuperApp'}
@@ -441,11 +502,19 @@ export const ProfileScreen: React.FC = () => {
         <Text style={[styles.sectionHeader, { color: theme.textSecondary }]}>
           {language === 'hi' ? 'अकाउंट सेटिंग्स' : 'Account Settings'}
         </Text>
-        <View style={[styles.sectionCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }, AppShadows.subtle]}>
+        <View
+          style={[
+            styles.sectionCard,
+            { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            AppShadows.subtle,
+          ]}
+        >
           <MenuItem
             icon="location-on"
             title={language === 'hi' ? 'सहेजे गए पते' : 'Saved Addresses'}
-            subtitle={language === 'hi' ? 'घर, कार्यालय व अन्य पते' : 'Home, Work, and other addresses'}
+            subtitle={
+              language === 'hi' ? 'घर, कार्यालय व अन्य पते' : 'Home, Work, and other addresses'
+            }
             color={colors.yellow}
             onPress={() => requireAuth(() => navigation.navigate('SavedAddresses'))}
           />
@@ -453,7 +522,9 @@ export const ProfileScreen: React.FC = () => {
           <MenuItem
             icon="notifications"
             title={language === 'hi' ? 'सूचनाएं' : 'Notifications'}
-            subtitle={language === 'hi' ? 'ऑर्डर अपडेट और प्रमोशनल अलर्ट' : 'Order updates & promotional alerts'}
+            subtitle={
+              language === 'hi' ? 'ऑर्डर अपडेट और प्रमोशनल अलर्ट' : 'Order updates & promotional alerts'
+            }
             color={colors.blue}
             onPress={() => requireAuth(() => navigation.navigate('Notifications'))}
           />
@@ -461,40 +532,51 @@ export const ProfileScreen: React.FC = () => {
           <MenuItem
             icon="credit-card"
             title={language === 'hi' ? 'भुगतान विधियां' : 'Payment Methods'}
-            subtitle={language === 'hi' ? 'कार्ड, यूपीआई और नेटबैंकिंग' : 'Cards, UPI, & Netbanking via Razorpay'}
+            subtitle={
+              language === 'hi' ? 'कार्ड, यूपीआई और नेटबैंकिंग' : 'Cards, UPI, & Netbanking via Razorpay'
+            }
             color={colors.secondary}
-            onPress={() => Alert.alert('Payment Methods', 'UPI, Cards, and Netbanking are available directly at checkout via Razorpay.')}
+            onPress={() =>
+              Alert.alert(
+                'Payment Methods',
+                'UPI, Cards, and Netbanking are available directly at checkout via Razorpay.',
+              )
+            }
           />
           <View style={[styles.itemDivider, { backgroundColor: theme.borderSubtle }]} />
           <MenuItem
             icon="headset-mic"
             title={language === 'hi' ? 'सहायता और संपर्क' : 'Help & Support'}
-            subtitle={language === 'hi' ? 'सामान्य प्रश्न, कॉल और व्हाट्सएप' : 'FAQ, call, WhatsApp & email'}
+            subtitle={
+              language === 'hi' ? 'सामान्य प्रश्न, कॉल और व्हाट्सएप' : 'FAQ, call, WhatsApp & email'
+            }
             color={colors.purple}
             onPress={() => navigation.navigate('HelpSupport')}
           />
           {allowUserLanguageSwitch && (
             <>
               <View style={[styles.itemDivider, { backgroundColor: theme.borderSubtle }]} />
-              <TouchableOpacity style={styles.menuItem} onPress={toggleLanguage} activeOpacity={0.7}>
+              <TouchableOpacity
+                style={styles.menuItem}
+                onPress={toggleLanguage}
+                activeOpacity={0.7}
+              >
                 <View
                   style={[
                     styles.menuIconContainer,
                     { backgroundColor: 'rgba(16, 185, 129, 0.12)' },
                   ]}
                 >
-                  <Ionicons
-                    name="language"
-                    size={22}
-                    color="#10B981"
-                  />
+                  <Ionicons name="language" size={22} color="#10B981" />
                 </View>
                 <View style={styles.menuContent}>
                   <Text style={[styles.menuTitle, { color: theme.textPrimary }]}>
                     {language === 'hi' ? 'भाषा (Language)' : 'Language (भाषा)'}
                   </Text>
                   <Text style={[styles.menuSubtitle, { color: theme.textSecondary }]}>
-                    {language === 'hi' ? 'वर्तमान: हिन्दी (English में बदलें)' : 'Current: English (Switch to हिन्दी)'}
+                    {language === 'hi'
+                      ? 'वर्तमान: हिन्दी (English में बदलें)'
+                      : 'Current: English (Switch to हिन्दी)'}
                   </Text>
                 </View>
                 <MaterialIcons name="chevron-right" size={22} color={theme.textSecondary} />
@@ -509,7 +591,11 @@ export const ProfileScreen: React.FC = () => {
                 <View
                   style={[
                     styles.menuIconContainer,
-                    { backgroundColor: isDark ? 'rgba(251, 191, 36, 0.18)' : 'rgba(99, 102, 241, 0.12)' },
+                    {
+                      backgroundColor: isDark
+                        ? 'rgba(251, 191, 36, 0.18)'
+                        : 'rgba(99, 102, 241, 0.12)',
+                    },
                   ]}
                 >
                   <Ionicons
@@ -524,8 +610,12 @@ export const ProfileScreen: React.FC = () => {
                   </Text>
                   <Text style={[styles.menuSubtitle, { color: theme.textSecondary }]}>
                     {language === 'hi'
-                      ? (isDark ? 'डार्क थीम सक्रिय' : 'लाइट थीम सक्रिय')
-                      : (isDark ? 'Dark theme active' : 'Light theme active')}
+                      ? isDark
+                        ? 'डार्क थीम सक्रिय'
+                        : 'लाइट थीम सक्रिय'
+                      : isDark
+                        ? 'Dark theme active'
+                        : 'Light theme active'}
                   </Text>
                 </View>
                 <Switch
@@ -547,7 +637,10 @@ export const ProfileScreen: React.FC = () => {
           </TouchableOpacity>
         ) : (
           <TouchableOpacity
-            style={[styles.logoutButton, { borderColor: theme.primary, backgroundColor: `${theme.primary}12` }]}
+            style={[
+              styles.logoutButton,
+              { borderColor: theme.primary, backgroundColor: `${theme.primary}12` },
+            ]}
             onPress={() => navigation.navigate('PhoneEntry')}
           >
             <MaterialIcons name="login" size={20} color={theme.primary} />
@@ -568,10 +661,7 @@ export const ProfileScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      <RoleSwitchModal
-        visible={roleModalVisible}
-        onClose={() => setRoleModalVisible(false)}
-      />
+      <RoleSwitchModal visible={roleModalVisible} onClose={() => setRoleModalVisible(false)} />
 
       <Modal
         visible={editVisible}
@@ -582,7 +672,12 @@ export const ProfileScreen: React.FC = () => {
         <FormKeyboardAvoid style={styles.editKeyboardRoot}>
           <TouchableWithoutFeedback onPress={Keyboard.dismiss} accessible={false}>
             <View style={styles.editOverlay}>
-              <View style={[styles.editSheet, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <View
+                style={[
+                  styles.editSheet,
+                  { backgroundColor: theme.card, borderColor: theme.border },
+                ]}
+              >
                 <View style={styles.editHeader}>
                   <Text style={[styles.editTitle, { color: theme.textPrimary }]}>Edit name</Text>
                   <TouchableOpacity
@@ -617,11 +712,22 @@ export const ProfileScreen: React.FC = () => {
                   onSubmitEditing={() => void handleSaveName()}
                 />
                 <Text style={[styles.editLabel, { color: theme.textSecondary }]}>Phone</Text>
-                <View style={[styles.editPhoneBox, { backgroundColor: theme.surfaceLight, borderColor: theme.border }]}>
-                  <Text style={[styles.editPhoneText, { color: theme.textSecondary }]}>{phone}</Text>
+                <View
+                  style={[
+                    styles.editPhoneBox,
+                    { backgroundColor: theme.surfaceLight, borderColor: theme.border },
+                  ]}
+                >
+                  <Text style={[styles.editPhoneText, { color: theme.textSecondary }]}>
+                    {phone}
+                  </Text>
                 </View>
                 <TouchableOpacity
-                  style={[styles.editSaveBtn, { backgroundColor: theme.primary }, savingName && { opacity: 0.7 }]}
+                  style={[
+                    styles.editSaveBtn,
+                    { backgroundColor: theme.primary },
+                    savingName && { opacity: 0.7 },
+                  ]}
                   onPress={() => void handleSaveName()}
                   disabled={savingName}
                   activeOpacity={0.85}

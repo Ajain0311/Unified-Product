@@ -12,8 +12,12 @@ export const getCartLineKey = (item: {
     return item.cartLineKey;
   }
   const restaurant = item.restaurantId != null ? String(item.restaurantId) : '';
-  const variant = item.variantId !== undefined && item.variantId !== null ? String(item.variantId) : '';
-  const addons = (item.selectedAddonIds || []).slice().sort((a, b) => a - b).join(',');
+  const variant =
+    item.variantId !== undefined && item.variantId !== null ? String(item.variantId) : '';
+  const addons = (item.selectedAddonIds || [])
+    .slice()
+    .sort((a, b) => a - b)
+    .join(',');
   return `${restaurant}-${item.foodItemId}-${variant}-${addons}`;
 };
 
@@ -27,7 +31,16 @@ interface CartState {
   updateQuantity: (target: string | number, delta: number) => void;
   updateLineQuantity: (lineKey: string, delta: number) => void;
   getItemQuantity: (foodItemId: number) => number;
-  getLineQuantity: (target: string | { foodItemId: number; variantId?: number | null; selectedAddonIds?: number[]; restaurantId?: number }) => number;
+  getLineQuantity: (
+    target:
+      | string
+      | {
+          foodItemId: number;
+          variantId?: number | null;
+          selectedAddonIds?: number[];
+          restaurantId?: number;
+        },
+  ) => number;
   removeItem: (index: number) => void;
   clearCart: () => void;
   getRestaurantIds: () => number[];
@@ -39,7 +52,9 @@ interface CartState {
   getGrandTotal: () => number;
 }
 
-const syncPrimaryRestaurant = (items: CartItem[]): { restaurantId: number | null; restaurantName: string } => {
+const syncPrimaryRestaurant = (
+  items: CartItem[],
+): { restaurantId: number | null; restaurantName: string } => {
   if (items.length === 0) return { restaurantId: null, restaurantName: '' };
   const last = items[items.length - 1];
   return {
@@ -63,7 +78,9 @@ export const useCartStore = create<CartState>((set, get) => ({
     const lineKey = getCartLineKey(tagged);
     tagged.cartLineKey = lineKey;
 
-    const existingIndex = state.items.findIndex((i) => getCartLineKey({ ...i, restaurantId: i.restaurantId ?? restaurantId }) === lineKey);
+    const existingIndex = state.items.findIndex(
+      (i) => getCartLineKey({ ...i, restaurantId: i.restaurantId ?? restaurantId }) === lineKey,
+    );
 
     if (existingIndex > -1) {
       const updated = [...state.items];

@@ -136,7 +136,7 @@ export const mapboxService = {
 
   async searchPlaces(
     query: string,
-    proximity?: { latitude: number; longitude: number }
+    proximity?: { latitude: number; longitude: number },
   ): Promise<MapPlaceSuggestion[]> {
     const token = this.getAccessToken();
     const q = query.trim();
@@ -189,7 +189,9 @@ export const mapboxService = {
       };
     }
     const data = await res.json();
-    const feature: MapboxFeature | undefined = Array.isArray(data?.features) ? data.features[0] : undefined;
+    const feature: MapboxFeature | undefined = Array.isArray(data?.features)
+      ? data.features[0]
+      : undefined;
     if (!feature) {
       return {
         latitude,
@@ -210,7 +212,7 @@ export const mapboxService = {
 
   async getDirectionsRoute(
     origin: { latitude: number; longitude: number },
-    destination: { latitude: number; longitude: number }
+    destination: { latitude: number; longitude: number },
   ): Promise<{
     coordinates: [number, number][];
     distanceKm: number;
@@ -239,9 +241,10 @@ export const mapboxService = {
     }
   },
 
-  async getNearbySuggestions(
-    proximity: { latitude: number; longitude: number }
-  ): Promise<MapPlaceSuggestion[]> {
+  async getNearbySuggestions(proximity: {
+    latitude: number;
+    longitude: number;
+  }): Promise<MapPlaceSuggestion[]> {
     const token = this.getAccessToken();
     if (!token) return [];
 

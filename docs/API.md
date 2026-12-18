@@ -244,9 +244,9 @@ Fetches authenticated user identity, saved addresses, and active role permission
 
 ### 6.4 Payments (`/api/payments`)
 - `GET /api/payments/kit`: Returns payment gateway configuration.
-- `POST /api/payments/create-order`: Initiates Easebuzz payment transaction.
+- `POST /api/payments/create-order`: Initiates Razorpay payment transaction.
 - `POST /api/payments/verify`: Verifies transaction signature and marks order `PAID`.
-- `POST /api/payments/webhook`: Asynchronous Easebuzz server-to-server payment callback.
+- `POST /api/payments/webhook`: Asynchronous Razorpay server-to-server payment callback.
 
 ### 6.5 Admin Command Center (`/api/admin`)
 *(Requires Role: ADMIN)*

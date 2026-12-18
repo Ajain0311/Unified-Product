@@ -17,7 +17,7 @@ flowchart LR
     PgBouncer["PgBouncer Connection Pool"]
     Postgres[("Managed PostgreSQL 15+\n(Supabase / AWS RDS)")]
     DLT["BIGB SMS API"]
-    Easebuzz["Easebuzz Payment"]
+    Razorpay["Razorpay Payment"]
 
     Client -->|HTTPS / WSS| Cloudflare
     Cloudflare -->|HTTPS / WSS| Nginx
@@ -25,7 +25,7 @@ flowchart LR
     Kestrel -->|TCP| PgBouncer
     PgBouncer -->|SSL| Postgres
     Kestrel -->|REST| DLT
-    Kestrel -->|REST / Webhook| Easebuzz
+    Kestrel -->|REST / Webhook| Razorpay
 ```
 
 ---
@@ -75,9 +75,11 @@ services:
       - ASPNETCORE_ENVIRONMENT=Production
       - ConnectionStrings__DefaultConnection=${PROD_DB_CONNECTION}
       - JwtSettings__SecretKey=${PROD_JWT_SECRET}
-      - Easebuzz__MerchantKey=${EASEBUZZ_KEY}
-      - Easebuzz__Salt=${EASEBUZZ_SALT}
-      - Easebuzz__Environment=prod
+      - PAYMENT_PROVIDER=Razorpay
+      - PAYMENT_MODE=live
+      - RAZORPAY_LIVE_KEY_ID=${RAZORPAY_LIVE_KEY_ID}
+      - RAZORPAY_LIVE_KEY_SECRET=${RAZORPAY_LIVE_KEY_SECRET}
+      - RAZORPAY_WEBHOOK_SECRET=${RAZORPAY_WEBHOOK_SECRET}
       - SmsSettings__ApiKey=${DLT_SMS_API_KEY}
     ports:
       - "5000:5000"
@@ -150,9 +152,9 @@ The SMS integration communicates directly with the BIGB API:
 - **Template ID**: `1407177633307627182`
 - **Production Setting**: In `appsettings.Production.json`, ensure `EnableMasterOtpFallback` is set to `false`. Every OTP must be dispatched and validated via the live DLT gateway.
 
-### 4.2 Easebuzz Payment Gateway
-- **Merchant Key & Salt**: Provisioned in Easebuzz Merchant Dashboard.
-- **Environment**: Set `Easebuzz:Environment` to `prod`.
+### 4.2 Razorpay Payment Gateway
+- **Key ID and secret**: Provision in Razorpay Dashboard and inject through the deployment environment.
+- **Environment**: Set `PAYMENT_PROVIDER=Razorpay` and `PAYMENT_MODE=live`. Configure `RAZORPAY_LIVE_KEY_ID`, `RAZORPAY_LIVE_KEY_SECRET`, and `RAZORPAY_WEBHOOK_SECRET`.
 - **Webhook Endpoint**: Register `https://api.superapp.domain.com/api/payments/webhook` with HMAC verification.
 
 ---

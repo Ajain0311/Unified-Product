@@ -24,7 +24,7 @@ import { signalRService, DriverLocationEvent, RideStatusEvent } from '../../serv
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { RatingModal } from '../../components/RatingModal';
-import { LocationMapPicker } from '../../components/maps/LocationMapPicker';
+
 import { locationService } from '../../services/locationService';
 import { mapboxService } from '../../services/mapboxService';
 import { shadowStyle } from '../../utils/platformStyles';
@@ -34,7 +34,6 @@ import {
   resolveRouteEndpoints,
   shouldRecalculateRoute,
   isValidLatLng,
-  isTerminalRideStatus,
   buildLineGeoJson,
   collectMapPoints,
   boundsFromPoints,
@@ -56,7 +55,6 @@ export const ActiveRideScreen: React.FC = () => {
   const { theme, isDark } = useAppTheme();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ActiveRide'>>();
-  const rideId = route.params?.rideId || 'RD-5021';
   const rideNumericId = route.params?.rideNumericId;
   const initialRideData = route.params?.rideData;
 
@@ -66,35 +64,40 @@ export const ActiveRideScreen: React.FC = () => {
   const [otpCode, setOtpCode] = useState<string>(initialRideData?.otpCode || '');
   const [driverName, setDriverName] = useState<string>(initialRideData?.driver?.fullName || '');
   const [driverRating, setDriverRating] = useState<string>(
-    initialRideData?.driver?.rating ? String(initialRideData.driver.rating) : ''
+    initialRideData?.driver?.rating ? String(initialRideData.driver.rating) : '',
   );
   const [driverTrips, setDriverTrips] = useState<string>(
-    initialRideData?.driver?.totalRides ? `(${initialRideData.driver.totalRides} trips)` : ''
+    initialRideData?.driver?.totalRides ? `(${initialRideData.driver.totalRides} trips)` : '',
   );
   const [vehicleModel, setVehicleModel] = useState<string>(
-    initialRideData?.driver?.vehicleModel || ''
+    initialRideData?.driver?.vehicleModel || '',
   );
   const [registrationNumber, setRegistrationNumber] = useState<string>(
-    initialRideData?.driver?.registrationNumber || ''
+    initialRideData?.driver?.registrationNumber || '',
   );
-  const [vehicleType, setVehicleType] = useState<string>(
-    initialRideData?.vehicleType || 'BIKE'
-  );
-  const [pickupAddress, setPickupAddress] = useState<string>(
-    initialRideData?.pickupAddress || ''
-  );
+  const [vehicleType, setVehicleType] = useState<string>(initialRideData?.vehicleType || 'BIKE');
+  const [pickupAddress, setPickupAddress] = useState<string>(initialRideData?.pickupAddress || '');
   const [dropoffAddress, setDropoffAddress] = useState<string>(
-    initialRideData?.dropoffAddress || ''
+    initialRideData?.dropoffAddress || '',
   );
   const [pickupCoords, setPickupCoords] = useState<{ latitude: number; longitude: number } | null>(
     initialRideData?.pickupLatitude && initialRideData?.pickupLongitude
-      ? { latitude: Number(initialRideData.pickupLatitude), longitude: Number(initialRideData.pickupLongitude) }
-      : null
+      ? {
+          latitude: Number(initialRideData.pickupLatitude),
+          longitude: Number(initialRideData.pickupLongitude),
+        }
+      : null,
   );
-  const [dropoffCoords, setDropoffCoords] = useState<{ latitude: number; longitude: number } | null>(
+  const [dropoffCoords, setDropoffCoords] = useState<{
+    latitude: number;
+    longitude: number;
+  } | null>(
     initialRideData?.dropoffLatitude && initialRideData?.dropoffLongitude
-      ? { latitude: Number(initialRideData.dropoffLatitude), longitude: Number(initialRideData.dropoffLongitude) }
-      : null
+      ? {
+          latitude: Number(initialRideData.dropoffLatitude),
+          longitude: Number(initialRideData.dropoffLongitude),
+        }
+      : null,
   );
   const [driverCoords, setDriverCoords] = useState<{ latitude: number; longitude: number } | null>(
     initialRideData?.driver?.currentLatitude && initialRideData?.driver?.currentLongitude
@@ -102,22 +105,25 @@ export const ActiveRideScreen: React.FC = () => {
           latitude: Number(initialRideData.driver.currentLatitude),
           longitude: Number(initialRideData.driver.currentLongitude),
         }
-      : null
+      : null,
   );
   const [transitStatus, setTransitStatus] = useState<string>(
-    initialRideData?.driver ? 'Driver Assigned & Approaching' : 'Finding your driver…'
+    initialRideData?.driver ? 'Driver Assigned & Approaching' : 'Finding your driver…',
   );
   const [arrivalEta, setArrivalEta] = useState<string>(
-    initialRideData?.driver ? 'Driver is on the way' : 'Waiting for driver assignment'
+    initialRideData?.driver ? 'Driver is on the way' : 'Waiting for driver assignment',
   );
   const [fareText, setFareText] = useState<string>(
-    initialRideData?.estimatedFare ? `₹${initialRideData.estimatedFare}` : '--'
+    initialRideData?.estimatedFare ? `₹${initialRideData.estimatedFare}` : '--',
   );
   const [rideStatus, setRideStatus] = useState<string>(initialRideData?.status || 'REQUESTED');
   const [isCancelling, setIsCancelling] = useState(false);
   const [isLocationUpdating, setIsLocationUpdating] = useState(false);
   const [roadRouteCoordinates, setRoadRouteCoordinates] = useState<[number, number][] | null>(null);
-  const [roadRouteMeta, setRoadRouteMeta] = useState<{ distanceKm: number; durationMinutes: number } | null>(null);
+  const [roadRouteMeta, setRoadRouteMeta] = useState<{
+    distanceKm: number;
+    durationMinutes: number;
+  } | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [followCamera, setFollowCamera] = useState(true);
   const isMountedRef = useRef(true);
@@ -282,7 +288,10 @@ export const ActiveRideScreen: React.FC = () => {
             } else if (data.status === 'EXPIRED') {
               setTransitStatus('Request Expired');
               setArrivalEta('No captain accepted within 5 minutes');
-              Alert.alert('Request Expired ⏱️', 'No captain was able to accept your ride request within 5 minutes. Please try booking again.');
+              Alert.alert(
+                'Request Expired ⏱️',
+                'No captain was able to accept your ride request within 5 minutes. Please try booking again.',
+              );
             }
           }
         });
@@ -352,37 +361,33 @@ export const ActiveRideScreen: React.FC = () => {
   const handleOpenChat = () => {
     Alert.alert(
       'In-App Chat',
-      'Driver chat is currently in maintenance. Please use the Call button to contact your driver.'
+      'Driver chat is currently in maintenance. Please use the Call button to contact your driver.',
     );
   };
 
   const handleCancelRide = () => {
-    Alert.alert(
-      'Cancel Ride',
-      'Are you sure you want to cancel this ride?',
-      [
-        { text: 'Keep Ride', style: 'cancel' },
-        {
-          text: 'Cancel Ride',
-          style: 'destructive',
-          onPress: async () => {
-            setIsCancelling(true);
-            try {
-              if (rideNumericId) {
-                await apiClient.post(ApiEndpoints.ride.cancel(rideNumericId));
-              }
-              Alert.alert('Ride Cancelled', 'Your ride has been cancelled.');
-              navigation.navigate('MainTabs', { screen: 'Home' });
-            } catch (err: any) {
-              const msg = err.response?.data?.message || 'Unable to cancel ride.';
-              Alert.alert('Cancel Error', msg);
-            } finally {
-              setIsCancelling(false);
+    Alert.alert('Cancel Ride', 'Are you sure you want to cancel this ride?', [
+      { text: 'Keep Ride', style: 'cancel' },
+      {
+        text: 'Cancel Ride',
+        style: 'destructive',
+        onPress: async () => {
+          setIsCancelling(true);
+          try {
+            if (rideNumericId) {
+              await apiClient.post(ApiEndpoints.ride.cancel(rideNumericId));
             }
-          },
+            Alert.alert('Ride Cancelled', 'Your ride has been cancelled.');
+            navigation.navigate('MainTabs', { screen: 'Home' });
+          } catch (err: any) {
+            const msg = err.response?.data?.message || 'Unable to cancel ride.';
+            Alert.alert('Cancel Error', msg);
+          } finally {
+            setIsCancelling(false);
+          }
         },
-      ]
-    );
+      },
+    ]);
   };
 
   // Authoritative phase from backend status (OTP success ⇒ STARTED).
@@ -402,24 +407,35 @@ export const ActiveRideScreen: React.FC = () => {
         pickup: pickupCoordsValid ? pickupCoords : null,
         dropoff: dropoffCoordsValid ? dropoffCoords : null,
       }),
-    [mapPhase, driverCoords, driverCoordsValid, pickupCoords, pickupCoordsValid, dropoffCoords, dropoffCoordsValid]
+    [
+      mapPhase,
+      driverCoords,
+      driverCoordsValid,
+      pickupCoords,
+      pickupCoordsValid,
+      dropoffCoords,
+      dropoffCoordsValid,
+    ],
   );
 
   // Throttled Mapbox Directions — phase A driver→pickup, phase B driver→destination.
-  useEffect(() => {
-    if (rideIsTerminal || !routeEndpoints) {
+  const routeAvailable = !(rideIsTerminal || !routeEndpoints);
+  const [previousRouteAvailable, setPreviousRouteAvailable] = useState(routeAvailable);
+  if (previousRouteAvailable !== routeAvailable) {
+    setPreviousRouteAvailable(routeAvailable);
+    if (!routeAvailable) {
       setRoadRouteCoordinates(null);
       setRoadRouteMeta(null);
       setRouteLoading(false);
+    }
+  }
+  useEffect(() => {
+    if (rideIsTerminal || !routeEndpoints) {
       lastRouteFetchRef.current = null;
       return;
     }
 
-    if (!mapboxService.isConfigured()) {
-      setRoadRouteCoordinates(null);
-      setRoadRouteMeta(null);
-      return;
-    }
+    if (!mapboxService.isConfigured()) return;
 
     const now = Date.now();
     if (!shouldRecalculateRoute(lastRouteFetchRef.current, routeEndpoints, now)) {
@@ -427,34 +443,39 @@ export const ActiveRideScreen: React.FC = () => {
     }
 
     let isSubscribed = true;
-    setRouteLoading(true);
-    mapboxService
-      .getDirectionsRoute(
-        { latitude: routeEndpoints.origin.latitude, longitude: routeEndpoints.origin.longitude },
-        { latitude: routeEndpoints.destination.latitude, longitude: routeEndpoints.destination.longitude }
-      )
-      .then((res) => {
-        if (!isSubscribed) return;
-        lastRouteFetchRef.current = { ...routeEndpoints, at: Date.now() };
-        if (res && res.coordinates.length > 0) {
-          setRoadRouteCoordinates(res.coordinates);
-          setRoadRouteMeta({ distanceKm: res.distanceKm, durationMinutes: res.durationMinutes });
-        } else {
-          setRoadRouteCoordinates(null);
-          setRoadRouteMeta(null);
-        }
-      })
-      .catch(() => {
-        if (isSubscribed) {
-          setRoadRouteCoordinates(null);
-          setRoadRouteMeta(null);
-        }
-      })
-      .finally(() => {
-        if (isSubscribed) setRouteLoading(false);
-      });
-
+    const timer = setTimeout(() => {
+      setRouteLoading(true);
+      mapboxService
+        .getDirectionsRoute(
+          { latitude: routeEndpoints.origin.latitude, longitude: routeEndpoints.origin.longitude },
+          {
+            latitude: routeEndpoints.destination.latitude,
+            longitude: routeEndpoints.destination.longitude,
+          },
+        )
+        .then((res) => {
+          if (!isSubscribed) return;
+          lastRouteFetchRef.current = { ...routeEndpoints, at: Date.now() };
+          if (res && res.coordinates.length > 0) {
+            setRoadRouteCoordinates(res.coordinates);
+            setRoadRouteMeta({ distanceKm: res.distanceKm, durationMinutes: res.durationMinutes });
+          } else {
+            setRoadRouteCoordinates(null);
+            setRoadRouteMeta(null);
+          }
+        })
+        .catch(() => {
+          if (isSubscribed) {
+            setRoadRouteCoordinates(null);
+            setRoadRouteMeta(null);
+          }
+        })
+        .finally(() => {
+          if (isSubscribed) setRouteLoading(false);
+        });
+    }, 0);
     return () => {
+      clearTimeout(timer);
       isSubscribed = false;
     };
   }, [
@@ -468,7 +489,7 @@ export const ActiveRideScreen: React.FC = () => {
 
   const routeGeoJson = useMemo(
     () => buildLineGeoJson(roadRouteCoordinates, routeEndpoints),
-    [roadRouteCoordinates, routeEndpoints]
+    [roadRouteCoordinates, routeEndpoints],
   );
 
   const mapBounds = useMemo(() => {
@@ -479,7 +500,15 @@ export const ActiveRideScreen: React.FC = () => {
       dropoff: dropoffCoordsValid ? dropoffCoords : null,
     });
     return boundsFromPoints(pts);
-  }, [mapPhase, driverCoords, driverCoordsValid, pickupCoords, pickupCoordsValid, dropoffCoords, dropoffCoordsValid]);
+  }, [
+    mapPhase,
+    driverCoords,
+    driverCoordsValid,
+    pickupCoords,
+    pickupCoordsValid,
+    dropoffCoords,
+    dropoffCoordsValid,
+  ]);
 
   const mapCenterCoordinate = useMemo<[number, number]>(() => {
     if (driverCoordsValid) return [driverCoords!.longitude, driverCoords!.latitude];
@@ -488,7 +517,15 @@ export const ActiveRideScreen: React.FC = () => {
       return [dropoffCoords!.longitude, dropoffCoords!.latitude];
     }
     return [75.7873, 26.9124];
-  }, [driverCoords, driverCoordsValid, pickupCoords, pickupCoordsValid, dropoffCoords, dropoffCoordsValid, revealDestination]);
+  }, [
+    driverCoords,
+    driverCoordsValid,
+    pickupCoords,
+    pickupCoordsValid,
+    dropoffCoords,
+    dropoffCoordsValid,
+    revealDestination,
+  ]);
 
   // Auto-frame when following; skip when user panned the map.
   useEffect(() => {
@@ -506,7 +543,15 @@ export const ActiveRideScreen: React.FC = () => {
         /* camera optional */
       }
     }
-  }, [followCamera, mapBounds?.ne[0], mapBounds?.ne[1], mapBounds?.sw[0], mapBounds?.sw[1], mapPhase, mapCenterCoordinate]);
+  }, [
+    followCamera,
+    mapBounds?.ne[0],
+    mapBounds?.ne[1],
+    mapBounds?.sw[0],
+    mapBounds?.sw[1],
+    mapPhase,
+    mapCenterCoordinate,
+  ]);
 
   const handleRecenterMap = () => {
     setFollowCamera(true);
@@ -534,7 +579,7 @@ export const ActiveRideScreen: React.FC = () => {
         routeEndpoints.origin.latitude,
         routeEndpoints.origin.longitude,
         routeEndpoints.destination.latitude,
-        routeEndpoints.destination.longitude
+        routeEndpoints.destination.longitude,
       );
       if (!Number.isFinite(distKm)) return null;
       const mins = locationService.estimateDurationMinutes(distKm);
@@ -570,19 +615,30 @@ export const ActiveRideScreen: React.FC = () => {
               android: `geo:0,0?q=${destination.latitude},${destination.longitude}(${encodeURIComponent(label)})`,
               default: `https://www.google.com/maps/dir/?api=1&destination=${destination.latitude},${destination.longitude}`,
             });
-            if (url) Linking.openURL(url).catch(() => Alert.alert('Maps', 'Could not open external maps.'));
+            if (url)
+              Linking.openURL(url).catch(() =>
+                Alert.alert('Maps', 'Could not open external maps.'),
+              );
           },
         },
-      ]
+      ],
     );
   };
 
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor={theme.background} />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor={theme.background}
+      />
 
       {/* Screen Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity
           style={styles.backButton}
           onPress={() => navigation.navigate('MainTabs', { screen: 'Home' })}
@@ -594,7 +650,12 @@ export const ActiveRideScreen: React.FC = () => {
         <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Ride Status</Text>
         <TouchableOpacity
           style={styles.sosChip}
-          onPress={() => Alert.alert('SOS Emergency', 'SuperApp Emergency Response team has been alerted with your live trip coordinates.')}
+          onPress={() =>
+            Alert.alert(
+              'SOS Emergency',
+              'SuperApp Emergency Response team has been alerted with your live trip coordinates.',
+            )
+          }
         >
           <MaterialIcons name="warning" size={14} color={colors.error} />
           <Text style={styles.sosText}>SOS</Text>
@@ -619,7 +680,9 @@ export const ActiveRideScreen: React.FC = () => {
           </View>
           <View style={styles.vehicleTypeCircle}>
             <Ionicons
-              name={vehicleType === 'AUTO' ? 'car-outline' : vehicleType === 'CAB' ? 'car' : 'bicycle'}
+              name={
+                vehicleType === 'AUTO' ? 'car-outline' : vehicleType === 'CAB' ? 'car' : 'bicycle'
+              }
               size={24}
               color={colors.secondary}
             />
@@ -628,11 +691,24 @@ export const ActiveRideScreen: React.FC = () => {
 
         {/* OTP — only real backend code, pre-STARTED */}
         {!isTripStarted && !rideIsTerminal && otpDigits.length === 4 && (
-          <View style={[styles.otpBox, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
-            <Text style={[styles.otpTitle, { color: theme.textSecondary }]}>SHARE START CODE WITH CAPTAIN</Text>
+          <View
+            style={[
+              styles.otpBox,
+              { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+            ]}
+          >
+            <Text style={[styles.otpTitle, { color: theme.textSecondary }]}>
+              SHARE START CODE WITH CAPTAIN
+            </Text>
             <View style={styles.otpDigitsRow}>
               {otpDigits.map((digit, idx) => (
-                <View key={idx} style={[styles.otpDigitBox, { backgroundColor: theme.card, borderColor: theme.secondary }]}>
+                <View
+                  key={idx}
+                  style={[
+                    styles.otpDigitBox,
+                    { backgroundColor: theme.card, borderColor: theme.secondary },
+                  ]}
+                >
                   <Text style={[styles.otpDigitText, { color: theme.textPrimary }]}>{digit}</Text>
                 </View>
               ))}
@@ -665,7 +741,9 @@ export const ActiveRideScreen: React.FC = () => {
           </View>
 
           {canUseNativeMap && MapView && Camera && PointAnnotation && tokenReady ? (
-            <View style={[styles.nativeMapContainer, isTripStarted && styles.tripStartedMapContainer]}>
+            <View
+              style={[styles.nativeMapContainer, isTripStarted && styles.tripStartedMapContainer]}
+            >
               <MapView
                 style={StyleSheet.absoluteFill}
                 styleURL="mapbox://styles/mapbox/navigation-night-v1"
@@ -767,7 +845,11 @@ export const ActiveRideScreen: React.FC = () => {
           ) : (
             <View style={styles.mapFallbackCard}>
               <View style={styles.fallbackHeader}>
-                <MaterialIcons name="navigation" size={24} color={isTripStarted ? '#10B981' : '#3B82F6'} />
+                <MaterialIcons
+                  name="navigation"
+                  size={24}
+                  color={isTripStarted ? '#10B981' : '#3B82F6'}
+                />
                 <View style={{ flex: 1, marginLeft: spacing.sm }}>
                   <Text style={styles.fallbackPickupTitle}>
                     {!tokenReady
@@ -780,23 +862,29 @@ export const ActiveRideScreen: React.FC = () => {
                   </Text>
                   {pickupCoordsValid && (
                     <Text style={styles.fallbackCoords}>
-                      Pickup: {pickupCoords!.latitude.toFixed(4)}, {pickupCoords!.longitude.toFixed(4)}
+                      Pickup: {pickupCoords!.latitude.toFixed(4)},{' '}
+                      {pickupCoords!.longitude.toFixed(4)}
                     </Text>
                   )}
                   {revealDestination && dropoffCoordsValid && (
                     <Text style={styles.fallbackCoords}>
-                      Dropoff: {dropoffCoords!.latitude.toFixed(4)}, {dropoffCoords!.longitude.toFixed(4)}
+                      Dropoff: {dropoffCoords!.latitude.toFixed(4)},{' '}
+                      {dropoffCoords!.longitude.toFixed(4)}
                     </Text>
                   )}
                   {driverCoordsValid && (
                     <Text style={styles.fallbackCaptainCoords}>
-                      Captain: {driverCoords!.latitude.toFixed(4)}, {driverCoords!.longitude.toFixed(4)}
+                      Captain: {driverCoords!.latitude.toFixed(4)},{' '}
+                      {driverCoords!.longitude.toFixed(4)}
                     </Text>
                   )}
                 </View>
               </View>
               {routeEndpoints && (
-                <TouchableOpacity style={styles.fallbackExternalBtn} onPress={openExternalNavigationFallback}>
+                <TouchableOpacity
+                  style={styles.fallbackExternalBtn}
+                  onPress={openExternalNavigationFallback}
+                >
                   <Text style={styles.fallbackExternalBtnText}>Open external maps (fallback)</Text>
                 </TouchableOpacity>
               )}
@@ -875,15 +963,26 @@ export const ActiveRideScreen: React.FC = () => {
           <View style={styles.timelineSteps}>
             {/* Step 1 */}
             <View style={styles.stepItem}>
-              <View style={[styles.stepCircle, driverId ? styles.stepCircleDone : styles.stepCircleActive]}>
-                <MaterialIcons name={driverId ? 'check' : 'hourglass-empty'} size={12} color={driverId ? '#FFFFFF' : colors.primary} />
+              <View
+                style={[
+                  styles.stepCircle,
+                  driverId ? styles.stepCircleDone : styles.stepCircleActive,
+                ]}
+              >
+                <MaterialIcons
+                  name={driverId ? 'check' : 'hourglass-empty'}
+                  size={12}
+                  color={driverId ? '#FFFFFF' : colors.primary}
+                />
               </View>
               <View style={styles.stepTextContent}>
                 <Text style={driverId ? styles.stepTitleDone : styles.stepTitleActive}>
                   {driverId ? 'Driver Assigned' : 'Finding Driver'}
                 </Text>
                 <Text style={styles.stepSubtitle}>
-                  {driverId ? `${driverName} accepted your ride request` : 'Searching nearest drivers in pool'}
+                  {driverId
+                    ? `${driverName} accepted your ride request`
+                    : 'Searching nearest drivers in pool'}
                 </Text>
               </View>
             </View>
@@ -905,9 +1004,7 @@ export const ActiveRideScreen: React.FC = () => {
               </View>
               <View style={styles.stepTextContent}>
                 <Text
-                  style={
-                    rideStatus === 'ACCEPTED' ? styles.stepTitleActive : styles.stepTitleDone
-                  }
+                  style={rideStatus === 'ACCEPTED' ? styles.stepTitleActive : styles.stepTitleDone}
                 >
                   Arriving at Pickup
                 </Text>
@@ -917,9 +1014,7 @@ export const ActiveRideScreen: React.FC = () => {
             <View
               style={[
                 styles.stepLine,
-                rideStatus === 'STARTED' || rideStatus === 'COMPLETED'
-                  ? styles.stepLineDone
-                  : null,
+                rideStatus === 'STARTED' || rideStatus === 'COMPLETED' ? styles.stepLineDone : null,
               ]}
             />
 
@@ -931,8 +1026,8 @@ export const ActiveRideScreen: React.FC = () => {
                   rideStatus === 'STARTED'
                     ? styles.stepCircleActive
                     : rideStatus === 'COMPLETED'
-                    ? styles.stepCircleDone
-                    : null,
+                      ? styles.stepCircleDone
+                      : null,
                 ]}
               />
               <View style={styles.stepTextContent}>
@@ -941,8 +1036,8 @@ export const ActiveRideScreen: React.FC = () => {
                     rideStatus === 'STARTED'
                       ? styles.stepTitleActive
                       : rideStatus === 'COMPLETED'
-                      ? styles.stepTitleDone
-                      : styles.stepTitlePending
+                        ? styles.stepTitleDone
+                        : styles.stepTitlePending
                   }
                 >
                   Ride Started
@@ -967,9 +1062,7 @@ export const ActiveRideScreen: React.FC = () => {
               <View style={styles.stepTextContent}>
                 <Text
                   style={
-                    rideStatus === 'COMPLETED'
-                      ? styles.stepTitleActive
-                      : styles.stepTitlePending
+                    rideStatus === 'COMPLETED' ? styles.stepTitleActive : styles.stepTitlePending
                   }
                 >
                   Drop-off Completed

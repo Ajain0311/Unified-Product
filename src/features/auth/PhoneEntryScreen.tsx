@@ -22,7 +22,7 @@ import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { shadowStyle } from '../../utils/platformStyles';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
-import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
+import { AppRadius, AppShadows } from '../../theme/spacing';
 import { CHITTORGARH_SERVICE_REGION } from '../../config/serviceRegion';
 
 interface PhoneEntryScreenProps {
@@ -228,7 +228,8 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                 ) : (
                   <TouchableOpacity
                     onPress={() => setPhoneNumber('')}
-                    accessibilityRole="button" accessibilityLabel="Clear mobile number"
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear mobile number"
                     hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   >
                     <Ionicons name="close-circle" size={20} color={theme.textTertiary} />
@@ -242,8 +243,8 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                 {isValidLength
                   ? 'Ready to send code'
                   : cleanNumber.length > 0
-                  ? `${cleanNumber.length}/10 digits entered`
-                  : 'Enter your 10-digit mobile number'}
+                    ? `${cleanNumber.length}/10 digits entered`
+                    : 'Enter your 10-digit mobile number'}
               </Text>
               <View style={styles.securityBadge}>
                 <Ionicons name="shield-checkmark" size={13} color="#10B981" />
@@ -265,8 +266,8 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                   isValidLength && !isLoading
                     ? ['#FF5A1F', '#FF7A45']
                     : isDark
-                    ? ['#1F293D', '#162032']
-                    : ['#E2E8F0', '#CBD5E1']
+                      ? ['#1F293D', '#162032']
+                      : ['#E2E8F0', '#CBD5E1']
                 }
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 0 }}
@@ -336,18 +337,14 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
                 By signing in, you agree to our{' '}
                 <Text
                   style={styles.termsLink}
-                  onPress={() =>
-                    Linking.openURL('https://rj09sewasuperapp.in/#terms')
-                  }
+                  onPress={() => Linking.openURL('https://rj09sewasuperapp.in/#terms')}
                 >
                   Terms of Service
                 </Text>{' '}
                 and{' '}
                 <Text
                   style={styles.termsLink}
-                  onPress={() =>
-                    Linking.openURL('https://rj09sewasuperapp.in/#privacy')
-                  }
+                  onPress={() => Linking.openURL('https://rj09sewasuperapp.in/#privacy')}
                 >
                   Privacy Policy
                 </Text>

@@ -18,7 +18,7 @@ import { apiClient } from '../../services/apiClient';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 
 export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [coupons, setCoupons] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
@@ -51,7 +51,10 @@ export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }
   }, []);
 
   useEffect(() => {
-    fetchCoupons();
+    const timer = setTimeout(() => {
+      void fetchCoupons();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchCoupons]);
 
   const openCreateModal = () => {
@@ -144,7 +147,12 @@ export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
@@ -169,13 +177,22 @@ export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }
             </View>
           ) : (
             coupons.map((c) => (
-              <View key={c.id} style={[styles.couponCard, { backgroundColor: theme.surface, borderColor: theme.cardBorder }]}>
+              <View
+                key={c.id}
+                style={[
+                  styles.couponCard,
+                  { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+                ]}
+              >
                 <View style={styles.couponTop}>
                   <View>
                     <Text style={styles.couponCode}>{c.code}</Text>
                     <Text style={[styles.couponDesc, { color: theme.textSecondary }]}>
-                      {c.discountType === 'PERCENTAGE' ? `${c.discountValue}% OFF` : `₹${c.discountValue} FLAT OFF`}
-                      {c.maxDiscountAmount ? ` (Up to ₹${c.maxDiscountAmount})` : ''} • Min ₹{c.minOrderAmount}
+                      {c.discountType === 'PERCENTAGE'
+                        ? `${c.discountValue}% OFF`
+                        : `₹${c.discountValue} FLAT OFF`}
+                      {c.maxDiscountAmount ? ` (Up to ₹${c.maxDiscountAmount})` : ''} • Min ₹
+                      {c.minOrderAmount}
                     </Text>
                   </View>
                   <Switch
@@ -186,14 +203,27 @@ export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }
                 </View>
 
                 <View style={styles.couponMeta}>
-                  <Text style={[styles.metaBadge, { backgroundColor: theme.primary + '20', color: theme.primary }]}>{c.applicableModule || 'ALL'}</Text>
+                  <Text
+                    style={[
+                      styles.metaBadge,
+                      { backgroundColor: theme.primary + '20', color: theme.primary },
+                    ]}
+                  >
+                    {c.applicableModule || 'ALL'}
+                  </Text>
                   {c.applicableRestaurantId && (
-                    <Text style={[styles.metaBadge, { backgroundColor: AppColors.yellow + '30', color: AppColors.yellow }]}>
+                    <Text
+                      style={[
+                        styles.metaBadge,
+                        { backgroundColor: AppColors.yellow + '30', color: AppColors.yellow },
+                      ]}
+                    >
                       Hotel #{c.applicableRestaurantId}
                     </Text>
                   )}
                   <Text style={[styles.metaText, { color: theme.textSecondary }]}>
-                    Used: {c.currentUsageCount || 0} {c.totalUsageLimit ? `/ ${c.totalUsageLimit}` : ''}
+                    Used: {c.currentUsageCount || 0}{' '}
+                    {c.totalUsageLimit ? `/ ${c.totalUsageLimit}` : ''}
                   </Text>
                 </View>
 
@@ -210,125 +240,239 @@ export const AdminCouponsScreen: React.FC<{ navigation: any }> = ({ navigation }
       )}
 
       {/* Create / Edit Modal */}
-      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>{editingCoupon ? 'Edit Coupon' : 'Create New Coupon'}</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
-            </View>
-
-            <ScrollView contentContainerStyle={styles.formScroll}>
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Coupon Code *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                value={code}
-                onChangeText={setCode}
-                placeholder="e.g. SAVE50"
-                placeholderTextColor={theme.textTertiary}
-                autoCapitalize="characters"
-              />
-
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Discount Type</Text>
-              <View style={styles.typeSelector}>
-                <TouchableOpacity
-                  style={[styles.typeBtn, { backgroundColor: theme.background, borderColor: theme.cardBorder }, discountType === 'FLAT' && { borderColor: theme.primary, backgroundColor: theme.primary + '20' }]}
-                  onPress={() => setDiscountType('FLAT')}
-                >
-                  <Text style={[styles.typeText, { color: theme.textSecondary }, discountType === 'FLAT' && { color: theme.primary }]}>Flat (₹)</Text>
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.typeBtn, { backgroundColor: theme.background, borderColor: theme.cardBorder }, discountType === 'PERCENTAGE' && { borderColor: theme.primary, backgroundColor: theme.primary + '20' }]}
-                  onPress={() => setDiscountType('PERCENTAGE')}
-                >
-                  <Text style={[styles.typeText, { color: theme.textSecondary }, discountType === 'PERCENTAGE' && { color: theme.primary }]}>Percentage (%)</Text>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  {editingCoupon ? 'Edit Coupon' : 'Create New Coupon'}
+                </Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)}>
+                  <Ionicons name="close" size={24} color={theme.textPrimary} />
                 </TouchableOpacity>
               </View>
 
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Discount Value *</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                value={discountValue}
-                onChangeText={setDiscountValue}
-                placeholder={discountType === 'FLAT' ? 'e.g. 50' : 'e.g. 10'}
-                placeholderTextColor={theme.textTertiary}
-                keyboardType="numeric"
-              />
+              <ScrollView contentContainerStyle={styles.formScroll}>
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Coupon Code *
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={code}
+                  onChangeText={setCode}
+                  placeholder="e.g. SAVE50"
+                  placeholderTextColor={theme.textTertiary}
+                  autoCapitalize="characters"
+                />
 
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Min Order Amount (₹)</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                value={minOrderAmount}
-                onChangeText={setMinOrderAmount}
-                placeholder="0"
-                placeholderTextColor={theme.textTertiary}
-                keyboardType="numeric"
-              />
-
-              {discountType === 'PERCENTAGE' && (
-                <>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Max Discount Cap (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={maxDiscountAmount}
-                    onChangeText={setMaxDiscountAmount}
-                    placeholder="Optional cap amount"
-                    placeholderTextColor={theme.textTertiary}
-                    keyboardType="numeric"
-                  />
-                </>
-              )}
-
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Module</Text>
-              <View style={styles.typeSelector}>
-                {['FOOD', 'RIDE', 'ALL'].map((m) => (
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Discount Type
+                </Text>
+                <View style={styles.typeSelector}>
                   <TouchableOpacity
-                    key={m}
-                    style={[styles.typeBtn, { backgroundColor: theme.background, borderColor: theme.cardBorder }, applicableModule === m && { borderColor: theme.primary, backgroundColor: theme.primary + '20' }]}
-                    onPress={() => setApplicableModule(m)}
+                    style={[
+                      styles.typeBtn,
+                      { backgroundColor: theme.background, borderColor: theme.cardBorder },
+                      discountType === 'FLAT' && {
+                        borderColor: theme.primary,
+                        backgroundColor: theme.primary + '20',
+                      },
+                    ]}
+                    onPress={() => setDiscountType('FLAT')}
                   >
-                    <Text style={[styles.typeText, { color: theme.textSecondary }, applicableModule === m && { color: theme.primary }]}>{m}</Text>
+                    <Text
+                      style={[
+                        styles.typeText,
+                        { color: theme.textSecondary },
+                        discountType === 'FLAT' && { color: theme.primary },
+                      ]}
+                    >
+                      Flat (₹)
+                    </Text>
                   </TouchableOpacity>
-                ))}
-              </View>
+                  <TouchableOpacity
+                    style={[
+                      styles.typeBtn,
+                      { backgroundColor: theme.background, borderColor: theme.cardBorder },
+                      discountType === 'PERCENTAGE' && {
+                        borderColor: theme.primary,
+                        backgroundColor: theme.primary + '20',
+                      },
+                    ]}
+                    onPress={() => setDiscountType('PERCENTAGE')}
+                  >
+                    <Text
+                      style={[
+                        styles.typeText,
+                        { color: theme.textSecondary },
+                        discountType === 'PERCENTAGE' && { color: theme.primary },
+                      ]}
+                    >
+                      Percentage (%)
+                    </Text>
+                  </TouchableOpacity>
+                </View>
 
-              {applicableModule === 'FOOD' && (
-                <>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Hotel Scope (Optional Restaurant ID)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={restaurantId}
-                    onChangeText={setRestaurantId}
-                    placeholder="Leave empty for all restaurants"
-                    placeholderTextColor={theme.textTertiary}
-                    keyboardType="numeric"
-                  />
-                </>
-              )}
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Discount Value *
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={discountValue}
+                  onChangeText={setDiscountValue}
+                  placeholder={discountType === 'FLAT' ? 'e.g. 50' : 'e.g. 10'}
+                  placeholderTextColor={theme.textTertiary}
+                  keyboardType="numeric"
+                />
 
-              <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Per User Limit</Text>
-              <TextInput
-                style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                value={perUserLimit}
-                onChangeText={setPerUserLimit}
-                placeholder="1"
-                placeholderTextColor={theme.textTertiary}
-                keyboardType="numeric"
-              />
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Min Order Amount (₹)
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={minOrderAmount}
+                  onChangeText={setMinOrderAmount}
+                  placeholder="0"
+                  placeholderTextColor={theme.textTertiary}
+                  keyboardType="numeric"
+                />
 
-              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.primary }]} onPress={handleSaveCoupon} disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <ActivityIndicator color="#FFF" />
-                ) : (
-                  <Text style={styles.saveBtnText}>{editingCoupon ? 'Update Coupon' : 'Create Coupon'}</Text>
+                {discountType === 'PERCENTAGE' && (
+                  <>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Max Discount Cap (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={maxDiscountAmount}
+                      onChangeText={setMaxDiscountAmount}
+                      placeholder="Optional cap amount"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                    />
+                  </>
                 )}
-              </TouchableOpacity>
-            </ScrollView>
+
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Module</Text>
+                <View style={styles.typeSelector}>
+                  {['FOOD', 'RIDE', 'ALL'].map((m) => (
+                    <TouchableOpacity
+                      key={m}
+                      style={[
+                        styles.typeBtn,
+                        { backgroundColor: theme.background, borderColor: theme.cardBorder },
+                        applicableModule === m && {
+                          borderColor: theme.primary,
+                          backgroundColor: theme.primary + '20',
+                        },
+                      ]}
+                      onPress={() => setApplicableModule(m)}
+                    >
+                      <Text
+                        style={[
+                          styles.typeText,
+                          { color: theme.textSecondary },
+                          applicableModule === m && { color: theme.primary },
+                        ]}
+                      >
+                        {m}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
+
+                {applicableModule === 'FOOD' && (
+                  <>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Hotel Scope (Optional Restaurant ID)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={restaurantId}
+                      onChangeText={setRestaurantId}
+                      placeholder="Leave empty for all restaurants"
+                      placeholderTextColor={theme.textTertiary}
+                      keyboardType="numeric"
+                    />
+                  </>
+                )}
+
+                <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                  Per User Limit
+                </Text>
+                <TextInput
+                  style={[
+                    styles.input,
+                    {
+                      backgroundColor: theme.background,
+                      color: theme.textPrimary,
+                      borderColor: theme.cardBorder,
+                    },
+                  ]}
+                  value={perUserLimit}
+                  onChangeText={setPerUserLimit}
+                  placeholder="1"
+                  placeholderTextColor={theme.textTertiary}
+                  keyboardType="numeric"
+                />
+
+                <TouchableOpacity
+                  style={[styles.saveBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleSaveCoupon}
+                  disabled={isSubmitting}
+                >
+                  {isSubmitting ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.saveBtnText}>
+                      {editingCoupon ? 'Update Coupon' : 'Create Coupon'}
+                    </Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
+            </View>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </View>
@@ -367,7 +511,13 @@ const styles = StyleSheet.create({
   couponTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   couponCode: { fontSize: 16, fontWeight: '800', color: AppColors.primary, letterSpacing: 1 },
   couponDesc: { fontSize: 13, color: AppColors.textSecondary, marginTop: 4 },
-  couponMeta: { flexDirection: 'row', alignItems: 'center', marginTop: 12, flexWrap: 'wrap', gap: 8 },
+  couponMeta: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 12,
+    flexWrap: 'wrap',
+    gap: 8,
+  },
   metaBadge: {
     backgroundColor: AppColors.primary + '20',
     color: AppColors.primary,
@@ -378,7 +528,13 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   metaText: { fontSize: 12, color: AppColors.textSecondary },
-  couponActions: { marginTop: 12, borderTopWidth: 1, borderTopColor: AppColors.border, paddingTop: 8, alignItems: 'flex-end' },
+  couponActions: {
+    marginTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: AppColors.border,
+    paddingTop: 8,
+    alignItems: 'flex-end',
+  },
   editBtn: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   editBtnText: { color: AppColors.primary, fontSize: 13, fontWeight: '600' },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.7)', justifyContent: 'flex-end' },
@@ -389,7 +545,12 @@ const styles = StyleSheet.create({
     padding: 20,
     maxHeight: '90%',
   },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   modalTitle: { fontSize: 18, fontWeight: '700', color: '#FFF' },
   formScroll: { paddingBottom: 24 },
   inputLabel: { fontSize: 13, color: AppColors.textSecondary, marginTop: 12, marginBottom: 6 },

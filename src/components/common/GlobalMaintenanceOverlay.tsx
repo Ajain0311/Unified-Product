@@ -1,12 +1,5 @@
 import React, { useState } from 'react';
-import {
-  View,
-  Text,
-  StyleSheet,
-  TouchableOpacity,
-  ActivityIndicator,
-  Platform,
-} from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useSystemSettingsStore } from '../../store/systemSettingsStore';
@@ -31,7 +24,8 @@ export const GlobalMaintenanceOverlay: React.FC = () => {
     setIsChecking(true);
     try {
       await configService.fetchConfig(true);
-    } catch {} finally {
+    } catch {
+    } finally {
       setIsChecking(false);
     }
   };

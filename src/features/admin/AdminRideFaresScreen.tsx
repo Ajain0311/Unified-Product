@@ -25,7 +25,7 @@ function vehicleIcon(type: string): keyof typeof Ionicons.glyphMap {
 }
 
 export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [rules, setRules] = useState<MappedFareRule[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -65,7 +65,10 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
   }, []);
 
   useEffect(() => {
-    fetchFares();
+    const timer = setTimeout(() => {
+      void fetchFares();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchFares]);
 
   const openEditModal = (r: MappedFareRule) => {
@@ -98,12 +101,14 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
     const peak = parseFloat(peakMultiplier);
 
     if (
-      [bFare, mFare, included, kmRate, minRate, bFee, pFee, tax, night, peak].some((v) => isNaN(v) || v < 0) ||
+      [bFare, mFare, included, kmRate, minRate, bFee, pFee, tax, night, peak].some(
+        (v) => isNaN(v) || v < 0,
+      ) ||
       peak < 1
     ) {
       Alert.alert(
         'Validation Error',
-        'Please check your values. Amounts must be non-negative; peak multiplier must be >= 1.0.'
+        'Please check your values. Amounts must be non-negative; peak multiplier must be >= 1.0.',
       );
       return;
     }
@@ -131,7 +136,10 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
       setModalVisible(false);
       fetchFares(true);
     } catch (err: any) {
-      Alert.alert('Update Failed', err?.response?.data?.message || err?.message || 'Could not update fare rules');
+      Alert.alert(
+        'Update Failed',
+        err?.response?.data?.message || err?.message || 'Could not update fare rules',
+      );
     } finally {
       setIsSaving(false);
     }
@@ -139,11 +147,22 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backBtn} accessibilityRole="button">
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backBtn}
+          accessibilityRole="button"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.textPrimary} />
         </TouchableOpacity>
-        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>Ride Fare Configuration</Text>
+        <Text style={[styles.headerTitle, { color: theme.textPrimary }]}>
+          Ride Fare Configuration
+        </Text>
         <View style={{ width: 24 }} />
       </View>
 
@@ -164,7 +183,11 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
         <ScrollView
           contentContainerStyle={styles.scrollContent}
           refreshControl={
-            <RefreshControl refreshing={isRefreshing} onRefresh={() => fetchFares(true)} tintColor={AppColors.primary} />
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={() => fetchFares(true)}
+              tintColor={AppColors.primary}
+            />
           }
         >
           {rules.length === 0 ? (
@@ -180,7 +203,11 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
               <View key={r.vehicleType} style={styles.card}>
                 <View style={styles.cardHeader}>
                   <View style={styles.vehicleRow}>
-                    <Ionicons name={vehicleIcon(r.vehicleType)} size={24} color={AppColors.primary} />
+                    <Ionicons
+                      name={vehicleIcon(r.vehicleType)}
+                      size={24}
+                      color={AppColors.primary}
+                    />
                     <Text style={styles.vehicleType}>{r.vehicleType} Tier</Text>
                   </View>
                   <TouchableOpacity style={styles.editBtn} onPress={() => openEditModal(r)}>
@@ -233,139 +260,242 @@ export const AdminRideFaresScreen: React.FC<{ navigation: any }> = ({ navigation
         </ScrollView>
       )}
 
-      <Modal visible={modalVisible} transparent animationType="slide" onRequestClose={() => setModalVisible(false)}>
+      <Modal
+        visible={modalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setModalVisible(false)}
+      >
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>Configure {editingRule?.vehicleType} Fare Rules</Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <Ionicons name="close" size={24} color={theme.textPrimary} />
-              </TouchableOpacity>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>
+                  Configure {editingRule?.vehicleType} Fare Rules
+                </Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)}>
+                  <Ionicons name="close" size={24} color={theme.textPrimary} />
+                </TouchableOpacity>
+              </View>
+
+              <ScrollView contentContainerStyle={styles.formScroll}>
+                <View style={styles.twoCol}>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Base Fare (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={baseFare}
+                      onChangeText={setBaseFare}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Included Dist (km)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={includedDistanceKm}
+                      onChangeText={setIncludedDistanceKm}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.twoCol}>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Per Km Rate (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={perKmRate}
+                      onChangeText={setPerKmRate}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Per Minute Rate (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={perMinuteRate}
+                      onChangeText={setPerMinuteRate}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.twoCol}>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Minimum Fare (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={minimumFare}
+                      onChangeText={setMinimumFare}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Booking Fee (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={bookingFee}
+                      onChangeText={setBookingFee}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.twoCol}>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Platform Fee (₹)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={platformFee}
+                      onChangeText={setPlatformFee}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Tax (%)</Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={taxPercentage}
+                      onChangeText={setTaxPercentage}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+
+                <View style={styles.twoCol}>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Night Surcharge (%)
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={nightSurchargePercent}
+                      onChangeText={setNightSurchargePercent}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                  <View style={styles.col}>
+                    <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>
+                      Peak Multiplier
+                    </Text>
+                    <TextInput
+                      style={[
+                        styles.input,
+                        {
+                          backgroundColor: theme.background,
+                          color: theme.textPrimary,
+                          borderColor: theme.cardBorder,
+                        },
+                      ]}
+                      value={peakMultiplier}
+                      onChangeText={setPeakMultiplier}
+                      keyboardType="numeric"
+                      placeholderTextColor={theme.textTertiary}
+                    />
+                  </View>
+                </View>
+
+                <TouchableOpacity
+                  style={[styles.saveBtn, { backgroundColor: theme.primary }]}
+                  onPress={handleSaveRule}
+                  disabled={isSaving}
+                >
+                  {isSaving ? (
+                    <ActivityIndicator color="#FFF" />
+                  ) : (
+                    <Text style={styles.saveBtnText}>Save Fare Configuration</Text>
+                  )}
+                </TouchableOpacity>
+              </ScrollView>
             </View>
-
-            <ScrollView contentContainerStyle={styles.formScroll}>
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Base Fare (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={baseFare}
-                    onChangeText={setBaseFare}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Included Dist (km)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={includedDistanceKm}
-                    onChangeText={setIncludedDistanceKm}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Per Km Rate (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={perKmRate}
-                    onChangeText={setPerKmRate}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Per Minute Rate (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={perMinuteRate}
-                    onChangeText={setPerMinuteRate}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Minimum Fare (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={minimumFare}
-                    onChangeText={setMinimumFare}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Booking Fee (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={bookingFee}
-                    onChangeText={setBookingFee}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Platform Fee (₹)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={platformFee}
-                    onChangeText={setPlatformFee}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Tax (%)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={taxPercentage}
-                    onChangeText={setTaxPercentage}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <View style={styles.twoCol}>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Night Surcharge (%)</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={nightSurchargePercent}
-                    onChangeText={setNightSurchargePercent}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-                <View style={styles.col}>
-                  <Text style={[styles.inputLabel, { color: theme.textSecondary }]}>Peak Multiplier</Text>
-                  <TextInput
-                    style={[styles.input, { backgroundColor: theme.background, color: theme.textPrimary, borderColor: theme.cardBorder }]}
-                    value={peakMultiplier}
-                    onChangeText={setPeakMultiplier}
-                    keyboardType="numeric"
-                    placeholderTextColor={theme.textTertiary}
-                  />
-                </View>
-              </View>
-
-              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.primary }]} onPress={handleSaveRule} disabled={isSaving}>
-                {isSaving ? <ActivityIndicator color="#FFF" /> : <Text style={styles.saveBtnText}>Save Fare Configuration</Text>}
-              </TouchableOpacity>
-            </ScrollView>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </View>
@@ -390,7 +520,13 @@ const styles = StyleSheet.create({
   centerContainer: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 },
   loadingText: { marginTop: 12, color: AppColors.textSecondary },
   errorText: { marginTop: 12, color: '#FCA5A5', textAlign: 'center' },
-  retryBtn: { marginTop: 16, backgroundColor: AppColors.primary, paddingHorizontal: 20, paddingVertical: 10, borderRadius: 8 },
+  retryBtn: {
+    marginTop: 16,
+    backgroundColor: AppColors.primary,
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 8,
+  },
   retryBtnText: { color: '#FFF', fontWeight: '700' },
   emptyContainer: { alignItems: 'center', marginTop: 60 },
   emptyText: { marginTop: 12, color: AppColors.textSecondary, textAlign: 'center' },
@@ -403,7 +539,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: AppColors.border,
   },
-  cardHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  cardHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   vehicleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   vehicleType: { fontSize: 18, fontWeight: '700', color: '#FFF' },
   editBtn: {
@@ -428,7 +569,12 @@ const styles = StyleSheet.create({
     padding: 20,
     maxHeight: '90%',
   },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
+  modalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
   modalTitle: { fontSize: 17, fontWeight: '700', color: '#FFF', flex: 1, paddingRight: 8 },
   formScroll: { paddingBottom: 24 },
   twoCol: { flexDirection: 'row', gap: 12, marginBottom: 12 },
@@ -444,6 +590,12 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     fontSize: 14,
   },
-  saveBtn: { backgroundColor: AppColors.primary, paddingVertical: 14, borderRadius: 8, alignItems: 'center', marginTop: 20 },
+  saveBtn: {
+    backgroundColor: AppColors.primary,
+    paddingVertical: 14,
+    borderRadius: 8,
+    alignItems: 'center',
+    marginTop: 20,
+  },
   saveBtnText: { color: '#FFF', fontSize: 15, fontWeight: '700' },
 });

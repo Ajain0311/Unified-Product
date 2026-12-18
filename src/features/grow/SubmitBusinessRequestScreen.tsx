@@ -32,7 +32,7 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
   const [category, setCategory] = useState(route.params?.defaultCategory || '');
   const [businessName, setBusinessName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
-  const [contactEmail, setContactEmail] = useState('');
+  const [contactEmail] = useState('');
   const [location, setLocation] = useState('');
   const [estimatedVolume, setEstimatedVolume] = useState('');
   const [description, setDescription] = useState('');
@@ -65,7 +65,10 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
       return;
     }
     if (!description.trim()) {
-      Alert.alert('Required Field', 'Please provide a brief description of the product or service.');
+      Alert.alert(
+        'Required Field',
+        'Please provide a brief description of the product or service.',
+      );
       return;
     }
 
@@ -95,7 +98,7 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
                 navigation.replace('MyBusinessRequests');
               },
             },
-          ]
+          ],
         );
       } else {
         Alert.alert('Submission Notice', res.message || 'Could not submit request. Please retry.');
@@ -130,7 +133,10 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
           </View>
         </View>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Request Type Selector */}
           <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Request Category</Text>
           <ScrollView
@@ -138,7 +144,7 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.typeRow}
           >
-            {requestTypes.map(t => {
+            {requestTypes.map((t) => {
               const isSelected = requestType === t.key;
               return (
                 <TouchableOpacity
@@ -173,7 +179,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
           <TextInput
             style={[
               styles.input,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                color: theme.textPrimary,
+              },
             ]}
             placeholder="e.g. 20L Purified Water Jars, Organic Cold Drinks"
             placeholderTextColor={theme.textTertiary}
@@ -181,13 +191,15 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
             onChangeText={setTitle}
           />
 
-          <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>
-            Category (Optional)
-          </Text>
+          <Text style={[styles.fieldLabel, { color: theme.textPrimary }]}>Category (Optional)</Text>
           <TextInput
             style={[
               styles.input,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                color: theme.textPrimary,
+              },
             ]}
             placeholder="e.g. Beverages, Packaged Foods, Home Care"
             placeholderTextColor={theme.textTertiary}
@@ -201,7 +213,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
           <TextInput
             style={[
               styles.input,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                color: theme.textPrimary,
+              },
             ]}
             placeholder="e.g. Chittor Mineral Springs & Supplies"
             placeholderTextColor={theme.textTertiary}
@@ -215,7 +231,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
               <TextInput
                 style={[
                   styles.input,
-                  { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.cardBorder,
+                    color: theme.textPrimary,
+                  },
                 ]}
                 placeholder="10-digit mobile"
                 placeholderTextColor={theme.textTertiary}
@@ -229,7 +249,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
               <TextInput
                 style={[
                   styles.input,
-                  { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+                  {
+                    backgroundColor: theme.card,
+                    borderColor: theme.cardBorder,
+                    color: theme.textPrimary,
+                  },
                 ]}
                 placeholder="e.g. Sector 4, Chittorgarh"
                 placeholderTextColor={theme.textTertiary}
@@ -245,7 +269,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
           <TextInput
             style={[
               styles.input,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                color: theme.textPrimary,
+              },
             ]}
             placeholder="e.g. 200 bottles/day, 50 orders/day"
             placeholderTextColor={theme.textTertiary}
@@ -259,7 +287,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
           <TextInput
             style={[
               styles.inputArea,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                color: theme.textPrimary,
+              },
             ]}
             placeholder="Describe product dimensions, pricing proposal, packaging type, hygiene standards, or business capabilities..."
             placeholderTextColor={theme.textTertiary}
@@ -275,7 +307,11 @@ export const SubmitBusinessRequestScreen: React.FC = () => {
           <TextInput
             style={[
               styles.input,
-              { backgroundColor: theme.card, borderColor: theme.cardBorder, color: theme.textPrimary },
+              {
+                backgroundColor: theme.card,
+                borderColor: theme.cardBorder,
+                color: theme.textPrimary,
+              },
             ]}
             placeholder="https://example.com/product-catalog.pdf"
             placeholderTextColor={theme.textTertiary}

@@ -1,17 +1,12 @@
 import * as Location from 'expo-location';
 import { Linking, Platform } from 'react-native';
 import { mapboxService } from './mapboxService';
-import { CHITTORGARH_SERVICE_REGION, MANDPHIYA_SERVICE_CENTER } from '../config/serviceRegion';
+import { MANDPHIYA_SERVICE_CENTER } from '../config/serviceRegion';
 
 export type LocationPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
 export type LocationStatusState =
-  | 'SUCCESS'
-  | 'GPS_DISABLED'
-  | 'PERMISSION_DENIED'
-  | 'PERMISSION_BLOCKED'
-  | 'TIMEOUT'
-  | 'ERROR';
+  'SUCCESS' | 'GPS_DISABLED' | 'PERMISSION_DENIED' | 'PERMISSION_BLOCKED' | 'TIMEOUT' | 'ERROR';
 
 export interface LocationCoordinates {
   latitude: number;
@@ -51,7 +46,6 @@ export class LocationService {
     isFallback: true,
   };
 
-
   private activeWatcherSubscription: Location.LocationSubscription | null = null;
   private bookingLocationRequest: Promise<LocationCoordinates> | null = null;
 
@@ -62,19 +56,29 @@ export class LocationService {
   }): Promise<LocationCoordinates> {
     if (this.bookingLocationRequest) return this.bookingLocationRequest;
     const request = (async () => {
-      if (!Number.isFinite(options.maxAgeSeconds) || options.maxAgeSeconds <= 0 ||
-          !Number.isFinite(options.maxAccuracyMeters) || options.maxAccuracyMeters <= 0) {
-        throw new Error('GPS quality settings are unavailable. Select your pickup point on the map.');
+      if (
+        !Number.isFinite(options.maxAgeSeconds) ||
+        options.maxAgeSeconds <= 0 ||
+        !Number.isFinite(options.maxAccuracyMeters) ||
+        options.maxAccuracyMeters <= 0
+      ) {
+        throw new Error(
+          'GPS quality settings are unavailable. Select your pickup point on the map.',
+        );
       }
       const enabled = await this.isLocationServicesEnabled();
-      if (!enabled) throw new Error('Location services are disabled. Select your pickup point on the map.');
-      if (await this.requestPermission() !== 'granted')
+      if (!enabled)
+        throw new Error('Location services are disabled. Select your pickup point on the map.');
+      if ((await this.requestPermission()) !== 'granted')
         throw new Error('Location permission is unavailable. Select your pickup point on the map.');
 
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
         const timeout = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('GPS request timed out. Select your pickup point on the map.')), options.timeoutMs);
+          timer = setTimeout(
+            () => reject(new Error('GPS request timed out. Select your pickup point on the map.')),
+            options.timeoutMs,
+          );
         });
         const position = await Promise.race([
           Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }),
@@ -84,25 +88,45 @@ export class LocationService {
         const { latitude, longitude, accuracy } = position.coords;
         if (!Number.isFinite(ageMs) || ageMs < -5000 || ageMs > options.maxAgeSeconds * 1000)
           throw new Error('GPS fix is stale. Try again or select your pickup point on the map.');
-        if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90 ||
-            !Number.isFinite(longitude) || longitude < -180 || longitude > 180)
+        if (
+          !Number.isFinite(latitude) ||
+          latitude < -90 ||
+          latitude > 90 ||
+          !Number.isFinite(longitude) ||
+          longitude < -180 ||
+          longitude > 180
+        )
           throw new Error('GPS returned invalid coordinates. Select your pickup point on the map.');
         if (accuracy == null || !Number.isFinite(accuracy) || accuracy > options.maxAccuracyMeters)
-          throw new Error('GPS accuracy is too low. Try again or select your pickup point on the map.');
+          throw new Error(
+            'GPS accuracy is too low. Try again or select your pickup point on the map.',
+          );
 
         let formattedAddress = `${latitude.toFixed(4)}°, ${longitude.toFixed(4)}°`;
         try {
           const address = await this.reverseGeocode(latitude, longitude);
           if (address?.trim()) formattedAddress = address;
-        } catch { /* Valid GPS coordinates remain usable if reverse geocoding fails. */ }
-        return { latitude, longitude, formattedAddress, accuracy, timestamp: position.timestamp, isFallback: false };
+        } catch {
+          /* Valid GPS coordinates remain usable if reverse geocoding fails. */
+        }
+        return {
+          latitude,
+          longitude,
+          formattedAddress,
+          accuracy,
+          timestamp: position.timestamp,
+          isFallback: false,
+        };
       } finally {
         if (timer) clearTimeout(timer);
       }
     })();
     this.bookingLocationRequest = request;
-    try { return await request; }
-    finally { if (this.bookingLocationRequest === request) this.bookingLocationRequest = null; }
+    try {
+      return await request;
+    } finally {
+      if (this.bookingLocationRequest === request) this.bookingLocationRequest = null;
+    }
   }
 
   /**
@@ -154,18 +178,23 @@ export class LocationService {
       return {
         state: 'GPS_DISABLED',
         coordinates: null,
-        errorMessage: 'Location services (GPS) are turned off on your device. Please enable GPS to locate your pickup point accurately.',
+        errorMessage:
+          'Location services (GPS) are turned off on your device. Please enable GPS to locate your pickup point accurately.',
         canOpenSettings: true,
       };
     }
 
     // 2. Check permission status
     const permissionResponse = await Location.getForegroundPermissionsAsync();
-    if (permissionResponse.status === Location.PermissionStatus.DENIED && !permissionResponse.canAskAgain) {
+    if (
+      permissionResponse.status === Location.PermissionStatus.DENIED &&
+      !permissionResponse.canAskAgain
+    ) {
       return {
         state: 'PERMISSION_BLOCKED',
         coordinates: null,
-        errorMessage: 'Location permission is blocked in your phone settings. Please tap below to open Settings and allow location access.',
+        errorMessage:
+          'Location permission is blocked in your phone settings. Please tap below to open Settings and allow location access.',
         canOpenSettings: true,
       };
     }
@@ -180,14 +209,16 @@ export class LocationService {
           return {
             state: 'PERMISSION_BLOCKED',
             coordinates: null,
-            errorMessage: 'Location permission was denied permanently. Tap below to enable location in Settings.',
+            errorMessage:
+              'Location permission was denied permanently. Tap below to enable location in Settings.',
             canOpenSettings: true,
           };
         }
         return {
           state: 'PERMISSION_DENIED',
           coordinates: null,
-          errorMessage: 'Location permission was denied. We need access to show nearby services and set pickup locations.',
+          errorMessage:
+            'Location permission was denied. We need access to show nearby services and set pickup locations.',
           canOpenSettings: false,
         };
       }
@@ -197,7 +228,10 @@ export class LocationService {
     try {
       // Step 4a: Fast-path check for cached hardware position (0ms delay, eliminates GPS timeout on Android)
       try {
-        const lastKnown = await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 });
+        const lastKnown = await Location.getLastKnownPositionAsync({
+          maxAge: 30000,
+          requiredAccuracy: 100,
+        });
         if (lastKnown && lastKnown.coords) {
           const { latitude, longitude, accuracy: posAcc } = lastKnown.coords;
           let formattedAddress = `${latitude.toFixed(4)}°, ${longitude.toFixed(4)}°`;
@@ -262,7 +296,10 @@ export class LocationService {
     } catch (err: any) {
       // Fallback: use only a recent, reasonably accurate cached position
       try {
-        const fallbackPos = await Location.getLastKnownPositionAsync({ maxAge: 30000, requiredAccuracy: 100 });
+        const fallbackPos = await Location.getLastKnownPositionAsync({
+          maxAge: 30000,
+          requiredAccuracy: 100,
+        });
         if (fallbackPos && fallbackPos.coords) {
           const { latitude, longitude } = fallbackPos.coords;
           return {
@@ -290,7 +327,8 @@ export class LocationService {
       return {
         state: 'ERROR',
         coordinates: null,
-        errorMessage: err?.message || 'Could not determine location. Please select your address manually.',
+        errorMessage:
+          err?.message || 'Could not determine location. Please select your address manually.',
         canOpenSettings: false,
       };
     }
@@ -351,7 +389,10 @@ export class LocationService {
         }
       }
     } catch (mapboxErr) {
-      console.debug?.('[LocationService] mapbox reverseGeocode fallback to native geocode:', mapboxErr);
+      console.debug?.(
+        '[LocationService] mapbox reverseGeocode fallback to native geocode:',
+        mapboxErr,
+      );
     }
 
     // 2. Fallback to device native reverse geocode (expo-location)
@@ -460,11 +501,20 @@ export class LocationService {
 
       if (timeoutId) clearTimeout(timeoutId);
 
-      const { latitude, longitude, accuracy: posAccuracy, altitude, speed, heading } = position.coords;
+      const {
+        latitude,
+        longitude,
+        accuracy: posAccuracy,
+        altitude,
+        speed,
+        heading,
+      } = position.coords;
 
       // Validate accuracy threshold if reported
       if (posAccuracy != null && maxAccuracyMeters && posAccuracy > maxAccuracyMeters) {
-        console.warn(`[LocationService] GPS accuracy ${posAccuracy}m exceeds threshold ${maxAccuracyMeters}m`);
+        console.warn(
+          `[LocationService] GPS accuracy ${posAccuracy}m exceeds threshold ${maxAccuracyMeters}m`,
+        );
       }
 
       // Reverse geocode with graceful coordinate fallback so valid coordinates are never discarded
@@ -505,7 +555,7 @@ export class LocationService {
    */
   async watchLocation(
     callback: (location: LocationCoordinates) => void,
-    options?: WatchLocationOptions
+    options?: WatchLocationOptions,
   ): Promise<() => void> {
     const permission = await this.requestPermission();
     if (permission !== 'granted') {
@@ -540,7 +590,7 @@ export class LocationService {
             heading,
             timestamp: position.timestamp,
           });
-        }
+        },
       );
 
       this.activeWatcherSubscription = subscription;

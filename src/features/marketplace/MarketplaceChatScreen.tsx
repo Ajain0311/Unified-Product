@@ -27,7 +27,7 @@ import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 
 export const MarketplaceChatScreen: React.FC = () => {
-  const { colors, typography, isDark } = useLegacyTheme();
+  const { colors, typography } = useLegacyTheme();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'MarketplaceChat'>>();
@@ -40,12 +40,12 @@ export const MarketplaceChatScreen: React.FC = () => {
     listingTitle: 'Listing',
     listingPrice: 0,
   };
-  const { listingId, sellerId, sellerName, listingTitle, listingPrice, listingImageUrl } = params;
+  const { listingId, sellerName, listingTitle, listingPrice, listingImageUrl } = params;
 
   const user = useAuthStore((s) => s.user);
   const currentUserId = user?.id ?? 0;
 
-  const [conversation, setConversation] = useState<ChatConversation | null>(null);
+  const [, setConversation] = useState<ChatConversation | null>(null);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [inputText, setInputText] = useState('');
   const [isLoading, setIsLoading] = useState(true);
@@ -68,7 +68,9 @@ export const MarketplaceChatScreen: React.FC = () => {
     try {
       let convData: ChatConversation;
       if (activeConvIdRef.current) {
-        const res = await apiClient.get<any>(ApiEndpoints.marketplace.conversation(activeConvIdRef.current));
+        const res = await apiClient.get<any>(
+          ApiEndpoints.marketplace.conversation(activeConvIdRef.current),
+        );
         convData = res.data?.data || res.data;
       } else {
         const res = await apiClient.post<any>(ApiEndpoints.marketplace.openChat(listingId));
@@ -93,7 +95,9 @@ export const MarketplaceChatScreen: React.FC = () => {
   }, [listingId]);
 
   useEffect(() => {
-    loadConversation();
+    const initialLoad = setTimeout(() => {
+      void loadConversation();
+    }, 0);
 
     // Listen for incoming messages
     const unsubscribe = signalRService.onChatMessageReceived((event: ChatMessageEvent) => {
@@ -125,7 +129,8 @@ export const MarketplaceChatScreen: React.FC = () => {
 
           // Also check if an identical sender + message text was added optimistically in sending state
           const pendingMatchIndex = prev.findIndex(
-            (m) => m.isSending && m.senderId === event.senderId && m.messageText === event.messageText
+            (m) =>
+              m.isSending && m.senderId === event.senderId && m.messageText === event.messageText,
           );
           if (pendingMatchIndex !== -1) {
             const updated = [...prev];
@@ -157,6 +162,7 @@ export const MarketplaceChatScreen: React.FC = () => {
     });
 
     return () => {
+      clearTimeout(initialLoad);
       unsubscribe();
       if (activeConvIdRef.current) {
         signalRService.leaveChat(activeConvIdRef.current.toString()).catch(() => {});
@@ -191,7 +197,7 @@ export const MarketplaceChatScreen: React.FC = () => {
     try {
       const res = await apiClient.post<any>(
         ApiEndpoints.marketplace.sendMessage(activeConvIdRef.current),
-        { messageText: text, clientMessageId: clientMsgId }
+        { messageText: text, clientMessageId: clientMsgId },
       );
       const saved = res.data?.data || res.data;
       if (saved && saved.id) {
@@ -199,18 +205,18 @@ export const MarketplaceChatScreen: React.FC = () => {
           prev.map((m) =>
             m.clientMessageId === clientMsgId || m.id === tempId
               ? { ...saved, isSending: false, clientMessageId: clientMsgId }
-              : m
-          )
+              : m,
+          ),
         );
       }
-    } catch (err: any) {
+    } catch {
       // Mark optimistic message as failed and restore text
       setMessages((prev) =>
         prev.map((m) =>
           m.clientMessageId === clientMsgId || m.id === tempId
             ? { ...m, isSending: false, failed: true }
-            : m
-        )
+            : m,
+        ),
       );
       setInputText(text);
     } finally {
@@ -239,7 +245,12 @@ export const MarketplaceChatScreen: React.FC = () => {
               <ActivityIndicator size="small" color="#FFFFFF" style={styles.sendingSpinner} />
             )}
             {item.failed && (
-              <MaterialIcons name="error-outline" size={14} color={colors.error} style={styles.failedIcon} />
+              <MaterialIcons
+                name="error-outline"
+                size={14}
+                color={colors.error}
+                style={styles.failedIcon}
+              />
             )}
           </View>
         </View>
@@ -253,7 +264,12 @@ export const MarketplaceChatScreen: React.FC = () => {
 
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Go back">
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <MaterialIcons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
         <View style={styles.headerInfo}>
@@ -312,7 +328,9 @@ export const MarketplaceChatScreen: React.FC = () => {
               <View style={styles.emptyContainer}>
                 <MaterialIcons name="chat" size={40} color={colors.textSecondary} />
                 <Text style={styles.emptyText}>Start a conversation with {sellerName}</Text>
-                <Text style={styles.emptySubtext}>Ask about availability, pickup, or make an offer.</Text>
+                <Text style={styles.emptySubtext}>
+                  Ask about availability, pickup, or make an offer.
+                </Text>
               </View>
             }
           />
@@ -356,213 +374,214 @@ export const MarketplaceChatScreen: React.FC = () => {
   );
 };
 
-const createStyles = (colors: LegacyPalette, typography: typeof Typography) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  backBtn: {
-    padding: spacing.xs,
-    marginRight: spacing.sm,
-  },
-  headerInfo: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: typography.h3.fontSize,
-    fontFamily: typography.h3.fontFamily,
-    color: colors.textPrimary,
-  },
-  headerSubtitle: {
-    fontSize: typography.caption.fontSize,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  snippetCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: colors.surface,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-  },
-  snippetImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 6,
-    backgroundColor: '#27272A',
-  },
-  snippetPlaceholder: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  snippetDetails: {
-    flex: 1,
-    marginLeft: spacing.md,
-  },
-  snippetTitle: {
-    fontSize: typography.bodyMedium?.fontSize ?? 14,
-    color: colors.textPrimary,
-    fontWeight: '500',
-  },
-  snippetPrice: {
-    fontSize: typography.bodyMedium?.fontSize ?? 14,
-    color: colors.primary,
-    fontWeight: 'bold',
-    marginTop: 2,
-  },
-  centerContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.xl,
-  },
-  loadingText: {
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-  },
-  errorText: {
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  retryButton: {
-    marginTop: spacing.md,
-    backgroundColor: colors.primary,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-    borderRadius: 8,
-  },
-  retryButtonText: {
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-  },
-  chatArea: {
-    flex: 1,
-  },
-  messagesList: {
-    padding: spacing.md,
-    flexGrow: 1,
-  },
-  messageRow: {
-    flexDirection: 'row',
-    marginBottom: spacing.sm,
-  },
-  messageRowMe: {
-    justifyContent: 'flex-end',
-  },
-  messageRowOther: {
-    justifyContent: 'flex-start',
-  },
-  bubble: {
-    maxWidth: '80%',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: 16,
-  },
-  bubbleMe: {
-    backgroundColor: colors.primary,
-    borderBottomRightRadius: 4,
-  },
-  bubbleOther: {
-    backgroundColor: colors.surface,
-    borderBottomLeftRadius: 4,
-  },
-  senderLabel: {
-    fontSize: typography.caption.fontSize,
-    color: colors.secondary,
-    fontWeight: 'bold',
-    marginBottom: 2,
-  },
-  messageText: {
-    fontSize: typography.bodyLarge?.fontSize ?? 16,
-  },
-  messageTextMe: {
-    color: '#FFFFFF',
-  },
-  messageTextOther: {
-    color: colors.textPrimary,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-end',
-    marginTop: 4,
-  },
-  timestamp: {
-    fontSize: 10,
-  },
-  timestampMe: {
-    color: 'rgba(255, 255, 255, 0.7)',
-  },
-  timestampOther: {
-    color: colors.textSecondary,
-  },
-  sendingSpinner: {
-    marginLeft: 4,
-  },
-  failedIcon: {
-    marginLeft: 4,
-  },
-  emptyContainer: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: spacing.xxl,
-  },
-  emptyText: {
-    color: colors.textPrimary,
-    fontSize: typography.h3.fontSize,
-    fontWeight: '600',
-    marginTop: spacing.md,
-  },
-  emptySubtext: {
-    color: colors.textSecondary,
-    fontSize: typography.caption.fontSize,
-    marginTop: spacing.xs,
-    textAlign: 'center',
-  },
-  inputBarWrapper: {
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  textInput: {
-    flex: 1,
-    backgroundColor: colors.background,
-    borderRadius: 20,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    maxHeight: 100,
-    color: colors.textPrimary,
-    fontSize: typography.bodyMedium?.fontSize ?? 14,
-  },
-  sendBtn: {
-    backgroundColor: colors.primary,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginLeft: spacing.sm,
-  },
-  sendBtnDisabled: {
-    opacity: 0.5,
-  },
-});
+const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
+  StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+      backgroundColor: colors.surface,
+    },
+    backBtn: {
+      padding: spacing.xs,
+      marginRight: spacing.sm,
+    },
+    headerInfo: {
+      flex: 1,
+    },
+    headerTitle: {
+      fontSize: typography.h3.fontSize,
+      fontFamily: typography.h3.fontFamily,
+      color: colors.textPrimary,
+    },
+    headerSubtitle: {
+      fontSize: typography.caption.fontSize,
+      color: colors.textSecondary,
+      marginTop: 2,
+    },
+    snippetCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderBottomWidth: 1,
+      borderBottomColor: colors.border,
+    },
+    snippetImage: {
+      width: 44,
+      height: 44,
+      borderRadius: 6,
+      backgroundColor: '#27272A',
+    },
+    snippetPlaceholder: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    snippetDetails: {
+      flex: 1,
+      marginLeft: spacing.md,
+    },
+    snippetTitle: {
+      fontSize: typography.bodyMedium?.fontSize ?? 14,
+      color: colors.textPrimary,
+      fontWeight: '500',
+    },
+    snippetPrice: {
+      fontSize: typography.bodyMedium?.fontSize ?? 14,
+      color: colors.primary,
+      fontWeight: 'bold',
+      marginTop: 2,
+    },
+    centerContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: spacing.xl,
+    },
+    loadingText: {
+      color: colors.textSecondary,
+      marginTop: spacing.md,
+    },
+    errorText: {
+      color: colors.textSecondary,
+      marginTop: spacing.md,
+      textAlign: 'center',
+    },
+    retryButton: {
+      marginTop: spacing.md,
+      backgroundColor: colors.primary,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+      borderRadius: 8,
+    },
+    retryButtonText: {
+      color: '#FFFFFF',
+      fontWeight: 'bold',
+    },
+    chatArea: {
+      flex: 1,
+    },
+    messagesList: {
+      padding: spacing.md,
+      flexGrow: 1,
+    },
+    messageRow: {
+      flexDirection: 'row',
+      marginBottom: spacing.sm,
+    },
+    messageRowMe: {
+      justifyContent: 'flex-end',
+    },
+    messageRowOther: {
+      justifyContent: 'flex-start',
+    },
+    bubble: {
+      maxWidth: '80%',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+      borderRadius: 16,
+    },
+    bubbleMe: {
+      backgroundColor: colors.primary,
+      borderBottomRightRadius: 4,
+    },
+    bubbleOther: {
+      backgroundColor: colors.surface,
+      borderBottomLeftRadius: 4,
+    },
+    senderLabel: {
+      fontSize: typography.caption.fontSize,
+      color: colors.secondary,
+      fontWeight: 'bold',
+      marginBottom: 2,
+    },
+    messageText: {
+      fontSize: typography.bodyLarge?.fontSize ?? 16,
+    },
+    messageTextMe: {
+      color: '#FFFFFF',
+    },
+    messageTextOther: {
+      color: colors.textPrimary,
+    },
+    metaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      alignSelf: 'flex-end',
+      marginTop: 4,
+    },
+    timestamp: {
+      fontSize: 10,
+    },
+    timestampMe: {
+      color: 'rgba(255, 255, 255, 0.7)',
+    },
+    timestampOther: {
+      color: colors.textSecondary,
+    },
+    sendingSpinner: {
+      marginLeft: 4,
+    },
+    failedIcon: {
+      marginLeft: 4,
+    },
+    emptyContainer: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: spacing.xxl,
+    },
+    emptyText: {
+      color: colors.textPrimary,
+      fontSize: typography.h3.fontSize,
+      fontWeight: '600',
+      marginTop: spacing.md,
+    },
+    emptySubtext: {
+      color: colors.textSecondary,
+      fontSize: typography.caption.fontSize,
+      marginTop: spacing.xs,
+      textAlign: 'center',
+    },
+    inputBarWrapper: {
+      backgroundColor: colors.surface,
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+    },
+    inputBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    textInput: {
+      flex: 1,
+      backgroundColor: colors.background,
+      borderRadius: 20,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.xs,
+      maxHeight: 100,
+      color: colors.textPrimary,
+      fontSize: typography.bodyMedium?.fontSize ?? 14,
+    },
+    sendBtn: {
+      backgroundColor: colors.primary,
+      width: 36,
+      height: 36,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginLeft: spacing.sm,
+    },
+    sendBtnDisabled: {
+      opacity: 0.5,
+    },
+  });

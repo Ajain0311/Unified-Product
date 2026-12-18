@@ -71,29 +71,40 @@ export interface DriverEarnings {
 
 class DriverService {
   async getProfile(): Promise<DriverProfile> {
-    const res = await apiClient.get<{ success: boolean; data: DriverProfile }>(ApiEndpoints.driver.profile);
+    const res = await apiClient.get<{ success: boolean; data: DriverProfile }>(
+      ApiEndpoints.driver.profile,
+    );
     return res.data;
   }
 
   async toggleOnline(isOnline: boolean): Promise<boolean> {
-    const res = await apiClient.post<{ success: boolean; data: boolean }>(ApiEndpoints.driver.toggleOnline, {
-      isOnline,
-    });
+    const res = await apiClient.post<{ success: boolean; data: boolean }>(
+      ApiEndpoints.driver.toggleOnline,
+      {
+        isOnline,
+      },
+    );
     return res.data;
   }
 
   async getAvailableRides(): Promise<DriverRideItem[]> {
-    const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(ApiEndpoints.driver.availableRides);
+    const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(
+      ApiEndpoints.driver.availableRides,
+    );
     return res.data || [];
   }
 
   async getActiveRide(): Promise<any | null> {
-    const res = await apiClient.get<{ success: boolean; data: any }>(ApiEndpoints.driver.activeRide);
+    const res = await apiClient.get<{ success: boolean; data: any }>(
+      ApiEndpoints.driver.activeRide,
+    );
     return res.data;
   }
 
   async acceptRide(id: number | string): Promise<any> {
-    const res = await apiClient.post<{ success: boolean; data: any }>(ApiEndpoints.driver.acceptRide(id));
+    const res = await apiClient.post<{ success: boolean; data: any }>(
+      ApiEndpoints.driver.acceptRide(id),
+    );
     return res.data;
   }
 
@@ -110,7 +121,9 @@ class DriverService {
   }
 
   async cancelRide(id: number | string, reason?: string): Promise<void> {
-    await apiClient.post(ApiEndpoints.driver.cancelRide(id), { reason: reason || 'Cancelled by driver' });
+    await apiClient.post(ApiEndpoints.driver.cancelRide(id), {
+      reason: reason || 'Cancelled by driver',
+    });
   }
 
   async updateLocation(
@@ -118,7 +131,7 @@ class DriverService {
     longitude: number,
     rideId?: number,
     heading?: number,
-    speed?: number
+    speed?: number,
   ): Promise<void> {
     await apiClient.post(ApiEndpoints.driver.updateLocation, {
       latitude,
@@ -130,13 +143,17 @@ class DriverService {
   }
 
   async getAvailableFoodOrders(): Promise<any[]> {
-    const res = await apiClient.get<{ success: boolean; data: any[] } | any[]>(ApiEndpoints.driver.availableFood);
+    const res = await apiClient.get<{ success: boolean; data: any[] } | any[]>(
+      ApiEndpoints.driver.availableFood,
+    );
     const list = Array.isArray(res) ? res : res?.data;
     return Array.isArray(list) ? list : [];
   }
 
   async getActiveFoodOrder(): Promise<any | null> {
-    const res = await apiClient.get<{ success: boolean; data: any } | any>(ApiEndpoints.driver.activeFood);
+    const res = await apiClient.get<{ success: boolean; data: any } | any>(
+      ApiEndpoints.driver.activeFood,
+    );
     if (!res) return null;
     if (typeof res === 'object' && 'data' in res) return res.data ?? null;
     // Some payloads omit null data; treat bare success envelope as no active order.
@@ -145,7 +162,9 @@ class DriverService {
   }
 
   async acceptFoodOrder(id: number | string): Promise<any> {
-    const res = await apiClient.post<{ success: boolean; data: any } | any>(ApiEndpoints.driver.acceptFood(id));
+    const res = await apiClient.post<{ success: boolean; data: any } | any>(
+      ApiEndpoints.driver.acceptFood(id),
+    );
     if (res && typeof res === 'object' && 'data' in res) return res.data;
     return res;
   }
@@ -163,14 +182,20 @@ class DriverService {
   }
 
   async getHistory(beforeId?: number, status?: string): Promise<DriverRideItem[]> {
-    const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(ApiEndpoints.driver.history, {
-      params: { beforeId, status }, headers: { 'Cache-Control': 'no-cache' },
-    });
+    const res = await apiClient.get<{ success: boolean; data: DriverRideItem[] }>(
+      ApiEndpoints.driver.history,
+      {
+        params: { beforeId, status },
+        headers: { 'Cache-Control': 'no-cache' },
+      },
+    );
     return res.data || [];
   }
 
   async getEarnings(): Promise<DriverEarnings> {
-    const res = await apiClient.get<{ success: boolean; data: DriverEarnings }>(ApiEndpoints.driver.earnings);
+    const res = await apiClient.get<{ success: boolean; data: DriverEarnings }>(
+      ApiEndpoints.driver.earnings,
+    );
     return res.data;
   }
 }

@@ -1,5 +1,12 @@
 import React from 'react';
-import { View, Text, StyleSheet, Modal, TouchableOpacity, TouchableWithoutFeedback } from 'react-native';
+import {
+  View,
+  Text,
+  StyleSheet,
+  Modal,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+} from 'react-native';
 import { useAlertStore } from '../../store/alertStore';
 import { useAppTheme } from '../../theme/themeStore';
 import { typography } from '../../theme/typography';
@@ -30,7 +37,7 @@ export const AppAlert: React.FC = () => {
         {activeButtons.map((button, index) => {
           const isDestructive = button.style === 'destructive';
           const isCancel = button.style === 'cancel';
-          
+
           return (
             <TouchableOpacity
               key={index}
@@ -38,8 +45,12 @@ export const AppAlert: React.FC = () => {
                 styles.button,
                 { backgroundColor: theme.primary },
                 isDestructive && { backgroundColor: theme.error },
-                isCancel && { backgroundColor: 'transparent', borderWidth: 1, borderColor: theme.border },
-                activeButtons.length > 2 && styles.buttonStacked
+                isCancel && {
+                  backgroundColor: 'transparent',
+                  borderWidth: 1,
+                  borderColor: theme.border,
+                },
+                activeButtons.length > 2 && styles.buttonStacked,
               ]}
               onPress={() => {
                 button.onPress?.();
@@ -50,7 +61,7 @@ export const AppAlert: React.FC = () => {
                 style={[
                   styles.buttonText,
                   isDestructive && styles.buttonTextDestructive,
-                  isCancel && { color: theme.textSecondary }
+                  isCancel && { color: theme.textSecondary },
                 ]}
               >
                 {button.text || 'OK'}
@@ -70,11 +81,20 @@ export const AppAlert: React.FC = () => {
       onRequestClose={handleBackdropPress}
     >
       <TouchableWithoutFeedback onPress={handleBackdropPress}>
-        <View style={[styles.overlay, { backgroundColor: isDark ? 'rgba(0, 0, 0, 0.75)' : 'rgba(0, 0, 0, 0.5)' }]}>
+        <View
+          style={[
+            styles.overlay,
+            { backgroundColor: isDark ? 'rgba(0, 0, 0, 0.75)' : 'rgba(0, 0, 0, 0.5)' },
+          ]}
+        >
           <TouchableWithoutFeedback>
-            <View style={[styles.alertBox, { backgroundColor: theme.card, borderColor: theme.border }]}>
+            <View
+              style={[styles.alertBox, { backgroundColor: theme.card, borderColor: theme.border }]}
+            >
               <Text style={[styles.title, { color: theme.textPrimary }]}>{title}</Text>
-              {!!message && <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>}
+              {!!message && (
+                <Text style={[styles.message, { color: theme.textSecondary }]}>{message}</Text>
+              )}
               {renderButtons()}
             </View>
           </TouchableWithoutFeedback>

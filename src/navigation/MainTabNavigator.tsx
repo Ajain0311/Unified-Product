@@ -21,7 +21,7 @@ import { SellerDashboardScreen } from '../features/seller/SellerDashboardScreen'
 import { AddListingScreen } from '../features/marketplace/AddListingScreen';
 import { AdminPortalScreen } from '../features/admin/AdminPortalScreen';
 import { MasterAdminControlPanelScreen } from '../features/masterAdmin/MasterAdminControlPanelScreen';
-import { isModuleEnabled, useModuleEnabled } from '../config/businessModules';
+import { useModuleEnabled } from '../config/businessModules';
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
@@ -30,9 +30,7 @@ const MainTabNavigatorComponent: React.FC = () => {
   const { theme, isDark } = useAppTheme();
   const config = ROLE_CONFIGS[activeRole] || ROLE_CONFIGS.CUSTOMER;
   const insets = useSafeAreaInsets();
-  const bottomInset = Platform.OS === 'ios'
-    ? Math.max(insets.bottom, 16)
-    : insets.bottom;
+  const bottomInset = Platform.OS === 'ios' ? Math.max(insets.bottom, 16) : insets.bottom;
 
   const activeColor = config.color;
   const inactiveColor = theme.textTertiary;
@@ -40,44 +38,51 @@ const MainTabNavigatorComponent: React.FC = () => {
   const isRidesActive = useModuleEnabled('rides');
   const isBazaarActive = useModuleEnabled('bazaar');
 
-  const screenOptions = React.useMemo(() => ({
-    headerShown: false,
-    sceneStyle: { backgroundColor: theme.background },
-    tabBarStyle: {
-      backgroundColor: theme.tabBarBg,
-      borderTopColor: theme.cardBorder,
-      borderTopWidth: 1,
-      height: 60 + bottomInset,
-      paddingBottom: Math.max(bottomInset, 6),
-      paddingTop: 8,
-      ...Platform.select({
-        ios: {
-          shadowColor: '#000000',
-          shadowOffset: { width: 0, height: -2 },
-          shadowOpacity: isDark ? 0.3 : 0.05,
-          shadowRadius: 6,
-        },
-        android: {
-          elevation: 0,
-        },
-      }),
-    },
-    tabBarActiveTintColor: activeColor,
-    tabBarInactiveTintColor: inactiveColor,
-    tabBarLabelStyle: {
-      fontSize: 11,
-      fontWeight: '600' as const,
-      marginTop: 3,
-      paddingBottom: 2,
-    },
-  }), [theme.background, theme.tabBarBg, theme.cardBorder, isDark, activeColor, inactiveColor, bottomInset]);
+  const screenOptions = React.useMemo(
+    () => ({
+      headerShown: false,
+      sceneStyle: { backgroundColor: theme.background },
+      tabBarStyle: {
+        backgroundColor: theme.tabBarBg,
+        borderTopColor: theme.cardBorder,
+        borderTopWidth: 1,
+        height: 60 + bottomInset,
+        paddingBottom: Math.max(bottomInset, 6),
+        paddingTop: 8,
+        ...Platform.select({
+          ios: {
+            shadowColor: '#000000',
+            shadowOffset: { width: 0, height: -2 },
+            shadowOpacity: isDark ? 0.3 : 0.05,
+            shadowRadius: 6,
+          },
+          android: {
+            elevation: 0,
+          },
+        }),
+      },
+      tabBarActiveTintColor: activeColor,
+      tabBarInactiveTintColor: inactiveColor,
+      tabBarLabelStyle: {
+        fontSize: 11,
+        fontWeight: '600' as const,
+        marginTop: 3,
+        paddingBottom: 2,
+      },
+    }),
+    [
+      theme.background,
+      theme.tabBarBg,
+      theme.cardBorder,
+      isDark,
+      activeColor,
+      inactiveColor,
+      bottomInset,
+    ],
+  );
 
   return (
-    <Tab.Navigator
-      key={activeRole}
-      safeAreaInsets={{ bottom: 0 }}
-      screenOptions={screenOptions}
-    >
+    <Tab.Navigator key={activeRole} safeAreaInsets={{ bottom: 0 }} screenOptions={screenOptions}>
       {activeRole === 'CUSTOMER' && (
         <>
           <Tab.Screen
@@ -103,7 +108,11 @@ const MainTabNavigatorComponent: React.FC = () => {
                 tabBarButtonTestID: 'tab-food',
                 tabBarIcon: ({ color, focused }) => (
                   <View style={styles.iconWrapper}>
-                    <Ionicons name={focused ? 'restaurant' : 'restaurant-outline'} size={21} color={color} />
+                    <Ionicons
+                      name={focused ? 'restaurant' : 'restaurant-outline'}
+                      size={21}
+                      color={color}
+                    />
                     {focused && <View style={[styles.dot, { backgroundColor: '#FF5A1F' }]} />}
                   </View>
                 ),
@@ -119,7 +128,11 @@ const MainTabNavigatorComponent: React.FC = () => {
                 tabBarButtonTestID: 'tab-rides',
                 tabBarIcon: ({ color, focused }) => (
                   <View style={styles.iconWrapper}>
-                    <Ionicons name={focused ? 'car-sport' : 'car-sport-outline'} size={21} color={color} />
+                    <Ionicons
+                      name={focused ? 'car-sport' : 'car-sport-outline'}
+                      size={21}
+                      color={color}
+                    />
                     {focused && <View style={[styles.dot, { backgroundColor: '#2563EB' }]} />}
                   </View>
                 ),
@@ -135,7 +148,11 @@ const MainTabNavigatorComponent: React.FC = () => {
                 tabBarButtonTestID: 'tab-bazaar',
                 tabBarIcon: ({ color, focused }) => (
                   <View style={styles.iconWrapper}>
-                    <Ionicons name={focused ? 'bag-handle' : 'bag-handle-outline'} size={21} color={color} />
+                    <Ionicons
+                      name={focused ? 'bag-handle' : 'bag-handle-outline'}
+                      size={21}
+                      color={color}
+                    />
                     {focused && <View style={[styles.dot, { backgroundColor: '#D97706' }]} />}
                   </View>
                 ),
@@ -154,7 +171,11 @@ const MainTabNavigatorComponent: React.FC = () => {
               tabBarLabel: 'Duty',
               tabBarIcon: ({ color, focused }) => (
                 <View style={styles.iconWrapper}>
-                  <Ionicons name={focused ? 'car-sport' : 'car-sport-outline'} size={21} color={color} />
+                  <Ionicons
+                    name={focused ? 'car-sport' : 'car-sport-outline'}
+                    size={21}
+                    color={color}
+                  />
                   {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
                 </View>
               ),
@@ -211,7 +232,11 @@ const MainTabNavigatorComponent: React.FC = () => {
               tabBarLabel: 'Kitchen',
               tabBarIcon: ({ color, focused }) => (
                 <View style={styles.iconWrapper}>
-                  <Ionicons name={focused ? 'receipt' : 'receipt-outline'} size={21} color={color} />
+                  <Ionicons
+                    name={focused ? 'receipt' : 'receipt-outline'}
+                    size={21}
+                    color={color}
+                  />
                   {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
                 </View>
               ),
@@ -224,7 +249,11 @@ const MainTabNavigatorComponent: React.FC = () => {
               tabBarLabel: 'Menu',
               tabBarIcon: ({ color, focused }) => (
                 <View style={styles.iconWrapper}>
-                  <Ionicons name={focused ? 'fast-food' : 'fast-food-outline'} size={21} color={color} />
+                  <Ionicons
+                    name={focused ? 'fast-food' : 'fast-food-outline'}
+                    size={21}
+                    color={color}
+                  />
                   {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
                 </View>
               ),
@@ -242,7 +271,11 @@ const MainTabNavigatorComponent: React.FC = () => {
               tabBarLabel: 'My Store',
               tabBarIcon: ({ color, focused }) => (
                 <View style={styles.iconWrapper}>
-                  <Ionicons name={focused ? 'storefront' : 'storefront-outline'} size={21} color={color} />
+                  <Ionicons
+                    name={focused ? 'storefront' : 'storefront-outline'}
+                    size={21}
+                    color={color}
+                  />
                   {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
                 </View>
               ),
@@ -255,7 +288,11 @@ const MainTabNavigatorComponent: React.FC = () => {
               tabBarLabel: 'Post Ad',
               tabBarIcon: ({ color, focused }) => (
                 <View style={styles.iconWrapper}>
-                  <Ionicons name={focused ? 'add-circle' : 'add-circle-outline'} size={23} color={color} />
+                  <Ionicons
+                    name={focused ? 'add-circle' : 'add-circle-outline'}
+                    size={23}
+                    color={color}
+                  />
                   {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
                 </View>
               ),
@@ -273,7 +310,11 @@ const MainTabNavigatorComponent: React.FC = () => {
               tabBarLabel: 'Management',
               tabBarIcon: ({ color, focused }) => (
                 <View style={styles.iconWrapper}>
-                  <Ionicons name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'} size={21} color={color} />
+                  <Ionicons
+                    name={focused ? 'shield-checkmark' : 'shield-checkmark-outline'}
+                    size={21}
+                    color={color}
+                  />
                   {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
                 </View>
               ),
@@ -309,7 +350,11 @@ const MainTabNavigatorComponent: React.FC = () => {
           tabBarButtonTestID: 'tab-account',
           tabBarIcon: ({ color, focused }) => (
             <View style={styles.iconWrapper}>
-              <Ionicons name={focused ? 'person-circle' : 'person-circle-outline'} size={23} color={color} />
+              <Ionicons
+                name={focused ? 'person-circle' : 'person-circle-outline'}
+                size={23}
+                color={color}
+              />
               {focused && <View style={[styles.dot, { backgroundColor: activeColor }]} />}
             </View>
           ),

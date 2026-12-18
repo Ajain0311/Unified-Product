@@ -21,12 +21,12 @@ import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../../navigation/types';
 import { ListingDetail } from '../../models/marketplace';
 import { useMarketplaceStore } from '../../store/marketplaceStore';
-import { colors } from '../../theme/colors';
+
 import { typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { OfflineBanner } from '../../components/common/OfflineBanner';
+
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';
@@ -105,9 +105,7 @@ export const ListingDetailScreen: React.FC = () => {
   const [isRemoving, setIsRemoving] = useState(false);
   const currentUser = useAuthStore((s) => s.user);
   const currentUserId = currentUser?.id;
-  const isAdmin = (currentUser?.roles || []).some(
-    (r) => String(r).toUpperCase() === 'ADMIN',
-  );
+  const isAdmin = (currentUser?.roles || []).some((r) => String(r).toUpperCase() === 'ADMIN');
 
   const idNum = listingId != null && listingId !== '' ? parseInt(String(listingId), 10) : NaN;
   const savingFavorite = React.useRef(false);
@@ -171,7 +169,9 @@ export const ListingDetailScreen: React.FC = () => {
         .getState()
         .customListings.find((c) => String(c.id) === String(listingId) || c.id === idNum);
       if (localItem) {
-        const localImg = localItem.primaryImageUrl ? [absoluteImageUrl(localItem.primaryImageUrl)] : [];
+        const localImg = localItem.primaryImageUrl
+          ? [absoluteImageUrl(localItem.primaryImageUrl)]
+          : [];
         setDetail({
           id: localItem.id,
           title: localItem.title,
@@ -201,7 +201,10 @@ export const ListingDetailScreen: React.FC = () => {
   }, [listingId, idNum]);
 
   useEffect(() => {
-    fetchListing();
+    const timer = setTimeout(() => {
+      void fetchListing();
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchListing]);
 
   const isFav = detail?.isFavorite;
@@ -211,7 +214,8 @@ export const ListingDetailScreen: React.FC = () => {
     try {
       const result = await apiClient.post(ApiEndpoints.marketplace.toggleFavorite(detail.id));
       if (typeof result.data !== 'boolean') throw new Error('Refresh and try again.');
-      if (useMarketplaceStore.getState().isFavorite(detail.id) !== result.data) toggleFavorite(detail.id);
+      if (useMarketplaceStore.getState().isFavorite(detail.id) !== result.data)
+        toggleFavorite(detail.id);
       setDetail({ ...detail, isFavorite: result.data });
     } catch (e: any) {
       Alert.alert('Could not update favourite', e.message);
@@ -221,9 +225,7 @@ export const ListingDetailScreen: React.FC = () => {
   };
 
   const isOwner =
-    detail != null &&
-    currentUserId != null &&
-    Number(currentUserId) === Number(detail.sellerId);
+    detail != null && currentUserId != null && Number(currentUserId) === Number(detail.sellerId);
   const canRemoveListing = isOwner || isAdmin;
   const canContactSeller = detail != null && !isOwner;
 
@@ -241,7 +243,9 @@ export const ListingDetailScreen: React.FC = () => {
         useAuthModalStore.getState().openAuthModal({
           title: 'Sign in to make an offer',
           subtitle: 'Verify your phone number to send this offer.',
-          onSuccess: () => { void submitOffer(price); },
+          onSuccess: () => {
+            void submitOffer(price);
+          },
         });
         return;
       }
@@ -263,7 +267,9 @@ export const ListingDetailScreen: React.FC = () => {
       useAuthModalStore.getState().openAuthModal({
         title: 'Sign in to make an offer',
         subtitle: 'Verify your phone number to send this offer.',
-        onSuccess: () => { void submitOffer(price); },
+        onSuccess: () => {
+          void submitOffer(price);
+        },
       });
       return;
     }
@@ -355,20 +361,31 @@ export const ListingDetailScreen: React.FC = () => {
 
   if (isLoading) {
     return (
-      <SafeAreaView style={[styles.safeArea, styles.centerBox, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        style={[styles.safeArea, styles.centerBox, { backgroundColor: theme.background }]}
+      >
         <ActivityIndicator size="large" color={theme.primary} />
-        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>Loading listing details...</Text>
+        <Text style={[styles.loadingText, { color: theme.textSecondary }]}>
+          Loading listing details...
+        </Text>
       </SafeAreaView>
     );
   }
 
   if (error || !detail) {
     return (
-      <SafeAreaView style={[styles.safeArea, styles.centerBox, { backgroundColor: theme.background }]}>
+      <SafeAreaView
+        style={[styles.safeArea, styles.centerBox, { backgroundColor: theme.background }]}
+      >
         <MaterialIcons name="error-outline" size={48} color={theme.error} />
         <Text style={[styles.errorTitle, { color: theme.textPrimary }]}>Listing Unavailable</Text>
-        <Text style={[styles.errorSubtitle, { color: theme.textSecondary }]}>{error || 'Listing could not be loaded'}</Text>
-        <TouchableOpacity style={[styles.retryBtn, { backgroundColor: theme.primary }]} onPress={fetchListing}>
+        <Text style={[styles.errorSubtitle, { color: theme.textSecondary }]}>
+          {error || 'Listing could not be loaded'}
+        </Text>
+        <TouchableOpacity
+          style={[styles.retryBtn, { backgroundColor: theme.primary }]}
+          onPress={fetchListing}
+        >
           <Text style={styles.retryBtnText}>Retry</Text>
         </TouchableOpacity>
         <TouchableOpacity style={styles.goBackBtn} onPress={() => navigation.goBack()}>
@@ -378,12 +395,18 @@ export const ListingDetailScreen: React.FC = () => {
     );
   }
 
-
   return (
     <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]}>
-      <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} backgroundColor="transparent" translucent />
+      <StatusBar
+        barStyle={isDark ? 'light-content' : 'dark-content'}
+        backgroundColor="transparent"
+        translucent
+      />
 
-      <ScrollView contentContainerStyle={[styles.scrollContent, { backgroundColor: theme.background }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { backgroundColor: theme.background }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Photo Carousel */}
         <View style={styles.carouselContainer}>
           {detail.images.length > 0 ? (
@@ -414,10 +437,7 @@ export const ListingDetailScreen: React.FC = () => {
 
           {/* Floating Top Nav Buttons */}
           <View style={styles.floatingTopBar}>
-            <TouchableOpacity
-              style={styles.roundIconButton}
-              onPress={() => navigation.goBack()}
-            >
+            <TouchableOpacity style={styles.roundIconButton} onPress={() => navigation.goBack()}>
               <MaterialIcons name="arrow-back" size={20} color="#FFFFFF" />
             </TouchableOpacity>
 
@@ -446,10 +466,7 @@ export const ListingDetailScreen: React.FC = () => {
                 </TouchableOpacity>
               ) : null}
 
-              <TouchableOpacity
-                style={styles.roundIconButton}
-                onPress={saveFavorite}
-              >
+              <TouchableOpacity style={styles.roundIconButton} onPress={saveFavorite}>
                 <MaterialIcons
                   name={isFav ? 'favorite' : 'favorite-border'}
                   size={20}
@@ -465,10 +482,7 @@ export const ListingDetailScreen: React.FC = () => {
               {detail.images.map((_, idx) => (
                 <View
                   key={idx}
-                  style={[
-                    styles.dot,
-                    idx === activePhotoIndex && styles.dotActive,
-                  ]}
+                  style={[styles.dot, idx === activePhotoIndex && styles.dotActive]}
                 />
               ))}
             </View>
@@ -498,7 +512,9 @@ export const ListingDetailScreen: React.FC = () => {
           <View style={styles.metaTagsRow}>
             {detail.categoryName ? (
               <View style={[styles.categoryBadge, { backgroundColor: theme.chipBg }]}>
-                <Text style={[styles.categoryBadgeText, { color: theme.textPrimary }]}>{detail.categoryName}</Text>
+                <Text style={[styles.categoryBadgeText, { color: theme.textPrimary }]}>
+                  {detail.categoryName}
+                </Text>
               </View>
             ) : null}
             {detail.condition ? (
@@ -509,7 +525,9 @@ export const ListingDetailScreen: React.FC = () => {
             {detail.location ? (
               <View style={styles.locationWrapper}>
                 <MaterialIcons name="location-on" size={14} color={theme.textTertiary} />
-                <Text style={[styles.locationText, { color: theme.textSecondary }]}>{detail.location}</Text>
+                <Text style={[styles.locationText, { color: theme.textSecondary }]}>
+                  {detail.location}
+                </Text>
               </View>
             ) : null}
           </View>
@@ -518,7 +536,12 @@ export const ListingDetailScreen: React.FC = () => {
 
           {/* Description */}
           <Text style={[styles.sectionHeader, { color: theme.textPrimary }]}>Description</Text>
-          <View style={[styles.descriptionBox, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.descriptionBox,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
+          >
             <Text style={[styles.descriptionText, { color: theme.textSecondary }]}>
               {detail.description?.trim() ? detail.description : 'No description'}
             </Text>
@@ -528,7 +551,12 @@ export const ListingDetailScreen: React.FC = () => {
 
           {/* Seller Profile */}
           <Text style={[styles.sectionHeader, { color: theme.textPrimary }]}>Seller Profile</Text>
-          <View style={[styles.sellerCard, { backgroundColor: theme.card, borderColor: theme.cardBorder }]}>
+          <View
+            style={[
+              styles.sellerCard,
+              { backgroundColor: theme.card, borderColor: theme.cardBorder },
+            ]}
+          >
             <View style={styles.sellerRow}>
               <View style={[styles.sellerAvatar, { backgroundColor: theme.chipBg }]}>
                 <MaterialIcons name="person" size={28} color={theme.textSecondary} />
@@ -540,9 +568,13 @@ export const ListingDetailScreen: React.FC = () => {
                   </Text>
                 </View>
                 {isOwner ? (
-                  <Text style={[styles.sellerStats, { color: theme.textTertiary }]}>This is your listing</Text>
+                  <Text style={[styles.sellerStats, { color: theme.textTertiary }]}>
+                    This is your listing
+                  </Text>
                 ) : detail.sellerPhone ? (
-                  <Text style={[styles.sellerStats, { color: theme.textTertiary }]}>{detail.sellerPhone}</Text>
+                  <Text style={[styles.sellerStats, { color: theme.textTertiary }]}>
+                    {detail.sellerPhone}
+                  </Text>
                 ) : null}
               </View>
             </View>
@@ -576,7 +608,8 @@ export const ListingDetailScreen: React.FC = () => {
             <View style={styles.safetyContent}>
               <Text style={styles.safetyTitle}>Safety Guidelines for Buyers</Text>
               <Text style={styles.safetyBody}>
-                Always meet in public places, inspect the goods thoroughly in person, and never pay advance booking amounts.
+                Always meet in public places, inspect the goods thoroughly in person, and never pay
+                advance booking amounts.
               </Text>
             </View>
           </View>
@@ -585,7 +618,12 @@ export const ListingDetailScreen: React.FC = () => {
 
       {/* Persistent Bottom Action Bar */}
       {canContactSeller ? (
-        <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderTopColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.bottomBar,
+            { backgroundColor: theme.surface, borderTopColor: theme.cardBorder },
+          ]}
+        >
           <TouchableOpacity
             style={styles.bottomWhatsAppBtn}
             onPress={handleWhatsAppSeller}
@@ -595,16 +633,27 @@ export const ListingDetailScreen: React.FC = () => {
             <Ionicons name="logo-whatsapp" size={22} color="#FFFFFF" />
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.bottomContactBtn, { borderColor: theme.primary }]} onPress={() => setShowContactModal(true)}>
+          <TouchableOpacity
+            style={[styles.bottomContactBtn, { borderColor: theme.primary }]}
+            onPress={() => setShowContactModal(true)}
+          >
             <Text style={[styles.bottomContactText, { color: theme.primary }]}>Call / Chat</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={[styles.bottomOfferBtn, { backgroundColor: theme.primary }]} onPress={() => setShowOfferModal(true)}>
+          <TouchableOpacity
+            style={[styles.bottomOfferBtn, { backgroundColor: theme.primary }]}
+            onPress={() => setShowOfferModal(true)}
+          >
             <Text style={styles.bottomOfferText}>Make an Offer</Text>
           </TouchableOpacity>
         </View>
       ) : canRemoveListing ? (
-        <View style={[styles.bottomBar, { backgroundColor: theme.surface, borderTopColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.bottomBar,
+            { backgroundColor: theme.surface, borderTopColor: theme.cardBorder },
+          ]}
+        >
           <TouchableOpacity
             style={[styles.bottomOfferBtn, { flex: 1, backgroundColor: theme.error }]}
             onPress={handleRemoveListing}
@@ -622,42 +671,42 @@ export const ListingDetailScreen: React.FC = () => {
       {/* Make Offer Modal */}
       <Modal visible={showOfferModal} transparent animationType="slide">
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
-            <View style={styles.modalHeader}>
-              <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>Make an Offer</Text>
-              <TouchableOpacity onPress={() => setShowOfferModal(false)}>
-                <MaterialIcons name="close" size={24} color={theme.textSecondary} />
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>Make an Offer</Text>
+                <TouchableOpacity onPress={() => setShowOfferModal(false)}>
+                  <MaterialIcons name="close" size={24} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.modalPriceHint, { color: theme.textSecondary }]}>
+                Listed price: ₹{Number.isFinite(detail.price) ? detail.price.toFixed(0) : '—'}
+              </Text>
+
+              <View style={[styles.offerInputWrapper, { backgroundColor: theme.inputBg }]}>
+                <Text style={[styles.offerPrefix, { color: theme.primary }]}>₹ </Text>
+                <TextInput
+                  keyboardType="numeric"
+                  value={offerPrice}
+                  onChangeText={setOfferPrice}
+                  style={[styles.offerInput, { color: theme.textPrimary }]}
+                />
+              </View>
+
+              <TouchableOpacity
+                style={styles.submitOfferBtn}
+                onPress={handleSendOffer}
+                disabled={isSubmittingOffer}
+              >
+                {isSubmittingOffer ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.submitOfferText}>Send Offer to Seller</Text>
+                )}
               </TouchableOpacity>
             </View>
-
-            <Text style={[styles.modalPriceHint, { color: theme.textSecondary }]}>
-              Listed price: ₹{Number.isFinite(detail.price) ? detail.price.toFixed(0) : '—'}
-            </Text>
-
-            <View style={[styles.offerInputWrapper, { backgroundColor: theme.inputBg }]}>
-              <Text style={[styles.offerPrefix, { color: theme.primary }]}>₹ </Text>
-              <TextInput
-                keyboardType="numeric"
-                value={offerPrice}
-                onChangeText={setOfferPrice}
-                style={[styles.offerInput, { color: theme.textPrimary }]}
-              />
-            </View>
-
-            <TouchableOpacity
-              style={styles.submitOfferBtn}
-              onPress={handleSendOffer}
-              disabled={isSubmittingOffer}
-            >
-              {isSubmittingOffer ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitOfferText}>Send Offer to Seller</Text>
-              )}
-            </TouchableOpacity>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
 
@@ -681,7 +730,9 @@ export const ListingDetailScreen: React.FC = () => {
                 await handleWhatsAppSeller();
               }}
             >
-              <View style={[styles.contactIconCircle, { backgroundColor: 'rgba(37, 211, 102, 0.18)' }]}>
+              <View
+                style={[styles.contactIconCircle, { backgroundColor: 'rgba(37, 211, 102, 0.18)' }]}
+              >
                 <Ionicons name="logo-whatsapp" size={20} color="#25D366" />
               </View>
               <View>
@@ -697,7 +748,12 @@ export const ListingDetailScreen: React.FC = () => {
                 await handleCallSeller();
               }}
             >
-              <View style={[styles.contactIconCircle, { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.2)' : 'rgba(0, 200, 83, 0.2)' }]}>
+              <View
+                style={[
+                  styles.contactIconCircle,
+                  { backgroundColor: isDark ? 'rgba(52, 211, 153, 0.2)' : 'rgba(0, 200, 83, 0.2)' },
+                ]}
+              >
                 <MaterialIcons name="call" size={20} color={theme.secondary} />
               </View>
               <View>
@@ -715,7 +771,14 @@ export const ListingDetailScreen: React.FC = () => {
                 handleOpenChat();
               }}
             >
-              <View style={[styles.contactIconCircle, { backgroundColor: isDark ? 'rgba(96, 165, 250, 0.2)' : 'rgba(33, 150, 243, 0.2)' }]}>
+              <View
+                style={[
+                  styles.contactIconCircle,
+                  {
+                    backgroundColor: isDark ? 'rgba(96, 165, 250, 0.2)' : 'rgba(33, 150, 243, 0.2)',
+                  },
+                ]}
+              >
                 <MaterialIcons name="chat-bubble" size={20} color={theme.info} />
               </View>
               <View>
@@ -730,62 +793,62 @@ export const ListingDetailScreen: React.FC = () => {
       {/* Report Listing Modal */}
       <Modal visible={showReportModal} transparent animationType="slide">
         <FormKeyboardAvoid>
-        <View style={styles.modalOverlay}>
-          <View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Report Listing</Text>
-              <TouchableOpacity onPress={() => setShowReportModal(false)}>
-                <MaterialIcons name="close" size={24} color={theme.textSecondary} />
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>Report Listing</Text>
+                <TouchableOpacity onPress={() => setShowReportModal(false)}>
+                  <MaterialIcons name="close" size={24} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={styles.reportSubtitle}>Select a reason for reporting this ad:</Text>
+
+              <View style={styles.reasonsContainer}>
+                {['SPAM', 'FRAUD', 'OFFENSIVE', 'MISLEADING', 'OTHER'].map((reason) => (
+                  <TouchableOpacity
+                    key={reason}
+                    style={[
+                      styles.reasonOption,
+                      reportReason === reason && styles.reasonOptionSelected,
+                    ]}
+                    onPress={() => setReportReason(reason)}
+                  >
+                    <Text
+                      style={[
+                        styles.reasonOptionText,
+                        reportReason === reason && styles.reasonOptionTextSelected,
+                      ]}
+                    >
+                      {reason}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <TextInput
+                style={styles.reportInput}
+                placeholder="Additional details (optional)..."
+                placeholderTextColor={theme.textTertiary}
+                value={reportDetails}
+                onChangeText={setReportDetails}
+                multiline
+                numberOfLines={3}
+              />
+
+              <TouchableOpacity
+                style={[styles.submitReportBtn, isSubmittingReport && { opacity: 0.6 }]}
+                disabled={isSubmittingReport}
+                onPress={handleReportListing}
+              >
+                {isSubmittingReport ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.submitReportText}>Submit Report</Text>
+                )}
               </TouchableOpacity>
             </View>
-
-            <Text style={styles.reportSubtitle}>Select a reason for reporting this ad:</Text>
-
-            <View style={styles.reasonsContainer}>
-              {['SPAM', 'FRAUD', 'OFFENSIVE', 'MISLEADING', 'OTHER'].map((reason) => (
-                <TouchableOpacity
-                  key={reason}
-                  style={[
-                    styles.reasonOption,
-                    reportReason === reason && styles.reasonOptionSelected,
-                  ]}
-                  onPress={() => setReportReason(reason)}
-                >
-                  <Text
-                    style={[
-                      styles.reasonOptionText,
-                      reportReason === reason && styles.reasonOptionTextSelected,
-                    ]}
-                  >
-                    {reason}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-
-            <TextInput
-              style={styles.reportInput}
-              placeholder="Additional details (optional)..."
-              placeholderTextColor={theme.textTertiary}
-              value={reportDetails}
-              onChangeText={setReportDetails}
-              multiline
-              numberOfLines={3}
-            />
-
-            <TouchableOpacity
-              style={[styles.submitReportBtn, isSubmittingReport && { opacity: 0.6 }]}
-              disabled={isSubmittingReport}
-              onPress={handleReportListing}
-            >
-              {isSubmittingReport ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text style={styles.submitReportText}>Submit Report</Text>
-              )}
-            </TouchableOpacity>
           </View>
-        </View>
         </FormKeyboardAvoid>
       </Modal>
     </SafeAreaView>

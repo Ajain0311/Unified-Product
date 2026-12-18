@@ -23,7 +23,10 @@ import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { shadowStyle, USE_NATIVE_DRIVER } from '../../utils/platformStyles';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { AppRadius, AppShadows } from '../../theme/spacing';
-import { masterAdminService, MasterAdminTotpSetupResponse } from '../../services/masterAdminService';
+import {
+  masterAdminService,
+  MasterAdminTotpSetupResponse,
+} from '../../services/masterAdminService';
 import { useRoleStore } from '../../store/roleStore';
 import { storage } from '../../services/storage';
 import { User } from '../../models/auth';
@@ -60,7 +63,7 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
   const showTestOtp = process.env.EXPO_PUBLIC_SHOW_TEST_OTP === 'true' || Boolean(initialDevOtp);
   const defaultTestOtp = process.env.EXPO_PUBLIC_TEST_OTP;
   const [displayedOtp, setDisplayedOtp] = useState<string | undefined>(
-    initialDevOtp || (showTestOtp ? defaultTestOtp : undefined)
+    initialDevOtp || (showTestOtp ? defaultTestOtp : undefined),
   );
 
   const [isLoading, setIsLoading] = useState(false);
@@ -99,8 +102,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
   const hiddenInputRef = useRef<TextInput | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const otpSectionY = useRef(0);
-  const fadeAnim = useRef(new Animated.Value(0)).current;
-  const slideAnim = useRef(new Animated.Value(20)).current;
+  const [fadeAnim] = useState(() => new Animated.Value(0));
+  const [slideAnim] = useState(() => new Animated.Value(20));
 
   const otpBoxSize = Math.min(50, Math.max(42, Math.floor((windowWidth - 88) / 6) - 4));
 
@@ -147,7 +150,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
     setOtp(clean);
     setErrorMessage(null);
 
-    if (clean.length === AppConstants.otpLength && !isAdmin && !isResettingPassword && !isMasterAdmin) {
+    if (
+      clean.length === AppConstants.otpLength &&
+      !isAdmin &&
+      !isResettingPassword &&
+      !isMasterAdmin
+    ) {
       if (!isSubmittingRef.current && !isLoading) {
         requestAnimationFrame(() => {
           triggerAutoVerify(clean);
@@ -252,7 +260,10 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
           fullName: apiUser?.fullName || 'Master Administrator',
           email: apiUser?.email || null,
           profileImageUrl: null,
-          roles: apiUser?.roles && apiUser.roles.length > 0 ? apiUser.roles : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
+          roles:
+            apiUser?.roles && apiUser.roles.length > 0
+              ? apiUser.roles
+              : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
         };
         await storage.setUserData(userData);
         useAuthStore.setState({
@@ -269,10 +280,13 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
           routes: [{ name: 'MasterAdminControlPanel' }],
         });
       } else {
-        setErrorMessage(response.message || 'Invalid Master Admin credentials or Authenticator code.');
+        setErrorMessage(
+          response.message || 'Invalid Master Admin credentials or Authenticator code.',
+        );
       }
     } catch (err: any) {
-      const msg = err.response?.data?.message || err.message || 'Master Admin authentication failed.';
+      const msg =
+        err.response?.data?.message || err.message || 'Master Admin authentication failed.';
       setErrorMessage(msg);
     } finally {
       setIsLoading(false);
@@ -281,7 +295,10 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
 
   const handleConfirmEnrollment = async () => {
     if (!enrollmentConfirmCode.trim() || enrollmentConfirmCode.trim().length !== 6) {
-      Alert.alert('Invalid Code', 'Please enter the 6-digit code displayed in your Authenticator app.');
+      Alert.alert(
+        'Invalid Code',
+        'Please enter the 6-digit code displayed in your Authenticator app.',
+      );
       return;
     }
 
@@ -293,7 +310,7 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
         enrollmentConfirmCode.trim(),
         candidateSecret,
         enrollmentToken || undefined,
-        candidateCodes
+        candidateCodes,
       );
 
       if (res.success && res.token) {
@@ -306,7 +323,10 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
           fullName: apiUser?.fullName || 'Master Administrator',
           email: apiUser?.email || null,
           profileImageUrl: null,
-          roles: apiUser?.roles && apiUser.roles.length > 0 ? apiUser.roles : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
+          roles:
+            apiUser?.roles && apiUser.roles.length > 0
+              ? apiUser.roles
+              : ['MASTER_ADMIN', 'ADMIN', 'CUSTOMER'],
         };
         await storage.setUserData(userData);
         useAuthStore.setState({
@@ -327,7 +347,10 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
         Alert.alert('Enrollment Failed', res.message || 'Incorrect confirmation code.');
       }
     } catch (err: any) {
-      Alert.alert('Enrollment Error', err.response?.data?.message || err.message || 'Failed to verify TOTP code.');
+      Alert.alert(
+        'Enrollment Error',
+        err.response?.data?.message || err.message || 'Failed to verify TOTP code.',
+      );
     } finally {
       setIsConfirmingMfa(false);
     }
@@ -339,7 +362,10 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
       await forgotPassword(mobileNumber);
       setIsResettingPassword(true);
       setTimerSeconds(AppConstants.otpTimeoutSeconds);
-      Alert.alert('Reset Code Sent', 'A verification code has been dispatched to your mobile number.');
+      Alert.alert(
+        'Reset Code Sent',
+        'A verification code has been dispatched to your mobile number.',
+      );
     } catch (err: any) {
       Alert.alert('Request Failed', err.message || 'Could not initiate password reset.');
     } finally {
@@ -416,8 +442,6 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
     const secs = (timerSeconds % 60).toString().padStart(2, '0');
     return `${mins}:${secs}`;
   };
-
-  const fullOtpEntered = otp.length === AppConstants.otpLength;
 
   const isContinueDisabled = useMemo(() => {
     if (isLoading) return true;
@@ -504,11 +528,7 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
             {/* Header info */}
             <View style={styles.headerBox}>
               <LinearGradient
-                colors={
-                  isMasterAdmin
-                    ? ['#D97706', '#F59E0B']
-                    : ['#FF5A1F', '#FF8A5C']
-                }
+                colors={isMasterAdmin ? ['#D97706', '#F59E0B'] : ['#FF5A1F', '#FF8A5C']}
                 start={{ x: 0, y: 0 }}
                 end={{ x: 1, y: 1 }}
                 style={styles.headerIcon}
@@ -524,18 +544,18 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                 {isResettingPassword
                   ? 'Reset Password'
                   : isMasterAdmin
-                  ? 'Master Admin Sign In'
-                  : isAdmin
-                  ? 'Admin Sign In'
-                  : 'Verify Code'}
+                    ? 'Master Admin Sign In'
+                    : isAdmin
+                      ? 'Admin Sign In'
+                      : 'Verify Code'}
               </Text>
 
               <Text style={styles.subtitle}>
                 {isResettingPassword
                   ? 'Enter code and choose a new password.'
                   : isMasterAdmin
-                  ? 'Enter Master Password & Authenticator (TOTP) code for'
-                  : 'Enter the 6-digit verification code sent to'}
+                    ? 'Enter Master Password & Authenticator (TOTP) code for'
+                    : 'Enter the 6-digit verification code sent to'}
               </Text>
 
               {!isResettingPassword && (
@@ -558,7 +578,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
               <View style={styles.testOtpCard}>
                 <View style={styles.testOtpHeader}>
                   <View style={styles.testOtpBadge}>
-                    <Ionicons name="flask-outline" size={13} color="#0D9488" style={{ marginRight: 4 }} />
+                    <Ionicons
+                      name="flask-outline"
+                      size={13}
+                      color="#0D9488"
+                      style={{ marginRight: 4 }}
+                    />
                     <Text style={styles.testOtpBadgeText}>DEV AUTO-FILL</Text>
                   </View>
                   <TouchableOpacity
@@ -576,7 +601,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
             {/* Error Banner */}
             {errorMessage && (
               <View style={styles.errorBanner}>
-                <Ionicons name="alert-circle" size={18} color={theme.error} style={{ marginRight: 8 }} />
+                <Ionicons
+                  name="alert-circle"
+                  size={18}
+                  color={theme.error}
+                  style={{ marginRight: 8 }}
+                />
                 <Text style={styles.errorBannerText}>{errorMessage}</Text>
               </View>
             )}
@@ -594,7 +624,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                   <View style={styles.enrollmentNotice}>
                     <Ionicons name="qr-code-outline" size={20} color="#D97706" />
                     <Text style={styles.enrollmentNoticeText}>
-                      First-Time Setup: Enter this Key into Google Authenticator or Microsoft Authenticator, then verify below.
+                      First-Time Setup: Enter this Key into Google Authenticator or Microsoft
+                      Authenticator, then verify below.
                     </Text>
                   </View>
 
@@ -626,13 +657,23 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                     Enter 6-Digit Code from Authenticator
                   </Text>
                   <View style={styles.inputCard}>
-                    <Ionicons name="keypad-outline" size={18} color="#D97706" style={styles.inputIcon} />
+                    <Ionicons
+                      name="keypad-outline"
+                      size={18}
+                      color="#D97706"
+                      style={styles.inputIcon}
+                    />
                     <TextInput
-                      style={[styles.textInput, { letterSpacing: 4, fontWeight: '700', fontSize: 18 }]}
+                      style={[
+                        styles.textInput,
+                        { letterSpacing: 4, fontWeight: '700', fontSize: 18 },
+                      ]}
                       placeholder="000000"
                       placeholderTextColor={theme.textTertiary}
                       value={enrollmentConfirmCode}
-                      onChangeText={(val) => setEnrollmentConfirmCode(val.replace(/\D/g, '').slice(0, 6))}
+                      onChangeText={(val) =>
+                        setEnrollmentConfirmCode(val.replace(/\D/g, '').slice(0, 6))
+                      }
                       keyboardType="number-pad"
                       maxLength={6}
                     />
@@ -641,7 +682,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                   <TouchableOpacity
                     style={[
                       styles.continueBtn,
-                      (enrollmentConfirmCode.length !== 6 || isConfirmingMfa) && styles.continueBtnDisabled,
+                      (enrollmentConfirmCode.length !== 6 || isConfirmingMfa) &&
+                        styles.continueBtnDisabled,
                       { marginTop: 16 },
                     ]}
                     onPress={handleConfirmEnrollment}
@@ -653,8 +695,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                         enrollmentConfirmCode.length === 6 && !isConfirmingMfa
                           ? ['#D97706', '#F59E0B']
                           : isDark
-                          ? ['#1F293D', '#162032']
-                          : ['#E2E8F0', '#CBD5E1']
+                            ? ['#1F293D', '#162032']
+                            : ['#E2E8F0', '#CBD5E1']
                       }
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}
@@ -687,7 +729,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                   {isResettingPassword ? (
                     <>
                       <View style={styles.inputCard}>
-                        <Ionicons name="lock-closed-outline" size={18} color={theme.textTertiary} style={styles.inputIcon} />
+                        <Ionicons
+                          name="lock-closed-outline"
+                          size={18}
+                          color={theme.textTertiary}
+                          style={styles.inputIcon}
+                        />
                         <TextInput
                           style={styles.textInput}
                           placeholder="New Password"
@@ -701,7 +748,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                         />
                       </View>
                       <View style={styles.inputCard}>
-                        <Ionicons name="lock-closed-outline" size={18} color={theme.textTertiary} style={styles.inputIcon} />
+                        <Ionicons
+                          name="lock-closed-outline"
+                          size={18}
+                          color={theme.textTertiary}
+                          style={styles.inputIcon}
+                        />
                         <TextInput
                           style={styles.textInput}
                           placeholder="Confirm New Password"
@@ -717,7 +769,9 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                     </>
                   ) : isMasterAdmin ? (
                     <View style={{ marginBottom: 14 }}>
-                      <Text style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}>
+                      <Text
+                        style={[styles.inputLabel, { color: theme.textSecondary, marginBottom: 6 }]}
+                      >
                         Master Admin Password
                       </Text>
                       <View style={styles.inputCard}>
@@ -774,13 +828,21 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                           autoFocus
                         />
                       </View>
-                      <TouchableOpacity onPress={handleForgotPasswordInitiate} style={styles.forgotBtn}>
+                      <TouchableOpacity
+                        onPress={handleForgotPasswordInitiate}
+                        style={styles.forgotBtn}
+                      >
                         <Text style={styles.forgotBtnText}>Forgot Password?</Text>
                       </TouchableOpacity>
                     </>
                   ) : isNewUser ? (
                     <View style={styles.inputCard}>
-                      <Ionicons name="person-outline" size={18} color={theme.textTertiary} style={styles.inputIcon} />
+                      <Ionicons
+                        name="person-outline"
+                        size={18}
+                        color={theme.textTertiary}
+                        style={styles.inputIcon}
+                      />
                       <TextInput
                         style={styles.textInput}
                         placeholder="Your Full Name (optional)"
@@ -800,10 +862,10 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                       {isResettingPassword
                         ? 'Enter 6-digit verification code'
                         : isMasterAdmin
-                        ? useRecoveryCode
-                          ? 'Emergency Recovery Code'
-                          : 'Authenticator 6-Digit Code (TOTP)'
-                        : 'Enter 6-digit code'}
+                          ? useRecoveryCode
+                            ? 'Emergency Recovery Code'
+                            : 'Authenticator 6-Digit Code (TOTP)'
+                          : 'Enter 6-digit code'}
                     </Text>
                     {isMasterAdmin && !useRecoveryCode && (
                       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -811,7 +873,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                           (Blank on 1st login)
                         </Text>
                         <View style={styles.totpBadge}>
-                          <Ionicons name="shield-checkmark" size={11} color="#D97706" style={{ marginRight: 3 }} />
+                          <Ionicons
+                            name="shield-checkmark"
+                            size={11}
+                            color="#D97706"
+                            style={{ marginRight: 3 }}
+                          />
                           <Text style={styles.totpBadgeText}>APP TOTP</Text>
                         </View>
                       </View>
@@ -820,7 +887,12 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
 
                   {isMasterAdmin && useRecoveryCode ? (
                     <View style={styles.inputCard}>
-                      <Ionicons name="warning-outline" size={18} color="#EF4444" style={styles.inputIcon} />
+                      <Ionicons
+                        name="warning-outline"
+                        size={18}
+                        color="#EF4444"
+                        style={styles.inputIcon}
+                      />
                       <TextInput
                         style={styles.textInput}
                         placeholder="e.g. 1a2b-3c4d (8-digit code)"
@@ -874,7 +946,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                           const isCurrent =
                             isFocused &&
                             (idx === otp.length ||
-                              (idx === AppConstants.otpLength - 1 && otp.length === AppConstants.otpLength));
+                              (idx === AppConstants.otpLength - 1 &&
+                                otp.length === AppConstants.otpLength));
                           return (
                             <View
                               key={idx}
@@ -886,7 +959,9 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                                 errorMessage ? styles.otpBoxError : null,
                               ]}
                             >
-                              <Text style={[styles.otpBoxText, digit ? styles.otpBoxTextFilled : null]}>
+                              <Text
+                                style={[styles.otpBoxText, digit ? styles.otpBoxTextFilled : null]}
+                              >
                                 {digit}
                               </Text>
                               {isCurrent && !digit ? <View style={styles.cursorBar} /> : null}
@@ -921,7 +996,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                         </Text>
                       </TouchableOpacity>
                       <Text style={styles.masterAdminHintText}>
-                        Note: Master Admin requires Password + Authenticator (TOTP) code. SMS OTP is disabled.
+                        Note: Master Admin requires Password + Authenticator (TOTP) code. SMS OTP is
+                        disabled.
                       </Text>
                     </View>
                   ) : (
@@ -931,7 +1007,11 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                           Resend code in <Text style={styles.timerCountdown}>{formatTimer()}</Text>
                         </Text>
                       ) : (
-                        <TouchableOpacity onPress={handleResend} activeOpacity={0.7} style={styles.resendBtn}>
+                        <TouchableOpacity
+                          onPress={handleResend}
+                          activeOpacity={0.7}
+                          style={styles.resendBtn}
+                        >
                           <Ionicons name="refresh" size={14} color={theme.primary} />
                           <Text style={styles.resendAction}>Resend OTP</Text>
                         </TouchableOpacity>
@@ -941,10 +1021,7 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
 
                   {/* Verify / Login Button */}
                   <TouchableOpacity
-                    style={[
-                      styles.continueBtn,
-                      isContinueDisabled && styles.continueBtnDisabled,
-                    ]}
+                    style={[styles.continueBtn, isContinueDisabled && styles.continueBtnDisabled]}
                     onPress={handlePressContinue}
                     disabled={isContinueDisabled}
                     activeOpacity={0.88}
@@ -956,8 +1033,8 @@ export const OtpVerificationScreen: React.FC<OtpVerificationScreenProps> = ({
                             ? ['#D97706', '#F59E0B']
                             : ['#FF5A1F', '#FF7A45']
                           : isDark
-                          ? ['#1F293D', '#162032']
-                          : ['#E2E8F0', '#CBD5E1']
+                            ? ['#1F293D', '#162032']
+                            : ['#E2E8F0', '#CBD5E1']
                       }
                       start={{ x: 0, y: 0 }}
                       end={{ x: 1, y: 0 }}

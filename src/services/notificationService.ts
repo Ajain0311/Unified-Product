@@ -67,7 +67,7 @@ function resolveNotificationsModule(): typeof ExpoNotifications | null {
   if (Platform.OS === 'android' && isRunningInExpoGoClient()) {
     console.warn(
       '[NotificationService] Expo Go on Android does not support remote push notifications in SDK 53+. ' +
-      'Bypassing expo-notifications to prevent runtime crash. Use a development build (expo run:android) for full push notifications.'
+        'Bypassing expo-notifications to prevent runtime crash. Use a development build (expo run:android) for full push notifications.',
     );
     return null;
   }
@@ -75,7 +75,10 @@ function resolveNotificationsModule(): typeof ExpoNotifications | null {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return require('expo-notifications');
   } catch (error) {
-    console.warn('[NotificationService] Native expo-notifications unavailable in current runtime:', error);
+    console.warn(
+      '[NotificationService] Native expo-notifications unavailable in current runtime:',
+      error,
+    );
     return null;
   }
 }
@@ -86,15 +89,16 @@ const Notifications = resolveNotificationsModule();
 if (Notifications?.setNotificationHandler) {
   try {
     Notifications.setNotificationHandler({
-      handleNotification: async () => ({
-        shouldShowAlert: true,
-        shouldPlaySound: true,
-        shouldSetBadge: false,
-        shouldShowBanner: true,
-        shouldShowList: true,
-      } as any),
+      handleNotification: async () =>
+        ({
+          shouldShowAlert: true,
+          shouldPlaySound: true,
+          shouldSetBadge: false,
+          shouldShowBanner: true,
+          shouldShowList: true,
+        }) as any,
     });
-  } catch (e) {
+  } catch {
     // In certain testing/headless environments, setNotificationHandler may be a no-op
   }
 }
@@ -218,13 +222,15 @@ export class NotificationService {
     if (Platform.OS === 'android' && isRunningInExpoGoClient()) {
       console.warn(
         '[NotificationService] Remote push notifications are disabled in Expo Go on Android (SDK 53+). ' +
-        'Please build a development client (npx expo run:android or EAS Build) for live remote push.'
+          'Please build a development client (npx expo run:android or EAS Build) for live remote push.',
       );
       return null;
     }
 
     if (!Notifications?.getExpoPushTokenAsync) {
-      console.warn('[NotificationService] Expo Notifications native module is not available in this environment.');
+      console.warn(
+        '[NotificationService] Expo Notifications native module is not available in this environment.',
+      );
       return null;
     }
 
@@ -241,9 +247,13 @@ export class NotificationService {
       let nativeFcm = Platform.OS === 'android';
       if (nativeFcm) {
         try {
-          const diagnostics = await apiClient.get<any>('/notifications/diagnostics', { suppressAuthPrompt: true });
+          const diagnostics = await apiClient.get<any>('/notifications/diagnostics', {
+            suppressAuthPrompt: true,
+          });
           nativeFcm = diagnostics?.data?.fcmConfigured !== false;
-        } catch { /* retain native FCM on transient diagnostic errors */ }
+        } catch {
+          /* retain native FCM on transient diagnostic errors */
+        }
       }
       if (nativeFcm && Notifications?.getDevicePushTokenAsync) {
         try {
@@ -253,16 +263,18 @@ export class NotificationService {
             return this.cachedPushToken;
           }
         } catch (deviceTokenErr) {
-          console.info('[NotificationService] Native device push token lookup falling back to Expo token:', deviceTokenErr);
+          console.info(
+            '[NotificationService] Native device push token lookup falling back to Expo token:',
+            deviceTokenErr,
+          );
         }
       }
 
       const projectId =
-        Constants?.expoConfig?.extra?.eas?.projectId ??
-        Constants?.easConfig?.projectId;
+        Constants?.expoConfig?.extra?.eas?.projectId ?? Constants?.easConfig?.projectId;
 
       const tokenResponse = await Notifications.getExpoPushTokenAsync(
-        projectId ? { projectId } : undefined
+        projectId ? { projectId } : undefined,
       );
 
       if (tokenResponse?.data) {
@@ -273,7 +285,7 @@ export class NotificationService {
     } catch (error) {
       console.warn(
         '[NotificationService] Could not retrieve remote Expo push token (requires real device or EAS development build):',
-        error
+        error,
       );
       return null;
     }
@@ -300,21 +312,33 @@ export class NotificationService {
       // Attempt to register with backend notifications/device endpoint
       const identity = await storage.getToken();
       if (!identity) return false;
-      const previous = await SecureStore.getItemAsync('zupify_registered_push_token').catch(() => null);
+      const previous = await SecureStore.getItemAsync('zupify_registered_push_token').catch(
+        () => null,
+      );
       // A previous native token may exist on installations updated from earlier builds.
-      const native = Platform.OS === 'android' && trimmedToken.startsWith('Expo')
-        ? await Notifications?.getDevicePushTokenAsync().catch(() => null) : null;
-      await apiClient.post('/notifications/device-token', {
-        ...payload,
-        previousToken: previous && previous !== trimmedToken ? previous :
-          native?.data && String(native.data) !== trimmedToken ? String(native.data) : undefined,
-      }, { requestIdentity: identity, suppressAuthPrompt: true });
+      const native =
+        Platform.OS === 'android' && trimmedToken.startsWith('Expo')
+          ? await Notifications?.getDevicePushTokenAsync().catch(() => null)
+          : null;
+      await apiClient.post(
+        '/notifications/device-token',
+        {
+          ...payload,
+          previousToken:
+            previous && previous !== trimmedToken
+              ? previous
+              : native?.data && String(native.data) !== trimmedToken
+                ? String(native.data)
+                : undefined,
+        },
+        { requestIdentity: identity, suppressAuthPrompt: true },
+      );
       await SecureStore.setItemAsync('zupify_registered_push_token', trimmedToken).catch(() => {});
       return true;
     } catch (error: any) {
       if (error?.status === 404 || error?.response?.status === 404) {
         console.info(
-          '[NotificationService] Device token registration endpoint not deployed on backend yet (/api/notifications/device-token).'
+          '[NotificationService] Device token registration endpoint not deployed on backend yet (/api/notifications/device-token).',
         );
       } else {
         console.warn('[NotificationService] Failed to register device token with backend:', error);
@@ -328,8 +352,12 @@ export class NotificationService {
    */
   async unregisterDeviceToken(token?: string): Promise<boolean> {
     try {
-      const targetToken = token || this.cachedPushToken ||
-        (Platform.OS !== 'web' ? await SecureStore.getItemAsync('zupify_registered_push_token').catch(() => null) : null);
+      const targetToken =
+        token ||
+        this.cachedPushToken ||
+        (Platform.OS !== 'web'
+          ? await SecureStore.getItemAsync('zupify_registered_push_token').catch(() => null)
+          : null);
       if (!targetToken) {
         return true;
       }
@@ -356,7 +384,8 @@ export class NotificationService {
     if (!identity) return;
     this.cachedPushToken = null;
     const token = await this.getExpoPushToken();
-    if (token && identity === await storage.getToken()) await this.registerDeviceTokenWithBackend(token);
+    if (token && identity === (await storage.getToken()))
+      await this.registerDeviceTokenWithBackend(token);
   }
 
   addPushTokenChangedListener(listener: () => void): () => void {
@@ -377,17 +406,20 @@ export class NotificationService {
     try {
       const permission = await this.requestPermission();
       if (permission !== 'granted') {
-        console.warn('[NotificationService] Notification permission not granted. Local alert skipped.');
+        console.warn(
+          '[NotificationService] Notification permission not granted. Local alert skipped.',
+        );
         return '';
       }
 
-      const trigger = options.delaySeconds && options.delaySeconds > 0
-        ? {
-            type: Notifications.SchedulableTriggerInputTypes?.TIME_INTERVAL || 'timeInterval',
-            seconds: options.delaySeconds,
-            repeats: false,
-          }
-        : null;
+      const trigger =
+        options.delaySeconds && options.delaySeconds > 0
+          ? {
+              type: Notifications.SchedulableTriggerInputTypes?.TIME_INTERVAL || 'timeInterval',
+              seconds: options.delaySeconds,
+              repeats: false,
+            }
+          : null;
 
       const id = await Notifications.scheduleNotificationAsync({
         content: {
@@ -424,7 +456,7 @@ export class NotificationService {
    * Listen for incoming notifications while app is in foreground
    */
   addNotificationReceivedListener(
-    listener: (notification: ExpoNotifications.Notification) => void
+    listener: (notification: ExpoNotifications.Notification) => void,
   ): () => void {
     if (!Notifications?.addNotificationReceivedListener) {
       return () => {};
@@ -444,11 +476,13 @@ export class NotificationService {
       const response = await Notifications.getLastNotificationResponseAsync();
       if (response) await Notifications.clearLastNotificationResponseAsync?.();
       return response;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }
 
   addNotificationResponseReceivedListener(
-    listener: (response: ExpoNotifications.NotificationResponse) => void
+    listener: (response: ExpoNotifications.NotificationResponse) => void,
   ): () => void {
     if (!Notifications?.addNotificationResponseReceivedListener) {
       return () => {};
@@ -464,14 +498,20 @@ export class NotificationService {
    */
   handleNotificationResponse(
     response: ExpoNotifications.NotificationResponse,
-    navigation: { navigate: (screen: string, params?: any) => void }
+    navigation: { navigate: (screen: string, params?: any) => void },
   ): void {
     if (!navigation || !response?.notification?.request?.content) return;
 
-    this.navigateToNotification(response.notification.request.content.data as PushNotificationPayload, navigation);
+    this.navigateToNotification(
+      response.notification.request.content.data as PushNotificationPayload,
+      navigation,
+    );
   }
 
-  navigateToNotification(data: PushNotificationPayload, navigation: { navigate: (screen: string, params?: any) => void }): void {
+  navigateToNotification(
+    data: PushNotificationPayload,
+    navigation: { navigate: (screen: string, params?: any) => void },
+  ): void {
     data = data || {};
     const module = String(data.module || 'GENERAL').toUpperCase();
     const role = useRoleStore.getState().activeRole;
@@ -502,18 +542,23 @@ export class NotificationService {
 
       case 'RIDE_REQUEST':
         // A driver may have closed the app with the customer role selected.
-        const openRide = () => navigation.navigate('MainTabs', {
-          screen: 'DriverHome',
-          params: {
-            focusRideId: positiveId(data.rideNumericId || data.referenceId),
-            rideNumber: data.rideId,
-          },
-        });
+        const openRide = () =>
+          navigation.navigate('MainTabs', {
+            screen: 'DriverHome',
+            params: {
+              focusRideId: positiveId(data.rideNumericId || data.referenceId),
+              rideNumber: data.rideId,
+            },
+          });
         if (role === 'DRIVER') openRide();
-        else void useRoleStore.getState().switchRole('DRIVER').then(switched => {
-          if (switched) requestAnimationFrame(openRide);
-          else navigation.navigate('Notifications');
-        });
+        else
+          void useRoleStore
+            .getState()
+            .switchRole('DRIVER')
+            .then((switched) => {
+              if (switched) requestAnimationFrame(openRide);
+              else navigation.navigate('Notifications');
+            });
         break;
 
       case 'RIDE':
@@ -526,13 +571,15 @@ export class NotificationService {
         } else navigation.navigate('Notifications');
         break;
 
-
       case 'MARKETPLACE_CHAT':
       case 'MARKETPLACE_MESSAGE':
       case 'CHAT':
         if (data.referenceId || data.conversationId) {
           const convId = positiveId(data.conversationId || data.referenceId);
-          if (!convId) { navigation.navigate('Notifications'); break; }
+          if (!convId) {
+            navigation.navigate('Notifications');
+            break;
+          }
           navigation.navigate('MarketplaceChat', {
             conversationId: convId,
             listingId: String(data.listingId || '0'),

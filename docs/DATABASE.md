@@ -401,7 +401,7 @@ Saved bookmarks for favorite restaurants and marketplace items.
 ### 3.6 Payments, System & Notifications (4 Tables)
 
 #### `payments`
-Unified payment audit log supporting Easebuzz payment orders, transaction tokens, and refunds.
+Unified payment audit log supporting Razorpay payment orders, verification, and refunds.
 - `id` (`BIGINT`, PK)
 - `transaction_id` (`VARCHAR(100)`, UNIQUE, NOT NULL)
 - `order_id` (`VARCHAR(100)`, NOT NULL)
@@ -409,7 +409,7 @@ Unified payment audit log supporting Easebuzz payment orders, transaction tokens
 - `module` (`VARCHAR(30)`, NOT NULL): `'FOOD'`, `'RIDE'`, `'MARKETPLACE'`, `'WALLET'`, `'GENERAL'`
 - `amount` (`NUMERIC(10,2)`, NOT NULL)
 - `currency` (`VARCHAR(10)`, NOT NULL, DEFAULT 'INR')
-- `provider` (`VARCHAR(50)`, NOT NULL, DEFAULT 'Easebuzz')
+- `payment_method` (`VARCHAR(20)`, NOT NULL): payment method (for example UPI or CARD); the gateway is configured separately.
 - `status` (`VARCHAR(30)`, NOT NULL, DEFAULT 'PENDING')
 - `created_at` (`TIMESTAMPTZ`, NOT NULL, DEFAULT NOW())
 

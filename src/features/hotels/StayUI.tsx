@@ -1,12 +1,5 @@
 import React, { useState, useCallback } from 'react';
-import {
-  Alert,
-  RefreshControl,
-  ScrollView,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Alert, RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -89,23 +82,19 @@ export function Frame({
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: 20, gap: 16 }}
         refreshControl={
-          reload ? (
-            <RefreshControl refreshing={busy} onRefresh={reload} />
-          ) : undefined
+          reload ? <RefreshControl refreshing={busy} onRefresh={reload} /> : undefined
         }
       >
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel={t('Back', 'वापस')} onPress={onBack ?? (() => nav.goBack())}>
-          <Text
-            style={{ color: theme.primary, fontSize: 17, paddingVertical: 8 }}
-          >
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel={t('Back', 'वापस')}
+          onPress={onBack ?? (() => nav.goBack())}
+        >
+          <Text style={{ color: theme.primary, fontSize: 17, paddingVertical: 8 }}>
             ‹ {t('Back', 'वापस')}
           </Text>
         </TouchableOpacity>
-        <Text
-          style={{ color: theme.textPrimary, fontWeight: '800', fontSize: 26 }}
-        >
-          {title}
-        </Text>
+        <Text style={{ color: theme.textPrimary, fontWeight: '800', fontSize: 26 }}>{title}</Text>
         {children}
       </ScrollView>
     </SafeAreaView>
@@ -172,18 +161,14 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
   }
   return (
     <Frame
-      title={
-        owner ? t('Guest arrivals', 'अतिथि सूची') : t('My stays', 'मेरी बुकिंग')
-      }
+      title={owner ? t('Guest arrivals', 'अतिथि सूची') : t('My stays', 'मेरी बुकिंग')}
       reload={refresh}
       busy={busy}
       onBack={onBack}
     >
       {error ? <Text style={text}>{error}</Text> : null}
       {!busy && !error && !rows.length ? (
-        <Text style={text}>
-          {t('No reservations yet.', 'अभी कोई बुकिंग नहीं है।')}
-        </Text>
+        <Text style={text}>{t('No reservations yet.', 'अभी कोई बुकिंग नहीं है।')}</Text>
       ) : null}
       {rows.map((b) => (
         <View key={b.id} style={card}>
@@ -205,11 +190,7 @@ export function Bookings({ owner = false, onBack }: { owner?: boolean; onBack?: 
           {b.status === 'CONFIRMED' ? (
             <Action
               disabled={saving}
-              label={
-                owner
-                  ? t('Check in', 'चेक इन')
-                  : t('Cancel reservation', 'बुकिंग रद्द करें')
-              }
+              label={owner ? t('Check in', 'चेक इन') : t('Cancel reservation', 'बुकिंग रद्द करें')}
               onPress={() => update(b, owner ? 'check-in' : 'cancel')}
             />
           ) : null}

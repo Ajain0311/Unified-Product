@@ -29,18 +29,20 @@ export interface VendorOrderSummary {
   notes?: string;
   estimatedDeliveryMinutes?: number;
   createdAt: string;
-  items: Array<{
+  items: {
     id: number;
     itemName: string;
     quantity: number;
     unitPrice: number;
     totalPrice: number;
-  }>;
+  }[];
 }
 
 class VendorService {
   async getMyRestaurant(): Promise<any> {
-    const res = await apiClient.get<{ success: boolean; data: any }>(ApiEndpoints.vendor.myRestaurant);
+    const res = await apiClient.get<{ success: boolean; data: any }>(
+      ApiEndpoints.vendor.myRestaurant,
+    );
     return res.data;
   }
 
@@ -49,7 +51,9 @@ class VendorService {
   }
 
   async getDashboard(): Promise<VendorDashboardStats> {
-    const res = await apiClient.get<{ success: boolean; data: VendorDashboardStats }>(ApiEndpoints.vendor.dashboard);
+    const res = await apiClient.get<{ success: boolean; data: VendorDashboardStats }>(
+      ApiEndpoints.vendor.dashboard,
+    );
     return res.data;
   }
 
@@ -59,9 +63,12 @@ class VendorService {
   }
 
   async toggleStatus(isOpen: boolean): Promise<boolean> {
-    const res = await apiClient.post<{ success: boolean; data: boolean }>(ApiEndpoints.vendor.toggleStatus, {
-      isOpen,
-    });
+    const res = await apiClient.post<{ success: boolean; data: boolean }>(
+      ApiEndpoints.vendor.toggleStatus,
+      {
+        isOpen,
+      },
+    );
     return res.data;
   }
 
@@ -72,7 +79,9 @@ class VendorService {
   }
 
   async getOrders(status?: string): Promise<VendorOrderSummary[]> {
-    const url = status ? `${ApiEndpoints.vendor.orders}?status=${status}` : ApiEndpoints.vendor.orders;
+    const url = status
+      ? `${ApiEndpoints.vendor.orders}?status=${status}`
+      : ApiEndpoints.vendor.orders;
     const res = await apiClient.get<{ success: boolean; data: VendorOrderSummary[] }>(url);
     return res.data || [];
   }

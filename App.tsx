@@ -5,18 +5,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { navigationRef } from './src/navigation/navigationRef';
-import { colors } from './src/theme/colors';
+
 import { notificationService } from './src/services/notificationService';
 import { AppEnvironment } from './src/config/environment';
 import { mapboxService } from './src/services/mapboxService';
 import { configService } from './src/services/configService';
 import { polyfillAlert } from './src/utils/alertPolyfill';
 import * as SplashScreen from 'expo-splash-screen';
-
-polyfillAlert();
-try {
-  SplashScreen?.preventAutoHideAsync?.().catch(() => {});
-} catch (_) {}
 import { useAppUpdateChecker } from './src/hooks/useAppUpdateChecker';
 import { useAppTheme, useThemeStore } from './src/theme/themeStore';
 import { useLanguageStore } from './src/store/languageStore';
@@ -31,29 +26,42 @@ import { apiClient } from './src/services/apiClient';
 import { useAuthModalStore } from './src/store/authModalStore';
 import { useAuthStore } from './src/store/authStore';
 
+polyfillAlert();
+try {
+  SplashScreen?.preventAutoHideAsync?.().catch(() => {});
+} catch {}
+
 export default function App() {
   const { theme, isDark } = useAppTheme();
   useAppUpdateChecker();
-  const sessionToken = useAuthStore(state => state.token);
+  const sessionToken = useAuthStore((state) => state.token);
   useEffect(() => {
     if (Platform.OS === 'web' || !sessionToken) return;
     let inFlight = false;
     const refresh = async () => {
       if (inFlight || useAuthStore.getState().token !== sessionToken) return;
       inFlight = true;
-      try { await notificationService.refreshDeviceRegistration(); }
-      finally { inFlight = false; }
+      try {
+        await notificationService.refreshDeviceRegistration();
+      } finally {
+        inFlight = false;
+      }
     };
     void refresh().catch(() => {});
-    const appState = AppState.addEventListener('change', state => {
+    const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') void refresh().catch(() => {});
     });
     const removeTokenListener = notificationService.addPushTokenChangedListener(() => {
       void refresh().catch(() => {});
     });
-    return () => { appState.remove(); removeTokenListener(); };
+    return () => {
+      appState.remove();
+      removeTokenListener();
+    };
   }, [sessionToken]);
-  const pendingNotification = React.useRef<Parameters<typeof notificationService.handleNotificationResponse>[0] | null>(null);
+  const pendingNotification = React.useRef<
+    Parameters<typeof notificationService.handleNotificationResponse>[0] | null
+  >(null);
   const handledNotification = React.useRef<string | null>(null);
   const flushNotification = React.useCallback(() => {
     if (!navigationRef.isReady() || navigationRef.getCurrentRoute()?.name === 'Splash') return;
@@ -109,7 +117,8 @@ export default function App() {
       if (modalState.isOpen) return;
       modalState.openAuthModal({
         title: 'Sign In to Continue',
-        subtitle: 'Please verify your phone number to continue seamlessly without losing your progress.',
+        subtitle:
+          'Please verify your phone number to continue seamlessly without losing your progress.',
       });
     });
 
@@ -123,13 +132,16 @@ export default function App() {
     });
 
     let active = true;
-    const queueResponse = (response: Parameters<typeof notificationService.handleNotificationResponse>[0]) => {
+    const queueResponse = (
+      response: Parameters<typeof notificationService.handleNotificationResponse>[0],
+    ) => {
       if (!active) return;
       pendingNotification.current = response;
       flushNotification();
     };
-    const removeResponse = notificationService.addNotificationResponseReceivedListener(queueResponse);
-    notificationService.takeInitialNotificationResponse().then(response => {
+    const removeResponse =
+      notificationService.addNotificationResponseReceivedListener(queueResponse);
+    notificationService.takeInitialNotificationResponse().then((response) => {
       if (response) queueResponse(response);
     });
 

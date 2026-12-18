@@ -29,7 +29,7 @@ const ROLE_FILTERS = [
 ];
 
 export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }) => {
-  const { theme, isDark } = useAppTheme();
+  const { theme } = useAppTheme();
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -55,8 +55,13 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }
     }
   }, [search, selectedRole]);
 
-  useEffect(() => {
+  const loadKey = JSON.stringify([search, selectedRole]);
+  const [previousLoad, setPreviousLoad] = useState(loadKey);
+  if (previousLoad !== loadKey) {
+    setPreviousLoad(loadKey);
     setIsLoading(true);
+  }
+  useEffect(() => {
     const delay = setTimeout(() => {
       fetchUsers();
     }, 250);
@@ -126,7 +131,12 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]}>
       {/* Header */}
-      <View style={[styles.header, { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder }]}>
+      <View
+        style={[
+          styles.header,
+          { backgroundColor: theme.surface, borderBottomColor: theme.cardBorder },
+        ]}
+      >
         <TouchableOpacity style={styles.backBtn} onPress={() => navigation.goBack()}>
           <Ionicons name="chevron-back" size={22} color={theme.textPrimary} />
         </TouchableOpacity>
@@ -136,7 +146,12 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }
 
       {/* Search Input */}
       <View style={[styles.searchContainer, { backgroundColor: theme.surface }]}>
-        <View style={[styles.searchBox, { backgroundColor: theme.background, borderColor: theme.cardBorder }]}>
+        <View
+          style={[
+            styles.searchBox,
+            { backgroundColor: theme.background, borderColor: theme.cardBorder },
+          ]}
+        >
           <Ionicons name="search" size={18} color={theme.textSecondary} />
           <TextInput
             style={[styles.searchInput, { color: theme.textPrimary }]}
@@ -163,10 +178,7 @@ export const AdminUsersScreen: React.FC<AdminUsersScreenProps> = ({ navigation }
           contentContainerStyle={styles.filterList}
           renderItem={({ item }) => (
             <TouchableOpacity
-              style={[
-                styles.filterChip,
-                selectedRole === item.key && styles.filterChipActive,
-              ]}
+              style={[styles.filterChip, selectedRole === item.key && styles.filterChipActive]}
               onPress={() => setSelectedRole(item.key)}
             >
               <Text

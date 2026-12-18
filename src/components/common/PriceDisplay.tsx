@@ -24,7 +24,9 @@ export const PriceDisplay: React.FC<PriceDisplayProps> = ({
         {Number(price).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
       </Text>
       {hasDiscount && (
-        <Text style={[styles.originalPrice, { fontSize: fontSize * 0.75, color: theme.textTertiary }]}>
+        <Text
+          style={[styles.originalPrice, { fontSize: fontSize * 0.75, color: theme.textTertiary }]}
+        >
           {AppConstants.currency}
           {Number(originalPrice).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
         </Text>

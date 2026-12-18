@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import { storage } from '../services/storage';
 
-export type AppRole = 'CUSTOMER' | 'ADMIN' | 'DRIVER' | 'RESTAURANT_OWNER' | 'MARKETPLACE_SELLER' | 'MASTER_ADMIN';
+export type AppRole =
+  'CUSTOMER' | 'ADMIN' | 'DRIVER' | 'RESTAURANT_OWNER' | 'MARKETPLACE_SELLER' | 'MASTER_ADMIN';
 
 export interface RoleConfig {
   key: AppRole;
@@ -63,7 +64,14 @@ export const ROLE_CONFIGS: Record<AppRole, RoleConfig> = {
   },
 };
 
-const ALL_ROLES: AppRole[] = ['CUSTOMER', 'ADMIN', 'DRIVER', 'RESTAURANT_OWNER', 'MARKETPLACE_SELLER', 'MASTER_ADMIN'];
+const ALL_ROLES: AppRole[] = [
+  'CUSTOMER',
+  'ADMIN',
+  'DRIVER',
+  'RESTAURANT_OWNER',
+  'MARKETPLACE_SELLER',
+  'MASTER_ADMIN',
+];
 
 export function normalizeRole(roleStr: string): AppRole | null {
   if (!roleStr) return null;
@@ -136,7 +144,10 @@ export const useRoleStore = create<RoleState>((set, get) => ({
   switchRole: async (role: AppRole) => {
     const { availableRoles } = get();
     if (!availableRoles.includes(role)) {
-      console.warn(`[RoleStore] Cannot switch to role '${role}'. Not in available roles:`, availableRoles);
+      console.warn(
+        `[RoleStore] Cannot switch to role '${role}'. Not in available roles:`,
+        availableRoles,
+      );
       return false;
     }
 

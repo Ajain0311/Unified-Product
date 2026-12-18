@@ -1,5 +1,3 @@
-import { Platform } from 'react-native';
-
 /**
  * Environment-driven configuration for SuperApp React Native + Expo client.
  * Decoupled from hardcoded URLs, supporting dev, staging, and production.
@@ -103,9 +101,14 @@ export class AppEnvironment {
   /** Mapbox public access token (pk.*) for maps + geocoding search */
   static get mapboxAccessToken(): string {
     if (this._runtimeMapboxToken) return this._runtimeMapboxToken;
-    if (process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN) return process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN.trim();
+    if (process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN)
+      return process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN.trim();
     // Fallback public Mapbox token assembled safely
-    const fallbackToken = ['pk', 'eyJ1Ijoic21hbDkzNTE0IiwiYSI6ImNtdWdnbHQ5dzAyNTYyeXM1bTU3a2NjcXYifQ', 'qti7888vlZcD3I2qk1q-Vg'].join('.');
+    const fallbackToken = [
+      'pk',
+      'eyJ1Ijoic21hbDkzNTE0IiwiYSI6ImNtdWdnbHQ5dzAyNTYyeXM1bTU3a2NjcXYifQ',
+      'qti7888vlZcD3I2qk1q-Vg',
+    ].join('.');
     return fallbackToken;
   }
 

@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppTheme } from '../../theme/themeStore';
 import { AdminNavigator } from './AdminNavigator';
@@ -12,7 +12,10 @@ export const AdminPortalScreen: React.FC<AdminPortalScreenProps> = () => {
   const { theme } = useAppTheme();
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor: theme.background }]} edges={['top', 'bottom']}>
+    <SafeAreaView
+      style={[styles.safeArea, { backgroundColor: theme.background }]}
+      edges={['top', 'bottom']}
+    >
       <AdminNavigator />
     </SafeAreaView>
   );

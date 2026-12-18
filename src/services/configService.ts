@@ -60,7 +60,7 @@ const syncStoresWithControls = (platformControls?: PlatformPublicControls) => {
     if (platformControls.theme) {
       useThemeStore.getState().applyPlatformThemeControls(platformControls.theme);
     }
-  } catch (e) {
+  } catch {
     // Ignore require circularity
   }
   try {
@@ -68,7 +68,7 @@ const syncStoresWithControls = (platformControls?: PlatformPublicControls) => {
     if (platformControls.language) {
       useLanguageStore.getState().applyPlatformLanguageControls(platformControls.language);
     }
-  } catch (e) {
+  } catch {
     // Ignore require circularity
   }
   try {
@@ -76,7 +76,7 @@ const syncStoresWithControls = (platformControls?: PlatformPublicControls) => {
     if (platformControls.modules) {
       useEcosystemModuleStore.getState().setRemoteModules(platformControls.modules);
     }
-  } catch (e) {
+  } catch {
     // Ignore require circularity
   }
   try {
@@ -84,7 +84,7 @@ const syncStoresWithControls = (platformControls?: PlatformPublicControls) => {
     if (platformControls.systemSettings) {
       useSystemSettingsStore.getState().applySystemSettings(platformControls.systemSettings);
     }
-  } catch (e) {
+  } catch {
     // Ignore require circularity
   }
 };
@@ -125,7 +125,10 @@ export const configService = {
           return cachedRemoteConfig;
         }
       } catch (err) {
-        console.warn('[ConfigService] Could not fetch remote config, using environment defaults:', err);
+        console.warn(
+          '[ConfigService] Could not fetch remote config, using environment defaults:',
+          err,
+        );
       } finally {
         fetchPromise = null;
       }
@@ -162,7 +165,9 @@ export const configService = {
   },
 
   isGuestBrowsingAllowed(): boolean {
-    return cachedRemoteConfig?.platformControls?.systemSettings?.['allow_guest_browsing'] !== 'false';
+    return (
+      cachedRemoteConfig?.platformControls?.systemSettings?.['allow_guest_browsing'] !== 'false'
+    );
   },
 
   getBroadcastAnnouncement(): string {
