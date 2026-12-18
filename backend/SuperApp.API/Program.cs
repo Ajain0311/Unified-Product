@@ -463,6 +463,8 @@ builder.Services.AddCors(options =>
     });
 });
 
+builder.Services.AddHealthChecks().AddCheck<DatabaseHealthCheck>("database");
+
 var app = builder.Build();
 
 // Ensure database schema and seed data are populated on startup
@@ -867,23 +869,21 @@ app.UseAuthorization();
 
 app.MapControllers();
 
-// --- Health Check Probe (Used by Deployment & Nginx) ---
-static async Task<IResult> Health(AppDbContext db, CancellationToken cancellationToken)
+// Health probes expose only status, not database or provider details.
+var healthOptions = new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
 {
-    try
+    ResponseWriter = async (context, report) =>
     {
-        if (await db.Database.CanConnectAsync(cancellationToken))
-            return Results.Ok(new { status = "Healthy", version = Environment.GetEnvironmentVariable("APP_VERSION"), timestamp = DateTime.UtcNow });
+        await context.Response.WriteAsJsonAsync(new
+        {
+            status = report.Status.ToString(),
+            version = Environment.GetEnvironmentVariable("APP_VERSION"),
+            timestamp = DateTime.UtcNow
+        });
     }
-    catch (Exception) when (!cancellationToken.IsCancellationRequested)
-    {
-        // Do not return database connection details in a public probe.
-    }
-    return Results.Problem(detail: "Database unavailable", statusCode: 503);
-}
-
-app.MapGet("/health", Health);
-app.MapGet("/api/health", Health);
+};
+app.MapHealthChecks("/health", healthOptions);
+app.MapHealthChecks("/api/health", healthOptions);
 
 app.MapHub<RideTrackingHub>("/hubs/ride");
 app.MapHub<OrderStatusHub>("/hubs/order");

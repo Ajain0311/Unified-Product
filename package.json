@@ -38,7 +38,10 @@
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "^58.0.4",
     "pg": "^8.23.1",
+    "prettier": "^3.10.3",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -55,7 +58,10 @@
     "publish:prod": "eas update --channel production",
     "vm:logs": "node scripts/vm-logs.cjs",
     "vm:logs:errors": "node scripts/vm-logs.cjs --errors",
-    "jenkins": "java -jar tools/jenkins.war --httpPort=8080"
+    "jenkins": "java -jar tools/jenkins.war --httpPort=8080",
+    "typecheck": "tsc --noEmit",
+    "lint": "expo lint",
+    "format:check": "prettier --check App.tsx index.ts src"
   },
   "expo": {
     "install": {
