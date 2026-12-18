@@ -1543,9 +1543,6 @@ namespace SuperApp.API.Migrations
                     b.HasIndex("City")
                         .HasDatabaseName("ix_restaurants_city");
 
-                    b.HasIndex("BusinessType", "IsActive", "City")
-                        .HasDatabaseName("ix_restaurants_business_type_is_active_city");
-
                     b.HasIndex("IsActive")
                         .HasDatabaseName("ix_restaurants_is_active");
 
