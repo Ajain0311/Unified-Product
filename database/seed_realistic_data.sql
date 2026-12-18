@@ -1,4 +1,4 @@
--- Comprehensive Realistic Seed Script for SuperApp (azuredb)
+-- DEVELOPMENT ONLY: disposable local/test database seed. NEVER run against staging or production.
 BEGIN;
 
 -- 1. ROLES
@@ -10,11 +10,10 @@ INSERT INTO roles (name, description, is_active) VALUES
     ('MARKETPLACE_SELLER', 'Marketplace verified vendor and seller', TRUE)
 ON CONFLICT (name) DO UPDATE SET is_active = TRUE;
 
--- 2. USERS (1 Admin + 2 of each role + 1 multi-role = 10 users)
+-- 2. USERS (9 non-admin test users)
 -- Password for all users: Test@123 -> $2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy (BCrypt)
 INSERT INTO users (id, mobile_number, full_name, email, profile_image_url, password_hash, is_active, notifications_enabled)
 OVERRIDING SYSTEM VALUE VALUES
-    (1, '9999999999', 'Aditya Sharma (Admin)', 'admin@superapp.com', 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400', '$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', TRUE, TRUE),
     (2, '9811122233', 'Rahul Verma', 'rahul.verma@gmail.com', 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400', '$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', TRUE, TRUE),
     (3, '9822233344', 'Priya Patel', 'priya.patel@gmail.com', 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400', '$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', TRUE, TRUE),
     (4, '9833344455', 'Chef Sanjeev Kapoor', 'sanjeev.punjabigrill@gmail.com', 'https://images.unsplash.com/photo-1577219491135-ce391730fb2c?w=400', '$2a$11$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy', TRUE, TRUE),
@@ -30,8 +29,6 @@ SELECT setval(pg_get_serial_sequence('users', 'id'), 10, true);
 
 -- 3. USER ROLES MAPPING
 INSERT INTO user_roles (user_id, role_id)
-SELECT u.id, r.id FROM users u, roles r WHERE u.id = 1 AND r.name = 'ADMIN'
-UNION ALL
 SELECT u.id, r.id FROM users u, roles r WHERE u.id IN (2, 3) AND r.name = 'CUSTOMER'
 UNION ALL
 SELECT u.id, r.id FROM users u, roles r WHERE u.id IN (4, 5) AND r.name = 'RESTAURANT_OWNER'
