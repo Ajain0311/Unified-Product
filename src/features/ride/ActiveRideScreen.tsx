@@ -656,14 +656,14 @@ export const ActiveRideScreen: React.FC = () => {
           onPress={() =>
             Alert.alert(
               'Ride safety',
-              'Call emergency services (112) or share your trip details with someone you trust. Zupify does not automatically dispatch emergency responders.',
+              'Call emergency services (112) or share your trip details with someone you trust. RJ09 Sewa does not automatically dispatch emergency responders.',
               [
                 { text: 'Close', style: 'cancel' },
                 {
                   text: 'Share trip',
                   onPress: () => {
                     const message = [
-                      'My Zupify ride' + (rideNumericId ? ' #' + rideNumericId : ''),
+                      'My RJ09 Sewa ride' + (rideNumericId ? ' #' + rideNumericId : ''),
                       pickupAddress && 'Pickup: ' + pickupAddress,
                       dropoffAddress && 'Destination: ' + dropoffAddress,
                       driverName && 'Driver: ' + driverName,

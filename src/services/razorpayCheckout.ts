@@ -55,7 +55,7 @@ export async function openRazorpayCheckout(
     key,
     amount,
     currency: order.currency || 'INR',
-    name: 'Zupify',
+    name: 'RJ09 Sewa',
     description: 'Order payment',
     order_id: order.orderId,
     prefill: userDetails || {},
