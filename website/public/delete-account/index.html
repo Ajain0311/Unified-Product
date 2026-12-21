@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Account Deletion – RJ09 Sewa (Zupify)</title>
+    <meta
+      name="description"
+      content="Request deletion of your RJ09 Sewa (formerly Zupify, package com.zupify.app) account and associated personal data."
+    />
+    <style>
+      :root {
+        color-scheme: light;
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #475569;
+        --border: #e2e8f0;
+        --primary: #ea580c;
+        --primary-dark: #c2410c;
+        --ok-bg: #ecfdf5;
+        --ok-text: #065f46;
+        --err-bg: #fef2f2;
+        --err-text: #991b1b;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+      }
+      .badge {
+        display: inline-block;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #ffedd5;
+        color: var(--primary-dark);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+      }
+      h1 {
+        margin: 12px 0 8px;
+        font-size: 28px;
+        line-height: 1.25;
+      }
+      h2 {
+        margin: 28px 0 10px;
+        font-size: 19px;
+      }
+      p,
+      li {
+        color: var(--muted);
+        margin: 8px 0;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 20px;
+        margin: 20px 0;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 8px;
+        color: var(--text);
+      }
+      input[type='tel'] {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+      button {
+        background: var(--primary);
+        color: #fff;
+        border: 0;
+        border-radius: 10px;
+        padding: 12px 18px;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:hover {
+        background: var(--primary-dark);
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: not-allowed;
+      }
+      .msg {
+        margin-top: 12px;
+        padding: 12px 14px;
+        border-radius: 10px;
+        font-size: 14px;
+      }
+      .msg.ok {
+        background: var(--ok-bg);
+        color: var(--ok-text);
+      }
+      .msg.err {
+        background: var(--err-bg);
+        color: var(--err-text);
+      }
+      .meta {
+        font-size: 14px;
+        color: var(--muted);
+        margin-top: 28px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+      }
+      a {
+        color: var(--primary-dark);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="badge">RJ09 Sewa · com.zupify.app</span>
+      <h1>Delete Your RJ09 Sewa (Zupify) Account</h1>
+      <p>
+        This page allows users of <strong>RJ09 Sewa</strong> (formerly <strong>Zupify</strong>,
+        Android package <code>com.zupify.app</code>), developed by <strong>Aditya Jain</strong>
+        (<strong>Zupify Technologies Pvt. Ltd.</strong>), to request permanent deletion of their
+        account and associated personal data.
+      </p>
+
+      <div class="card">
+        <h2 style="margin-top: 0">Option 1: Submit a Deletion Request Online</h2>
+        <form id="deletion-form">
+          <label for="mobile">Registered Indian mobile number</label>
+          <input
+            id="mobile"
+            name="phone"
+            type="tel"
+            autocomplete="tel"
+            placeholder="e.g. 9876543210"
+            required
+            maxlength="20"
+          />
+          <button id="submit-btn" type="submit">Request Account Deletion</button>
+          <div id="status" class="msg" style="display: none" role="status"></div>
+        </form>
+        <p style="font-size: 13px; margin-top: 12px">
+          For your security, our support team verifies account ownership before permanently deleting
+          any account. Never share your OTP or password.
+        </p>
+      </div>
+
+      <h2>Option 2: Request via Email</h2>
+      <p>
+        Send an email from your registered email address or include your registered mobile number
+        to <a href="mailto:support@zupify.app">support@zupify.app</a> with the subject
+        <strong>"Account Deletion Request – RJ09 Sewa"</strong>.
+      </p>
+
+      <h2>What Data Is Deleted</h2>
+      <ul>
+        <li>User profile details (name, phone number, email address)</li>
+        <li>Saved delivery and pickup addresses</li>
+        <li>Device registrations and push notification tokens (FCM/Expo)</li>
+        <li>Active marketplace listings and non-mandatory preferences</li>
+      </ul>
+
+      <h2>What Data May Be Retained &amp; Retention Period</h2>
+      <p>
+        Completed order, ride, payment, invoice, and dispute/fraud-prevention records may be
+        retained as required by applicable Indian accounting, tax, or legal obligations. Verified
+        account deletion requests are typically processed within <strong>7–14 business days</strong>.
+      </p>
+
+      <div class="meta">
+        <strong>App:</strong> RJ09 Sewa (Zupify) &nbsp;|&nbsp;
+        <strong>Package:</strong> <code>com.zupify.app</code><br />
+        <strong>Developer / Entity:</strong> Aditya Jain / Zupify Technologies Pvt. Ltd.<br />
+        <strong>Support:</strong> <a href="mailto:support@zupify.app">support@zupify.app</a>
+        &nbsp;|&nbsp;
+        <strong>Grievance Officer:</strong> Aditya Jain
+        (<a href="mailto:grievance@zupify.app">grievance@zupify.app</a>)<br />
+        <strong>Website:</strong> <a href="https://rj09sewasuperapp.in/">https://rj09sewasuperapp.in/</a>
+      </div>
+    </main>
+
+    <script>
+      (function () {
+        var form = document.getElementById('deletion-form');
+        var input = document.getElementById('mobile');
+        var btn = document.getElementById('submit-btn');
+        var status = document.getElementById('status');
+
+        function show(cls, text) {
+          status.className = 'msg ' + cls;
+          status.textContent = text;
+          status.style.display = 'block';
+        }
+
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var normalized = input.value.replace(/[\s()-]/g, '').replace(/^\+?91(?=\d{10}$)/, '');
+          if (!/^[6-9]\d{9}$/.test(normalized)) {
+            show('err', 'Please enter a valid 10-digit Indian mobile number.');
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = 'Sending...';
+          fetch('https://api.rj09sewasuperapp.in/api/deletion-requests', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ phone: normalized }),
+          })
+            .then(function (res) {
+              if (res.status !== 202) throw new Error('bad status');
+              return res.json();
+            })
+            .then(function (data) {
+              if (!data || data.received !== true) throw new Error('not acknowledged');
+              input.value = '';
+              show(
+                'ok',
+                'Request received. If this number matches an RJ09 Sewa account, our support team will verify ownership and process deletion within 7–14 business days.',
+              );
+            })
+            .catch(function () {
+              show(
+                'err',
+                'We could not submit your request right now. Please email support@zupify.app directly.',
+              );
+            })
+            .finally(function () {
+              btn.disabled = false;
+              btn.textContent = 'Request Account Deletion';
+            });
+        });
+      })();
+    </script>
+  </body>
+</html>
