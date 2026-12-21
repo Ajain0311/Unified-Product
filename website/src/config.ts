@@ -15,7 +15,7 @@ export interface ZupifyConfig {
 }
 
 export const zupifyConfig: ZupifyConfig = {
-  appName: 'Zupify',
+  appName: 'RJ09 Sewa (Zupify)',
   tagline: 'Your Unified Hyperlocal Super App: Rides, Food & City Bazaar',
   legalEntityName: 'Zupify Technologies Pvt. Ltd.',
   packageName: 'com.zupify.app',
