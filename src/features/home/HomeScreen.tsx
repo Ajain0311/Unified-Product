@@ -20,6 +20,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 import { AppSearchBar } from '../../components/common/AppSearchBar';
 import { AppHeader } from '../../components/common/AppHeader';
+import { signalRService } from '../../services/signalr';
 import { SectionHeader } from '../../components/common/SectionHeader';
 import { ModuleGrid } from '../../components/common/ModuleGrid';
 import { PromotionCarousel, BannerItem } from '../../components/common/PromotionCarousel';
@@ -237,14 +238,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       if (ridesRes.status === 'fulfilled') {
         const rawRides = ridesRes.value?.data?.data || ridesRes.value?.data;
         const ridesList = Array.isArray(rawRides) ? rawRides : [];
-        const live = ridesList.find(
-          (r: any) =>
-            r.status === 'REQUESTED' ||
-            r.status === 'SEARCHING' ||
-            r.status === 'ACCEPTED' ||
-            r.status === 'ARRIVED' ||
-            r.status === 'STARTED',
-        );
+        const nowMs = Date.now();
+        const live = ridesList.find((r: any) => {
+          const s = String(r.status || '').toUpperCase();
+          if (s === 'REQUESTED' || s === 'SEARCHING') {
+            if (r.expiresAt && new Date(r.expiresAt).getTime() <= nowMs) {
+              return false;
+            }
+            return true;
+          }
+          return s === 'ACCEPTED' || s === 'ARRIVED' || s === 'STARTED';
+        });
         setActiveRide(live || null);
       }
 
@@ -316,8 +320,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [previousAuth, setPreviousAuth] = useState(isAuthenticated);
   if (previousAuth !== isAuthenticated) {
     setPreviousAuth(isAuthenticated);
-    if (!isAuthenticated) setDeliverTo('Select Delivery Address');
+    if (!isAuthenticated) {
+      setDeliverTo('Select Delivery Address');
+      setActiveRide(null);
+    }
   }
+  useEffect(() => {
+    const unsub = signalRService.onRideStatusChanged((evt) => {
+      const s = String(evt?.status || '').toUpperCase();
+      if (s === 'EXPIRED' || s === 'CANCELLED' || s === 'COMPLETED' || s === 'FAILED') {
+        setActiveRide((prev: any) =>
+          prev && Number(prev.id) === Number(evt.rideId) ? null : prev,
+        );
+      }
+    });
+    return unsub;
+  }, []);
   useEffect(() => {
     if (!isAuthenticated) return;
     let current = true;
@@ -599,7 +617,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
               <View style={styles.liveRideIndicatorGroup}>
                 <View style={styles.livePulseDot} />
                 <Text style={styles.liveRideStatusText}>
-                  LIVE TRIP • {activeRide.status === 'STARTED' ? 'IN TRANSIT' : 'CAPTAIN ASSIGNED'}
+                  LIVE TRIP •{' '}
+                  {activeRide.status === 'STARTED'
+                    ? 'IN TRANSIT'
+                    : activeRide.status === 'ACCEPTED' || activeRide.status === 'ARRIVED'
+                      ? 'CAPTAIN ASSIGNED'
+                      : 'FINDING CAPTAIN'}
                 </Text>
               </View>
               <View style={styles.etaPill}>
