@@ -162,7 +162,7 @@
       <h2>Option 2: Request via Email</h2>
       <p>
         Send an email from your registered email address or include your registered mobile number
-        to <a href="mailto:support@zupify.app">support@zupify.app</a> with the subject
+        to <a href="mailto:rj09sewaofficial@gmail.com">rj09sewaofficial@gmail.com</a> with the subject
         <strong>"Account Deletion Request – RJ09 Sewa"</strong>.
       </p>
 
@@ -185,10 +185,10 @@
         <strong>App:</strong> RJ09 Sewa (Zupify) &nbsp;|&nbsp;
         <strong>Package:</strong> <code>com.zupify.app</code><br />
         <strong>Developer / Entity:</strong> Aditya Jain / Zupify Technologies Pvt. Ltd.<br />
-        <strong>Support:</strong> <a href="mailto:support@zupify.app">support@zupify.app</a>
+        <strong>Support:</strong> <a href="mailto:rj09sewaofficial@gmail.com">rj09sewaofficial@gmail.com</a>
         &nbsp;|&nbsp;
         <strong>Grievance Officer:</strong> Aditya Jain
-        (<a href="mailto:grievance@zupify.app">grievance@zupify.app</a>)<br />
+        (<a href="mailto:rj09sewaofficial@gmail.com">rj09sewaofficial@gmail.com</a>)<br />
         <strong>Website:</strong> <a href="https://rj09sewasuperapp.in/">https://rj09sewasuperapp.in/</a>
       </div>
     </main>
@@ -215,7 +215,7 @@
           }
           btn.disabled = true;
           btn.textContent = 'Sending...';
-          fetch('https://api.rj09sewasuperapp.in/api/deletion-requests', {
+          fetch('/api/deletion-requests', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ phone: normalized }),
@@ -235,7 +235,7 @@
             .catch(function () {
               show(
                 'err',
-                'We could not submit your request right now. Please email support@zupify.app directly.',
+                'We could not submit your request right now. Please email rj09sewaofficial@gmail.com directly.',
               );
             })
             .finally(function () {

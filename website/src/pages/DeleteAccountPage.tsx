@@ -17,7 +17,7 @@ export const DeleteAccountPage: React.FC = () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 15000);
     try {
-      const response = await fetch('https://api.rj09sewasuperapp.in/api/deletion-requests', {
+      const response = await fetch('/api/deletion-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: normalized }),
