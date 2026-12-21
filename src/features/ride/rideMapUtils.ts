@@ -72,14 +72,25 @@ export function resolveRouteEndpoints(args: {
 }): { origin: LatLng; destination: LatLng } | null {
   const { phase, driver, pickup, dropoff } = args;
 
-  if (phase === 'terminal' || phase === 'searching') {
+  if (phase === 'terminal') {
+    return null;
+  }
+
+  if (phase === 'searching') {
+    if (isValidLatLng(pickup) && isValidLatLng(dropoff)) {
+      return { origin: pickup, destination: dropoff };
+    }
     return null;
   }
 
   if (phase === 'to_pickup') {
-    if (!isValidLatLng(pickup)) return null;
-    if (!isValidLatLng(driver)) return null;
-    return { origin: driver, destination: pickup };
+    if (isValidLatLng(pickup) && isValidLatLng(driver)) {
+      return { origin: driver, destination: pickup };
+    }
+    if (isValidLatLng(pickup) && isValidLatLng(dropoff)) {
+      return { origin: pickup, destination: dropoff };
+    }
+    return null;
   }
 
   // to_destination
