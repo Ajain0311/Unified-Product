@@ -15,9 +15,9 @@ export interface ZupifyConfig {
 }
 
 export const zupifyConfig: ZupifyConfig = {
-  appName: 'RJ09 Sewa (Zupify)',
+  appName: 'RJ09 Sewa',
   tagline: 'Your Unified Hyperlocal Super App: Rides, Food & City Bazaar',
-  legalEntityName: 'Zupify Technologies Pvt. Ltd.',
+  legalEntityName: 'RJ09 Sewa',
   packageName: 'com.zupify.app',
   supportEmail: 'rj09sewaofficial@gmail.com',
   supportPhone: '+91 78499 47047',

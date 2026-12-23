@@ -268,7 +268,7 @@ export function AdminPage() {
   return (
     <main className="ops">
       <header>
-        <strong>Zupify / Operations</strong>
+        <strong>RJ09 Sewa / Operations</strong>
         {token && <button onClick={logout}>Sign out</button>}
       </header>
       {!token ? (
