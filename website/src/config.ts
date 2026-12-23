@@ -21,7 +21,7 @@ export const zupifyConfig: ZupifyConfig = {
   packageName: 'com.zupify.app',
   supportEmail: 'rj09sewaofficial@gmail.com',
   supportPhone: '+91 78499 47047',
-  businessAddress: '102 Tech Square, Business District, Jaipur, Rajasthan 302001, India',
+  businessAddress: 'C16 Somawas, Bhadesar, Chittorgarh, Rajasthan',
   operatingRegion: 'Rajasthan, Punjab & Expanding Across India',
   grievanceOfficerName: 'Niraj Gadri',
   grievanceOfficerEmail: 'rj09sewaofficial@gmail.com',
