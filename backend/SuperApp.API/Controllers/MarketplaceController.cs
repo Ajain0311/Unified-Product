@@ -443,7 +443,10 @@ public class MarketplaceController : ControllerBase
                             "MARKETPLACE_NEW_LISTING", referenceId: newListing.Id.ToString(), excludeUserId: userId);
                     }
                 }
-                catch { }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"[MarketplaceController] Listing notification failed for listing {newListing.Id}: {ex.Message}");
+                }
 
                 return Ok(ApiResponse<ListingSummaryDto>.Ok(dto, "Listing published successfully"));
 

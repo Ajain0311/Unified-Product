@@ -40,18 +40,19 @@ public class PushNotificationDispatcherService : INotificationService
             (value.TrimStart().StartsWith("{") || File.Exists(value));
     }
 
-    private static (string Channel, bool Urgent, int Ttl) DeliveryPolicy(object payload)
+    private static (string Channel, bool HighPriority, bool UrgentSound, int Ttl) DeliveryPolicy(object payload)
     {
         var data = GetProperty(payload, "data");
         var module = data == null ? "" : GetProperty(data, "module")?.ToString();
         return module switch
         {
-            "RIDE_REQUEST" => ("ride-requests-v2", true, 300),
-            "FOOD_REQUEST" => ("kitchen-orders-v2", true, 900),
-            "HOTEL_REQUEST" => ("hotel-bookings-v2", true, 3600),
-            "FOOD_DELIVERY_REQUEST" => ("kitchen-orders-v2", true, 300),
-            "MARKETPLACE" or "MARKETPLACE_NEW_LISTING" => ("marketplace-updates", false, 86400),
-            _ => ("default", false, 86400)
+            "RIDE_REQUEST" => ("ride-requests-v2", true, true, 300),
+            "FOOD_REQUEST" => ("kitchen-orders-v2", true, true, 900),
+            "HOTEL_REQUEST" => ("hotel-bookings-v2", true, true, 3600),
+            "FOOD_DELIVERY_REQUEST" => ("kitchen-orders-v2", true, true, 300),
+            // High priority wakes closed/Doze Android devices without the urgent siren sound.
+            "MARKETPLACE" or "MARKETPLACE_NEW_LISTING" => ("marketplace-updates-v2", true, false, 86400),
+            _ => ("default", false, false, 86400)
         };
     }
 
@@ -101,7 +102,11 @@ public class PushNotificationDispatcherService : INotificationService
 
     public async Task<bool> SendBroadcastNotificationAsync(string title, string body, string module, bool persistInApp = true, string? referenceId = null, long? excludeUserId = null, string? targetRole = null)
     {
-        var users = _db.Users.Where(u => u.IsActive && u.Id != excludeUserId);
+        var users = _db.Users.Where(u => u.IsActive);
+        if (excludeUserId.HasValue)
+        {
+            users = users.Where(u => u.Id != excludeUserId.Value);
+        }
         if (!string.IsNullOrWhiteSpace(targetRole))
         {
             var role = targetRole.Trim().ToUpperInvariant();
@@ -298,9 +303,9 @@ public class PushNotificationDispatcherService : INotificationService
                     title = GetProperty(payload, "title") ?? "Zupify",
                     body = GetProperty(payload, "body") ?? "Tap to view",
                     data = GetProperty(payload, "data"),
-                    sound = policy.Urgent && token.Platform.Equals("android", StringComparison.OrdinalIgnoreCase)
+                    sound = policy.UrgentSound && token.Platform.Equals("android", StringComparison.OrdinalIgnoreCase)
                         ? "request_alert.wav" : "default",
-                    priority = policy.Urgent ? "high" : "normal",
+                    priority = policy.HighPriority ? "high" : "normal",
                     channelId = policy.Channel,
                     ttl = policy.Ttl
                 });
@@ -478,11 +483,11 @@ public class PushNotificationDispatcherService : INotificationService
                         data = stringData,
                         android = new
                         {
-                            priority = policy.Urgent ? "HIGH" : "NORMAL",
+                            priority = policy.HighPriority ? "HIGH" : "NORMAL",
                             ttl = $"{policy.Ttl}s",
                             notification = new
                             {
-                                sound = policy.Urgent ? "request_alert" : "default",
+                                sound = policy.UrgentSound ? "request_alert" : "default",
                                 channel_id = policy.Channel,
                                 visibility = "PRIVATE"
                             }

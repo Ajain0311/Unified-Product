@@ -161,8 +161,16 @@ export class NotificationService {
         enableVibrate: true,
         showBadge: true,
       });
-      await Notifications.setNotificationChannelAsync('marketplace-updates', {
+      await Notifications.setNotificationChannelAsync('marketplace-updates-v2', {
         name: 'New Bazaar Listings',
+        importance: Notifications.AndroidImportance.HIGH,
+        sound: 'default',
+        vibrationPattern: [0, 250, 200, 250],
+        enableVibrate: true,
+        showBadge: true,
+      });
+      await Notifications.setNotificationChannelAsync('marketplace-updates', {
+        name: 'New Bazaar Listings (Legacy)',
         importance: Notifications.AndroidImportance.DEFAULT,
         sound: 'default',
         showBadge: true,
