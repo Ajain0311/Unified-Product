@@ -376,9 +376,11 @@ export const DriverHomeScreen: React.FC = () => {
         }
       }),
 
-      // Another captain was faster
+      // Another captain was faster; clear alerted flag so a later unassign can re-alert this captain.
       signalRService.onRideAcceptedByOther((data: any) => {
-        if (data?.rideId) forget(data.rideId);
+        if (!data?.rideId) return;
+        alertedRideIdsRef.current.delete(data.rideId);
+        setAvailableRides((prev) => prev.filter((r) => r.id !== data.rideId));
       }),
 
       signalRService.onRideCancelled((data: any) => {
@@ -475,10 +477,12 @@ export const DriverHomeScreen: React.FC = () => {
         style: 'destructive',
         onPress: async () => {
           try {
+            alertedRideIdsRef.current.add(activeRide.id);
             await driverService.cancelRide(activeRide.id, 'Driver cancelled');
             changeTrip(null);
             loadDriverData();
           } catch (e: any) {
+            alertedRideIdsRef.current.delete(activeRide.id);
             Alert.alert('Error', e.message || 'Could not cancel ride');
           }
         },

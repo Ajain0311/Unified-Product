@@ -85,6 +85,10 @@ public class ChatHub : Hub
         }
 
         var trimmedText = messageText.Trim();
+        if (trimmedText.Length > 2000)
+        {
+            throw new HubException("Message must be at most 2000 characters");
+        }
         var recentCutoff = DateTime.UtcNow.AddSeconds(-5);
         var existingRecentMsg = await _db.ChatMessages
             .Where(m => m.ConversationId == conv.Id && m.SenderId == currentUserId.Value && m.MessageText == trimmedText && m.CreatedAt >= recentCutoff)

@@ -687,9 +687,12 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     conversation_id BIGINT NOT NULL REFERENCES chat_conversations(id) ON DELETE CASCADE,
     sender_id BIGINT NOT NULL REFERENCES users(id),
     message_text VARCHAR(2000) NOT NULL,
+    client_message_id VARCHAR(100) NULL,
     created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
 );
+ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS client_message_id VARCHAR(100) NULL;
 CREATE INDEX IF NOT EXISTS ix_chat_messages_conversation_id ON chat_messages(conversation_id);
+CREATE INDEX IF NOT EXISTS ix_chat_messages_client_message_id ON chat_messages(conversation_id, client_message_id) WHERE client_message_id IS NOT NULL;
 CREATE TABLE IF NOT EXISTS role_applications (
     id BIGSERIAL PRIMARY KEY,
     user_id BIGINT NOT NULL REFERENCES users(id),

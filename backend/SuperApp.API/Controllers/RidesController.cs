@@ -370,8 +370,8 @@ public class RidesController : ControllerBase
             driverSummary = ride.Driver.ToRideSummary(vehicle);
         }
 
-        // The assigned driver may open this ride too, but must get the start code from the passenger.
-        return Ok(ApiResponse<RideDto>.Ok(ride.ToDto(includeStartCode: isRider || !isAssignedDriver, driverSummary)));
+        // Start code is passenger-only; neither drivers nor admins receive it from this endpoint.
+        return Ok(ApiResponse<RideDto>.Ok(ride.ToDto(includeStartCode: isRider, driverSummary)));
     }
 
     /// <summary>

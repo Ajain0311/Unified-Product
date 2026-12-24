@@ -138,6 +138,7 @@ export const RideBookingScreen: React.FC = () => {
   // Dynamic nearby destination suggestions from Mapbox results
   const [nearbySuggestions, setNearbySuggestions] = useState<MapPlaceSuggestion[]>([]);
   const [isLoadingNearby, setIsLoadingNearby] = useState(false);
+  const [isEstimating, setIsEstimating] = useState(false);
 
   const isMountedRef = useRef(true);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -213,7 +214,11 @@ export const RideBookingScreen: React.FC = () => {
     const version = ++estimateVersion.current;
     setRouteMetrics(null);
     setVehicles((current) => current.map((vehicle) => ({ ...vehicle, fare: 0 })));
-    if (!pickup || !dropoff) return;
+    if (!pickup || !dropoff) {
+      setIsEstimating(false);
+      return;
+    }
+    setIsEstimating(true);
 
     apiClient
       .post<any>(ApiEndpoints.ride.estimate, {
@@ -227,6 +232,7 @@ export const RideBookingScreen: React.FC = () => {
       })
       .then((res) => {
         if (version !== estimateVersion.current) return;
+        setIsEstimating(false);
         const data = res.data?.data || res.data;
         if (data) {
           if (data.distanceKm && data.estimatedMinutes) {
@@ -275,6 +281,7 @@ export const RideBookingScreen: React.FC = () => {
       })
       .catch((error: any) => {
         if (version !== estimateVersion.current) return;
+        setIsEstimating(false);
         setRouteMetrics(
           error?.message || 'Fare could not be calculated. Check connection and try again.',
         );
@@ -1208,20 +1215,27 @@ export const RideBookingScreen: React.FC = () => {
               style={[
                 styles.bookButton,
                 { backgroundColor: '#2563EB' },
-                isBooking && { opacity: 0.5 },
+                (isBooking || isEstimating) && { opacity: 0.5 },
                 AppShadows.md,
               ]}
-              disabled={isBooking}
-              onPress={handleBookRide}
+              disabled={isBooking || isEstimating}
+              onPress={
+                selectedVehicle.fare > 0
+                  ? handleBookRide
+                  : () => fetchEstimate(pickupCoords, pickupAddress, dropoffCoords, dropoffAddress)
+              }
               testID="book-ride-button"
               accessibilityRole="button"
             >
-              {isBooking ? (
+              {isBooking || isEstimating ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
                 <Text style={styles.bookButtonText}>
-                  {language === 'hi' ? 'राइड बुक करें' : `Book ${selectedVehicle.name}`}
-                  {selectedVehicle.fare > 0 ? ` · ₹${selectedVehicle.fare.toFixed(0)}` : ''}
+                  {selectedVehicle.fare > 0
+                    ? `${language === 'hi' ? 'राइड बुक करें' : `Book ${selectedVehicle.name}`} · ₹${selectedVehicle.fare.toFixed(0)}`
+                    : language === 'hi'
+                      ? 'किराया दोबारा देखें'
+                      : 'Retry fare'}
                 </Text>
               )}
             </TouchableOpacity>

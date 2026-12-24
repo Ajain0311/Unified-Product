@@ -82,8 +82,8 @@ export const MarketplaceChatScreen: React.FC = () => {
         setMessages(convData.messages || []);
         activeConvIdRef.current = convData.id;
 
-        // Join SignalR chat group
-        await signalRService.joinChat(convData.id.toString());
+        // Join SignalR chat group; keep REST chat usable even if realtime connect fails momentarily.
+        await signalRService.joinChat(convData.id.toString()).catch(() => {});
       } else {
         setError('Could not load chat conversation.');
       }

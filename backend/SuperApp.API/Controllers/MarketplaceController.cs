@@ -1196,7 +1196,15 @@ public class MarketplaceController : ControllerBase
                 UpdatedAt = DateTime.UtcNow
             };
             _db.ChatConversations.Add(conv);
-            await _db.SaveChangesAsync();
+            try
+            {
+                await _db.SaveChangesAsync();
+            }
+            catch (DbUpdateException)
+            {
+                // Concurrent double-tap hit the unique (listing_id, buyer_id) index; reload it cleanly.
+                _db.Entry(conv).State = EntityState.Detached;
+            }
 
             // Re-fetch with includes
             conv = await _db.ChatConversations
@@ -1206,7 +1214,7 @@ public class MarketplaceController : ControllerBase
                 .Include(c => c.Seller)
                 .Include(c => c.Messages)
                     .ThenInclude(m => m.Sender)
-                .FirstAsync(c => c.Id == conv.Id);
+                .FirstAsync(c => c.ListingId == id && c.BuyerId == buyerId);
         }
 
         var dto = MapToConversationDto(conv);
@@ -1277,7 +1285,11 @@ public class MarketplaceController : ControllerBase
             return Unauthorized(ApiResponse<ChatMessageDto>.Fail("User not found"));
 
         var trimmedText = request.MessageText.Trim();
+        if (trimmedText.Length > 2000)
+            return BadRequest(ApiResponse<ChatMessageDto>.Fail("Message must be at most 2000 characters"));
         var clientMsgId = !string.IsNullOrWhiteSpace(request.ClientMessageId) ? request.ClientMessageId.Trim() : null;
+        if (clientMsgId != null && clientMsgId.Length > 100)
+            clientMsgId = clientMsgId[..100];
 
         // Idempotency check:
         // 1. If ClientMessageId is provided, check if a message with this unique key was already saved
