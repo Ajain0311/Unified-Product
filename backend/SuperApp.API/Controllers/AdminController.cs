@@ -1476,7 +1476,7 @@ public class AdminController : ControllerBase
             return BadRequest(ApiResponse.Fail("Setting key is required"));
 
         var settingKey = request.Key.Trim();
-        var validationError = ServiceAreaPolicyProvider.ValidateSetting(settingKey, request.Value?.Trim());
+        var validationError = BookingGpsPolicyProvider.ValidateSetting(settingKey, request.Value?.Trim());
         if (validationError is not null)
             return BadRequest(ApiResponse.Fail(validationError));
 
@@ -1501,11 +1501,8 @@ public class AdminController : ControllerBase
         }
 
         await _db.SaveChangesAsync();
-        if (settingKey.StartsWith("serviceability_", StringComparison.Ordinal) ||
-            settingKey.StartsWith("food_default_service_", StringComparison.Ordinal) ||
-            settingKey.StartsWith("ride_", StringComparison.Ordinal) ||
-            settingKey.StartsWith("gps_", StringComparison.Ordinal))
-            HttpContext.RequestServices.GetRequiredService<ServiceAreaPolicyProvider>().Invalidate();
+        if (settingKey.StartsWith("gps_", StringComparison.Ordinal))
+            HttpContext.RequestServices.GetRequiredService<BookingGpsPolicyProvider>().Invalidate();
         return Ok(ApiResponse.Ok($"Setting '{setting.SettingKey}' updated successfully"));
     }
 

@@ -116,7 +116,7 @@ export const configService = {
           }
           syncStoresWithControls(cachedRemoteConfig.platformControls);
           return cachedRemoteConfig;
-        } else if (data && data.mapboxAccessToken) {
+        } else if (data && data.environment) {
           cachedRemoteConfig = data as RemoteClientConfig;
           if (cachedRemoteConfig.mapboxAccessToken) {
             AppEnvironment.setRuntimeMapboxToken(cachedRemoteConfig.mapboxAccessToken);

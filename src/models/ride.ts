@@ -28,6 +28,8 @@ export interface DriverSummary {
   vehicleColor?: string;
   currentLatitude?: number;
   currentLongitude?: number;
+  /** Seconds since the driver's phone last sent its position. Missing when unknown. */
+  locationAgeSeconds?: number;
 }
 
 export interface BookRideRequest {
@@ -46,11 +48,17 @@ export interface RideDto {
   rideNumber: string;
   vehicleType: string;
   pickupAddress: string;
+  pickupLatitude: number;
+  pickupLongitude: number;
   dropoffAddress: string;
+  dropoffLatitude: number;
+  dropoffLongitude: number;
   distanceKm: number;
   estimatedFare: number;
   actualFare?: number;
   status: string;
+  /** Time left to find a captain. Missing once the search is over. */
+  expiresInSeconds?: number;
   otpCode: string;
   paymentMethod: string;
   paymentStatus: string;

@@ -179,7 +179,7 @@ builder.Services.AddAuthorization(options =>
               .RequireClaim("mfa_verified", "true"));
 });
 builder.Services.AddMemoryCache();
-builder.Services.AddScoped<ServiceAreaPolicyProvider>();
+builder.Services.AddScoped<BookingGpsPolicyProvider>();
 builder.Services.AddScoped<PlatformConfigService>();
 builder.Services.AddScoped<IdempotencyActionFilter>();
 

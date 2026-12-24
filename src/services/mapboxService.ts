@@ -150,8 +150,8 @@ export const mapboxService = {
       types: 'address,poi,place,locality,neighborhood,district',
       language: 'en',
     });
-    const effectiveProximity = proximity || { latitude: 24.8887, longitude: 74.6269 };
-    params.set('proximity', `${effectiveProximity.longitude},${effectiveProximity.latitude}`);
+    // Nearby places first. Without a known position, near wherever the connection comes from.
+    params.set('proximity', proximity ? `${proximity.longitude},${proximity.latitude}` : 'ip');
 
     const url = `${GEOCODE_BASE}/${encodeURIComponent(q)}.json?${params.toString()}`;
     const res = await fetch(url);
@@ -217,6 +217,7 @@ export const mapboxService = {
     coordinates: [number, number][];
     distanceKm: number;
     durationMinutes: number;
+    durationSeconds: number;
   } | null> {
     const token = this.getAccessToken();
     if (!token) return null;
@@ -235,6 +236,7 @@ export const mapboxService = {
         coordinates: route.geometry.coordinates as [number, number][],
         distanceKm: Number((route.distance / 1000).toFixed(2)),
         durationMinutes: Math.round(route.duration / 60),
+        durationSeconds: Number(route.duration) || 0,
       };
     } catch {
       return null;

@@ -121,6 +121,8 @@ public class RideDto
     public string? PaymentMethod { get; set; }
     public string? PaymentStatus { get; set; }
     public DateTime CreatedAt { get; set; }
+    /// <summary>Seconds left to find a driver. Null once a driver is assigned or the search has ended.</summary>
+    public int? ExpiresInSeconds { get; set; }
     public decimal PickupLatitude { get; set; }
     public decimal PickupLongitude { get; set; }
     public decimal DropoffLatitude { get; set; }
@@ -128,6 +130,11 @@ public class RideDto
 
     // Driver Details
     public DriverSummaryDto? Driver { get; set; }
+
+    /// <summary>Filled only for the driver who accepted the ride.</summary>
+    public string? CustomerName { get; set; }
+    /// <inheritdoc cref="CustomerName"/>
+    public string? CustomerPhone { get; set; }
 }
 
 public class DriverSummaryDto
@@ -142,6 +149,8 @@ public class DriverSummaryDto
     public string? VehicleColor { get; set; }
     public decimal? CurrentLatitude { get; set; }
     public decimal? CurrentLongitude { get; set; }
+    /// <summary>How old the position above is. Null means unknown, so it must not be shown as live.</summary>
+    public int? LocationAgeSeconds { get; set; }
 }
 
 public class VerifyRideOtpRequest

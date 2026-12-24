@@ -21,20 +21,17 @@ public class RidesController : ControllerBase
     private readonly AppDbContext _db;
     private readonly IHubContext<RideTrackingHub> _rideHub;
     private readonly IMapService _mapService;
-    private readonly ServiceAreaPolicyProvider _serviceAreaPolicyProvider;
     private readonly INotificationService? _notificationService;
 
     public RidesController(
         AppDbContext db,
         IHubContext<RideTrackingHub> rideHub,
         IMapService mapService,
-        ServiceAreaPolicyProvider serviceAreaPolicyProvider,
         INotificationService? notificationService = null)
     {
         _db = db;
         _rideHub = rideHub;
         _mapService = mapService;
-        _serviceAreaPolicyProvider = serviceAreaPolicyProvider;
         _notificationService = notificationService;
     }
 
@@ -45,17 +42,6 @@ public class RidesController : ControllerBase
             return id;
         return null;
     }
-
-    private static string GetServiceabilityMessage(ServiceabilityFailure failure) => failure switch
-    {
-        ServiceabilityFailure.InvalidCoordinates => "Pickup and destination must include valid coordinates.",
-        ServiceabilityFailure.InvalidCoverageConfiguration => "Ride coverage is temporarily unavailable.",
-        ServiceabilityFailure.PickupOutsideCoverage => "Pickup is outside the configured pickup service radius.",
-        ServiceabilityFailure.DestinationOutsideCoverage => "Destination is outside the supported ride service zone.",
-        ServiceabilityFailure.RideRouteTooLong => "Road route exceeds the configured maximum ride distance.",
-        ServiceabilityFailure.RouteUnavailable => "A road route could not be verified. Please try again.",
-        _ => "Ride is serviceable."
-    };
 
     private async Task<(List<RideFareRule> rules, List<RideFareOption> options)> LoadFareConfigAsync()
     {
@@ -163,22 +149,7 @@ public class RidesController : ControllerBase
             .Take(50)
             .ToListAsync();
 
-        var dtos = rides.Select(r => new RideDto
-        {
-            Id = r.Id,
-            RideNumber = r.RideNumber,
-            VehicleType = r.VehicleType,
-            PickupAddress = r.PickupAddress,
-            DropoffAddress = r.DropoffAddress,
-            DistanceKm = r.DistanceKm,
-            EstimatedFare = r.EstimatedFare,
-            ActualFare = r.ActualFare,
-            Status = r.Status,
-            OtpCode = r.OtpCode,
-            PaymentMethod = r.PaymentMethod,
-            PaymentStatus = r.PaymentStatus,
-            CreatedAt = r.CreatedAt
-        }).ToList();
+        var dtos = rides.Select(r => r.ToDto(includeStartCode: true)).ToList();
 
         return Ok(ApiResponse<List<RideDto>>.Ok(dtos));
     }
@@ -214,13 +185,6 @@ public class RidesController : ControllerBase
         var estimatedMinutes = route.EstimatedDurationMinutes;
         if (distanceKm < 0.15m)
             return BadRequest(ApiResponse<RideEstimateResponse>.Fail("Pickup and destination are the same place"));
-
-        var policy = await _serviceAreaPolicyProvider.GetPolicyAsync(refresh: true, cancellationToken: HttpContext.RequestAborted);
-        var serviceability = new ServiceabilityService(policy).CheckRide(
-            (double)request.PickupLatitude!.Value, (double)request.PickupLongitude!.Value,
-            (double)request.DropoffLatitude!.Value, (double)request.DropoffLongitude!.Value, route.DistanceKm);
-        if (!serviceability.IsServiceable)
-            return BadRequest(ApiResponse<RideEstimateResponse>.Fail(GetServiceabilityMessage(serviceability.Failure)));
 
         List<VehicleEstimateDto> options;
         List<RideOptionDto> addons;
@@ -282,13 +246,6 @@ public class RidesController : ControllerBase
         var distanceKm = (decimal)route.DistanceKm;
         if (distanceKm < 0.15m)
             return BadRequest(ApiResponse<RideDto>.Fail("Pickup and destination are the same place"));
-
-        var policy = await _serviceAreaPolicyProvider.GetPolicyAsync(refresh: true, cancellationToken: HttpContext.RequestAborted);
-        var serviceability = new ServiceabilityService(policy).CheckRide(
-            (double)request.PickupLatitude!.Value, (double)request.PickupLongitude!.Value,
-            (double)request.DropoffLatitude!.Value, (double)request.DropoffLongitude!.Value, route.DistanceKm);
-        if (!serviceability.IsServiceable)
-            return BadRequest(ApiResponse<RideDto>.Fail(GetServiceabilityMessage(serviceability.Failure)));
 
         if (!VehicleTypes.TryNormalize(request.VehicleType, out var vehicleType))
             return BadRequest(ApiResponse<RideDto>.Fail("Unsupported vehicle type. Allowed values: BIKE, AUTO, CAB."));
@@ -356,35 +313,10 @@ public class RidesController : ControllerBase
                 }
             }
 
-            await _rideHub.Clients.Group("drivers-pool").SendAsync("RideRequested", new
-            {
-                id = ride.Id,
-                rideNumber = ride.RideNumber,
-                vehicleType = ride.VehicleType,
-                pickupAddress = ride.PickupAddress,
-                dropoffAddress = ride.DropoffAddress,
-                fare = ride.EstimatedFare,
-                status = ride.Status,
-                createdAt = ride.CreatedAt
-            });
+            await _rideHub.Clients.Group("drivers-pool").SendAsync("RideRequested", ride.ToRideRequestedEvent());
         });
 
-        return Ok(ApiResponse<RideDto>.Ok(new RideDto
-        {
-            Id = ride.Id,
-            RideNumber = ride.RideNumber,
-            VehicleType = ride.VehicleType,
-            PickupAddress = ride.PickupAddress,
-            DropoffAddress = ride.DropoffAddress,
-            DistanceKm = ride.DistanceKm,
-            EstimatedFare = ride.EstimatedFare,
-            Status = ride.Status,
-            OtpCode = ride.OtpCode,
-            PaymentMethod = ride.PaymentMethod,
-            PaymentStatus = ride.PaymentStatus,
-            CreatedAt = ride.CreatedAt,
-            Driver = null
-        }));
+        return Ok(ApiResponse<RideDto>.Ok(ride.ToDto(includeStartCode: true)));
     }
 
     /// <summary>
@@ -435,38 +367,11 @@ public class RidesController : ControllerBase
         if (ride.Driver != null)
         {
             var vehicle = await _db.Vehicles.FirstOrDefaultAsync(v => v.DriverId == ride.Driver.Id && v.IsActive);
-            driverSummary = new DriverSummaryDto
-            {
-                Id = ride.Driver.Id,
-                FullName = ride.Driver.User?.FullName ?? "Driver",
-                Phone = ride.Driver.User?.MobileNumber ?? string.Empty,
-                Rating = ride.Driver.Rating,
-                TotalRides = ride.Driver.TotalRides,
-                VehicleModel = vehicle != null ? $"{vehicle.Make} {vehicle.Model}" : "Vehicle",
-                RegistrationNumber = vehicle?.RegistrationNumber ?? string.Empty,
-                VehicleColor = vehicle?.Color ?? string.Empty,
-                CurrentLatitude = ride.Driver.CurrentLatitude,
-                CurrentLongitude = ride.Driver.CurrentLongitude
-            };
+            driverSummary = ride.Driver.ToRideSummary(vehicle);
         }
 
-        return Ok(ApiResponse<RideDto>.Ok(new RideDto
-        {
-            Id = ride.Id,
-            RideNumber = ride.RideNumber,
-            VehicleType = ride.VehicleType,
-            PickupAddress = ride.PickupAddress,
-            DropoffAddress = ride.DropoffAddress,
-            DistanceKm = ride.DistanceKm,
-            EstimatedFare = ride.EstimatedFare,
-            ActualFare = ride.ActualFare,
-            Status = ride.Status,
-            OtpCode = ride.OtpCode,
-            PaymentMethod = ride.PaymentMethod,
-            PaymentStatus = ride.PaymentStatus,
-            CreatedAt = ride.CreatedAt,
-            Driver = driverSummary
-        }));
+        // The assigned driver may open this ride too, but must get the start code from the passenger.
+        return Ok(ApiResponse<RideDto>.Ok(ride.ToDto(includeStartCode: isRider || !isAssignedDriver, driverSummary)));
     }
 
     /// <summary>

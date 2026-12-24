@@ -24,19 +24,16 @@ public class FoodOrdersController : ControllerBase
     private readonly IHubContext<RideTrackingHub>? _rideHub;
     private readonly IPaymentService? _payments;
     private readonly INotificationService? _notifications;
-    private readonly ServiceAreaPolicyProvider _serviceAreaPolicyProvider;
 
     public FoodOrdersController(
         AppDbContext db,
         IHubContext<OrderStatusHub> orderHub,
-        ServiceAreaPolicyProvider serviceAreaPolicyProvider,
         IPaymentService? payments = null,
         IHubContext<RideTrackingHub>? rideHub = null,
         INotificationService? notifications = null)
     {
         _db = db;
         _orderHub = orderHub;
-        _serviceAreaPolicyProvider = serviceAreaPolicyProvider;
         _payments = payments;
         _rideHub = rideHub;
         _notifications = notifications;
@@ -120,8 +117,7 @@ public class FoodOrdersController : ControllerBase
             return BadRequest(ApiResponse<FoodOrderDto>.Fail("Delivery address is incomplete (missing street line or city)"));
         }
 
-        var policy = await _serviceAreaPolicyProvider.GetPolicyAsync(refresh: true, cancellationToken: HttpContext.RequestAborted);
-        var serviceability = new ServiceabilityService(policy).CheckFoodDelivery(
+        var serviceability = ServiceabilityService.CheckFoodDelivery(
             validatedAddress.Latitude.HasValue ? (double)validatedAddress.Latitude.Value : null,
             validatedAddress.Longitude.HasValue ? (double)validatedAddress.Longitude.Value : null,
             restaurant.DeliveryRadiusKm.HasValue
@@ -133,7 +129,7 @@ public class FoodOrdersController : ControllerBase
         if (!serviceability.IsServiceable)
             return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail(serviceability.Failure == ServiceabilityFailure.InvalidCoordinates
                 ? "Delivery address needs a valid confirmed map location before checkout."
-                : "Delivery address is outside the currently supported service area."));
+                : "This restaurant does not deliver to the selected address."));
 
         // Auto-accept: For COD, immediately confirm valid order to Accepted. For ONLINE, keep Pending until verified payment.
         var initialOrderStatus = paymentMethod == "ONLINE" ? OrderStatus.Pending : OrderStatus.Accepted;
@@ -373,7 +369,6 @@ public class FoodOrdersController : ControllerBase
         if (string.IsNullOrWhiteSpace(validatedAddress.AddressLine1) || string.IsNullOrWhiteSpace(validatedAddress.City))
             return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail("Delivery address is incomplete (missing street line or city)"));
 
-        var policy = await _serviceAreaPolicyProvider.GetPolicyAsync(refresh: true, cancellationToken: HttpContext.RequestAborted);
         var foodItemIds = request.Items.Select(item => item.FoodItemId).Distinct().ToList();
         var restaurantIds = await _db.FoodItems.AsNoTracking()
             .Where(item => foodItemIds.Contains(item.Id))
@@ -385,10 +380,9 @@ public class FoodOrdersController : ControllerBase
             .ToListAsync(HttpContext.RequestAborted);
         if (restaurantIds.Count == 0 || restaurants.Count != restaurantIds.Count || restaurants.Any(restaurant => restaurant.BusinessType == RestaurantBusinessTypes.Bar))
             return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail("One or more cart items are unavailable or ordering is disabled."));
-        var serviceabilityService = new ServiceabilityService(policy);
         foreach (var restaurant in restaurants)
         {
-            var serviceability = serviceabilityService.CheckFoodDelivery(
+            var serviceability = ServiceabilityService.CheckFoodDelivery(
                 validatedAddress.Latitude.HasValue ? (double)validatedAddress.Latitude.Value : null,
                 validatedAddress.Longitude.HasValue ? (double)validatedAddress.Longitude.Value : null,
                 restaurant.DeliveryRadiusKm.HasValue
@@ -400,7 +394,7 @@ public class FoodOrdersController : ControllerBase
             if (!serviceability.IsServiceable)
                 return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail(serviceability.Failure == ServiceabilityFailure.InvalidCoordinates
                     ? "Delivery address needs a valid confirmed map location before checkout."
-                    : "Delivery address is outside one or more restaurant service areas."));
+                    : "One or more restaurants do not deliver to the selected address."));
         }
 
 

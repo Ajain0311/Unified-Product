@@ -38,7 +38,6 @@ export interface DriverRideItem {
   status: string;
   createdAt: string;
   customerName: string;
-  customerPhone: string;
   otpCode?: string;
   pickupLatitude?: number;
   pickupLongitude?: number;

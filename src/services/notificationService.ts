@@ -566,7 +566,8 @@ export class NotificationService {
         if (data.rideId || data.referenceId || positiveId(data.rideNumericId)) {
           navigation.navigate('ActiveRide', {
             rideId: String(data.rideId || data.referenceId || data.rideNumericId),
-            rideNumericId: positiveId(data.rideNumericId),
+            // Ride pushes carry the ride's id only as referenceId.
+            rideNumericId: positiveId(data.rideNumericId || data.referenceId),
           });
         } else navigation.navigate('Notifications');
         break;

@@ -19,43 +19,35 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
-import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import { driverService, DriverProfile, DriverRideItem } from '../../services/driverService';
 import { signalRService } from '../../services/signalr';
 import { locationService } from '../../services/locationService';
-import { mapboxService } from '../../services/mapboxService';
+import { useLanguageStore } from '../../store/languageStore';
 import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import type { typography as Typography } from '../../theme/typography';
 import { spacing } from '../../theme/spacing';
 import { MainTabParamList } from '../../navigation/types';
-import { shadowStyle } from '../../utils/platformStyles';
+import { RideLiveMap } from '../ride/components/RideLiveMap';
+import { distanceText, minutesText } from '../ride/components/RidePanels';
 import {
   getRideMapPhase,
-  shouldRevealDestination,
-  resolveRouteEndpoints,
-  shouldRecalculateRoute,
-  isValidLatLng,
+  haversineMeters,
   isTerminalRideStatus,
-  buildLineGeoJson,
-  collectMapPoints,
-  boundsFromPoints,
-  type RouteRecalcSnapshot,
+  shouldRevealDestination,
+  toLatLng,
+  type LatLng,
 } from '../ride/rideMapUtils';
+import { remainingOnRoute, useRideRoute } from '../ride/useRideRoute';
+import type { VehicleType } from '../../models/ride';
+import { useTripLocation } from './useTripLocation';
 
-const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
-let MapboxMaps: typeof import('@rnmapbox/maps') | null = null;
-if (canUseNativeMap) {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    MapboxMaps = require('@rnmapbox/maps');
-  } catch {
-    MapboxMaps = null;
-  }
-}
+const PLACE_EVERY_MS = 60000;
 
 export const DriverHomeScreen: React.FC = () => {
   const { colors, typography } = useLegacyTheme();
+  const { language } = useLanguageStore();
   const styles = React.useMemo(() => createStyles(colors, typography), [colors, typography]);
 
   const route = useRoute<RouteProp<MainTabParamList, 'DriverHome'>>();
@@ -70,55 +62,32 @@ export const DriverHomeScreen: React.FC = () => {
   const [isTogglingDuty, setIsTogglingDuty] = useState(false);
   const [startOtpInput, setStartOtpInput] = useState('');
   const [isStartingRide, setIsStartingRide] = useState(false);
-  const [captainCoords, setCaptainCoords] = useState<{
-    latitude: number;
-    longitude: number;
-  } | null>(null);
-  const [followCamera, setFollowCamera] = useState(true);
-  const [routeLoading, setRouteLoading] = useState(false);
-  const locationWatcherRef = useRef<(() => void) | null>(null);
   const alertedRideIdsRef = useRef<Set<number>>(new Set());
-  const cameraRef = useRef<any>(null);
-  const lastRouteFetchRef = useRef<RouteRecalcSnapshot | null>(null);
-  const subscribedRideIdRef = useRef<number | null>(null);
 
-  const tokenReady = mapboxService.isConfigured();
-  const MapView = MapboxMaps?.MapView;
-  const Camera = MapboxMaps?.Camera;
-  const PointAnnotation = MapboxMaps?.PointAnnotation;
-  const ShapeSource = MapboxMaps?.ShapeSource;
-  const LineLayer = MapboxMaps?.LineLayer;
-
-  useEffect(() => {
-    if (MapboxMaps?.default?.setAccessToken && tokenReady) {
-      MapboxMaps.default.setAccessToken(mapboxService.getAccessToken());
-    }
-  }, [tokenReady]);
+  /** Counts changes to the trip made on this phone, so an older server answer cannot undo them. */
+  const tripChanges = useRef(0);
+  const changeTrip = useCallback((next: any) => {
+    tripChanges.current++;
+    setActiveRide(next);
+  }, []);
 
   const loadDriverData = useCallback(async () => {
     try {
       const p = await driverService.getProfile();
-      if (p.currentLatitude && p.currentLongitude) {
-        setCaptainCoords({ latitude: p.currentLatitude, longitude: p.currentLongitude });
-      }
       setProfile(p);
       setIsOnline(p.isOnline);
 
-      const [active, available] = await Promise.all([
-        driverService.getActiveRide().catch((err) => {
-          console.warn('[DriverHome] active ride fetch failed:', err?.message || err);
-          return null;
-        }),
-        p.isOnline
-          ? driverService.getAvailableRides().catch((err) => {
-              console.warn('[DriverHome] available rides fetch failed:', err?.message || err);
-              return [];
-            })
-          : Promise.resolve([]),
+      const changesBefore = tripChanges.current;
+      // A failed request says nothing about the trip, so what is on screen stays as it is.
+      const [active, available] = await Promise.allSettled([
+        driverService.getActiveRide(),
+        p.isOnline ? driverService.getAvailableRides() : Promise.resolve([]),
       ]);
-
-      setActiveRide(active);
-      setAvailableRides(available);
+      if (active.status === 'fulfilled') {
+        if (tripChanges.current === changesBefore) setActiveRide(active.value ?? null);
+      } else console.warn('[DriverHome] active ride fetch failed:', active.reason?.message);
+      if (available.status === 'fulfilled') setAvailableRides(available.value);
+      else console.warn('[DriverHome] available rides fetch failed:', available.reason?.message);
     } catch (e: any) {
       console.warn('[DriverHome] Error loading driver data:', e.message);
     } finally {
@@ -128,227 +97,86 @@ export const DriverHomeScreen: React.FC = () => {
   }, []);
 
   // Keep ride offers fresh while online (SignalR can miss events after role switch).
+  const onTrip = activeRide !== null;
   useEffect(() => {
-    if (!isOnline) return;
+    if (!isOnline && !onTrip) return;
     const timer = setInterval(() => {
       loadDriverData();
+      // Connecting also joins the offers and the trip again.
+      if (!signalRService.isRideHubConnected()) void signalRService.connectRideHub();
     }, 8000);
     return () => clearInterval(timer);
-  }, [isOnline, loadDriverData]);
+  }, [isOnline, onTrip, loadDriverData]);
 
-  const [roadRouteCoordinates, setRoadRouteCoordinates] = useState<[number, number][] | null>(null);
-  const [roadRouteMeta, setRoadRouteMeta] = useState<{
-    distanceKm: number;
-    durationMinutes: number;
-  } | null>(null);
+  // Requests can come from anywhere, so each one shows how far away its pickup is.
+  const [myPlace, setMyPlace] = useState<LatLng | null>(null);
+  const waiting = isOnline && !onTrip && !onDelivery;
+  useEffect(() => {
+    if (!waiting) return;
+    let current = true;
+    let busy = false;
+    const look = async (ask: boolean) => {
+      if (busy) return;
+      busy = true;
+      const place = await locationService.getQuickPosition(ask);
+      busy = false;
+      if (current && place) setMyPlace(place);
+    };
+    void look(true);
+    const timer = setInterval(() => void look(false), PLACE_EVERY_MS);
+    return () => {
+      current = false;
+      clearInterval(timer);
+    };
+  }, [waiting]);
+  const metersAway = (ride: { pickupLatitude?: number; pickupLongitude?: number }) => {
+    const pickup = toLatLng(ride.pickupLatitude, ride.pickupLongitude);
+    return myPlace && pickup ? haversineMeters(myPlace, pickup) : null;
+  };
+  const awayText = (ride: { pickupLatitude?: number; pickupLongitude?: number }) => {
+    const meters = metersAway(ride);
+    if (meters === null) return null;
+    return language === 'hi'
+      ? `पिकअप आपसे लगभग ${distanceText(meters)} दूर`
+      : `Pickup about ${distanceText(meters)} from you`;
+  };
+  const nearestFirst = [...availableRides].sort(
+    (a, b) => (metersAway(a) ?? Infinity) - (metersAway(b) ?? Infinity) || 0,
+  );
 
-  const mapPhase = useMemo(() => getRideMapPhase(activeRide?.status), [activeRide?.status]);
+  const mapPhase = getRideMapPhase(activeRide?.status);
   const isTripStarted = mapPhase === 'to_destination';
   const revealDestination = shouldRevealDestination(mapPhase);
-  const rideIsTerminal = mapPhase === 'terminal' || isTerminalRideStatus(activeRide?.status);
-
-  const pickupCoords = useMemo(() => {
-    if (!activeRide) return null;
-    return {
-      latitude: Number(activeRide.pickupLatitude),
-      longitude: Number(activeRide.pickupLongitude),
-    };
-  }, [activeRide?.pickupLatitude, activeRide?.pickupLongitude]);
-
-  const dropoffCoords = useMemo(() => {
-    if (!activeRide) return null;
-    return {
-      latitude: Number(activeRide.dropoffLatitude),
-      longitude: Number(activeRide.dropoffLongitude),
-    };
-  }, [activeRide?.dropoffLatitude, activeRide?.dropoffLongitude]);
-
-  const pickupCoordsValid = isValidLatLng(pickupCoords);
-  const dropoffCoordsValid = isValidLatLng(dropoffCoords);
-  const captainCoordsValid = isValidLatLng(captainCoords);
-
-  const targetCoords = useMemo(() => {
-    if (!activeRide) return null;
-    if (isTripStarted && dropoffCoordsValid) {
-      return {
-        latitude: Number(activeRide.dropoffLatitude),
-        longitude: Number(activeRide.dropoffLongitude),
-        address: activeRide.dropoffAddress || 'Customer Destination',
-        label: 'Destination',
-      };
-    }
-    if (pickupCoordsValid) {
-      return {
-        latitude: Number(activeRide.pickupLatitude),
-        longitude: Number(activeRide.pickupLongitude),
-        address: activeRide.pickupAddress || 'Customer Pickup',
-        label: 'Pickup',
-      };
-    }
-    return null;
-  }, [isTripStarted, dropoffCoordsValid, pickupCoordsValid, activeRide]);
-
-  const routeEndpoints = useMemo(
+  const pickupCoords = useMemo(
+    () => toLatLng(activeRide?.pickupLatitude, activeRide?.pickupLongitude),
+    [activeRide?.pickupLatitude, activeRide?.pickupLongitude],
+  );
+  const dropoffCoords = useMemo(
     () =>
-      resolveRouteEndpoints({
-        phase: mapPhase,
-        driver: captainCoordsValid ? captainCoords : null,
-        pickup: pickupCoordsValid ? pickupCoords : null,
-        dropoff: dropoffCoordsValid ? dropoffCoords : null,
-      }),
-    [
-      mapPhase,
-      captainCoords,
-      captainCoordsValid,
-      pickupCoords,
-      pickupCoordsValid,
-      dropoffCoords,
-      dropoffCoordsValid,
-    ],
+      revealDestination
+        ? toLatLng(activeRide?.dropoffLatitude, activeRide?.dropoffLongitude)
+        : null,
+    [revealDestination, activeRide?.dropoffLatitude, activeRide?.dropoffLongitude],
   );
+  const targetCoords = isTripStarted ? dropoffCoords : pickupCoords;
 
-  // Throttled Mapbox Directions — Phase A captain→pickup, Phase B captain→destination.
-  const routeAvailable = !(!activeRide || rideIsTerminal || !routeEndpoints);
-  const [previousRouteAvailable, setPreviousRouteAvailable] = useState(routeAvailable);
-  if (previousRouteAvailable !== routeAvailable) {
-    setPreviousRouteAvailable(routeAvailable);
-    if (!routeAvailable) {
-      setRoadRouteCoordinates(null);
-      setRoadRouteMeta(null);
-      setRouteLoading(false);
-    }
-  }
-  useEffect(() => {
-    if (!activeRide || rideIsTerminal || !routeEndpoints) {
-      lastRouteFetchRef.current = null;
-      return;
-    }
+  // Shared for as long as the trip runs, whatever the duty switch says: the passenger needs it.
+  const isTracked = mapPhase === 'to_pickup' || isTripStarted;
+  const tripLocation = useTripLocation(isTracked ? activeRide.id : null);
+  const tripRoute = useRideRoute({
+    phase: mapPhase,
+    pickup: pickupCoords,
+    dropoff: dropoffCoords,
+    captain: tripLocation.fix,
+  });
 
-    if (!mapboxService.isConfigured()) return;
-
-    const now = Date.now();
-    if (!shouldRecalculateRoute(lastRouteFetchRef.current, routeEndpoints, now)) {
-      return;
-    }
-
-    let isSubscribed = true;
-    const timer = setTimeout(() => {
-      setRouteLoading(true);
-      mapboxService
-        .getDirectionsRoute(
-          { latitude: routeEndpoints.origin.latitude, longitude: routeEndpoints.origin.longitude },
-          {
-            latitude: routeEndpoints.destination.latitude,
-            longitude: routeEndpoints.destination.longitude,
-          },
-        )
-        .then((res) => {
-          if (!isSubscribed) return;
-          lastRouteFetchRef.current = { ...routeEndpoints, at: Date.now() };
-          if (res && res.coordinates.length > 0) {
-            setRoadRouteCoordinates(res.coordinates);
-            setRoadRouteMeta({ distanceKm: res.distanceKm, durationMinutes: res.durationMinutes });
-          } else {
-            setRoadRouteCoordinates(null);
-            setRoadRouteMeta(null);
-          }
-        })
-        .catch(() => {
-          if (isSubscribed) {
-            setRoadRouteCoordinates(null);
-            setRoadRouteMeta(null);
-          }
-        })
-        .finally(() => {
-          if (isSubscribed) setRouteLoading(false);
-        });
-    }, 0);
-    return () => {
-      clearTimeout(timer);
-      isSubscribed = false;
-    };
-  }, [
-    activeRide?.id,
-    rideIsTerminal,
-    routeEndpoints?.origin.latitude,
-    routeEndpoints?.origin.longitude,
-    routeEndpoints?.destination.latitude,
-    routeEndpoints?.destination.longitude,
-    mapPhase,
-  ]);
-
-  const navigationDistanceText = useMemo(() => {
-    if (rideIsTerminal) return null;
-    if (roadRouteMeta) {
-      const dist =
-        roadRouteMeta.distanceKm < 1
-          ? `${Math.round(roadRouteMeta.distanceKm * 1000)} m`
-          : `${roadRouteMeta.distanceKm.toFixed(1)} km`;
-      return `${dist} • ~${roadRouteMeta.durationMinutes} min`;
-    }
-    if (!routeEndpoints) return null;
-    const distKm = locationService.calculateDistanceKm(
-      routeEndpoints.origin.latitude,
-      routeEndpoints.origin.longitude,
-      routeEndpoints.destination.latitude,
-      routeEndpoints.destination.longitude,
-    );
-    if (!Number.isFinite(distKm)) return null;
-    if (distKm < 1.0) {
-      return `${Math.round(distKm * 1000)} m`;
-    }
-    return `${distKm.toFixed(1)} km`;
-  }, [rideIsTerminal, roadRouteMeta, routeEndpoints]);
-
-  const routeGeoJson = useMemo(
-    () => buildLineGeoJson(roadRouteCoordinates, routeEndpoints),
-    [roadRouteCoordinates, routeEndpoints],
-  );
-
-  const mapBounds = useMemo(() => {
-    const pts = collectMapPoints({
-      phase: mapPhase,
-      driver: captainCoordsValid ? captainCoords : null,
-      pickup: pickupCoordsValid ? pickupCoords : null,
-      dropoff: dropoffCoordsValid ? dropoffCoords : null,
-    });
-    return boundsFromPoints(pts);
-  }, [
-    mapPhase,
-    captainCoords,
-    captainCoordsValid,
-    pickupCoords,
-    pickupCoordsValid,
-    dropoffCoords,
-    dropoffCoordsValid,
-  ]);
-
-  useEffect(() => {
-    if (!followCamera || !cameraRef.current || !mapBounds) return;
-    try {
-      cameraRef.current.fitBounds(mapBounds.ne, mapBounds.sw, 56, 600);
-    } catch {
-      /* camera optional */
-    }
-  }, [
-    followCamera,
-    mapBounds?.ne[0],
-    mapBounds?.ne[1],
-    mapBounds?.sw[0],
-    mapBounds?.sw[1],
-    mapPhase,
-  ]);
-
-  const handleRecenterMap = () => {
-    setFollowCamera(true);
-    if (cameraRef.current && mapBounds) {
-      try {
-        cameraRef.current.fitBounds(mapBounds.ne, mapBounds.sw, 56, 500);
-      } catch {
-        /* ignore */
-      }
-    }
-  };
+  const navigationDistanceText = (() => {
+    if (!tripLocation.fix || !targetCoords) return null;
+    const remaining = remainingOnRoute(tripRoute, tripLocation.fix);
+    if (remaining)
+      return `${distanceText(remaining.meters)} · ${minutesText(remaining.seconds, 'en')}`;
+    return `About ${distanceText(haversineMeters(tripLocation.fix, targetCoords))}`;
+  })();
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -376,8 +204,9 @@ export const DriverHomeScreen: React.FC = () => {
     acceptingRide.current = true;
     try {
       const updatedRide = await driverService.acceptRide(rideId);
-      setActiveRide(updatedRide);
+      changeTrip(updatedRide);
       setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
+      void loadDriverData();
       Alert.alert('Trip Accepted! 🚖', `Ride #${updatedRide.rideNumber} is now assigned to you.`);
     } catch (e: any) {
       setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
@@ -416,7 +245,15 @@ export const DriverHomeScreen: React.FC = () => {
             alertedRideIdsRef.current.add(matched.id);
             Alert.alert(
               '🚖 Ride Request',
-              `Ride #${matched.rideNumber}\nPickup: ${matched.pickupAddress}\nDrop: ${matched.dropoffAddress}\nFare: ₹${matched.fare}`,
+              [
+                `Ride #${matched.rideNumber}`,
+                `Pickup: ${matched.pickupAddress}`,
+                awayText(matched),
+                `Drop: ${matched.dropoffAddress}`,
+                `Fare: ₹${matched.fare}`,
+              ]
+                .filter(Boolean)
+                .join('\n'),
               [
                 { text: 'Ignore', style: 'cancel' },
                 { text: 'Accept Trip', onPress: () => handleAcceptRide(matched.id) },
@@ -437,204 +274,114 @@ export const DriverHomeScreen: React.FC = () => {
     checkAndPromptRide();
   }, [route.params?.focusRideId]);
 
-  // Real-time SignalR driver pool and active ride tracking (rides only)
+  // Stay in the group that receives ride offers for as long as this screen exists.
   useEffect(() => {
-    let unregisterStatus: (() => void) | null = null;
-    let unregisterRequested: (() => void) | null = null;
-    let unregisterAcceptedByOther: (() => void) | null = null;
-    let unregisterCancelled: (() => void) | null = null;
-    let unregisterExpired: (() => void) | null = null;
-
-    const setupSignalR = async () => {
-      try {
-        const hub = await signalRService.connectRideHub();
-        if (hub) {
-          // Join driver dispatch pool
-          await hub.invoke('JoinDriversPool').catch(() => {});
-
-          if (activeRide?.id) {
-            subscribedRideIdRef.current = activeRide.id;
-            await hub.invoke('JoinRide', activeRide.id).catch(() => {});
-          }
-
-          unregisterStatus = signalRService.onRideStatusChanged((event) => {
-            if (
-              activeRide &&
-              event.rideId === activeRide.id &&
-              subscribedRideIdRef.current === activeRide.id
-            ) {
-              setActiveRide((prev: any) => (prev ? { ...prev, status: event.status } : null));
-              if (
-                event.status === 'COMPLETED' ||
-                event.status === 'CANCELLED' ||
-                event.status === 'EXPIRED' ||
-                event.status === 'FAILED'
-              ) {
-                lastRouteFetchRef.current = null;
-                setRoadRouteCoordinates(null);
-                setRoadRouteMeta(null);
-                loadDriverData();
-              }
-            }
-          });
-
-          // Real-time live incoming ride requests broadcast
-          unregisterRequested = signalRService.onRideRequested((incoming: any) => {
-            if (!incoming) return;
-
-            // Vehicle compatibility check: ignore ride request broadcast if incompatible with driver vehicle
-            const driverVehicleType = (profile?.vehicle?.type || 'BIKE').toUpperCase();
-            const rideVehicleType = (incoming.vehicleType || 'BIKE').toUpperCase();
-            if (rideVehicleType !== driverVehicleType) {
-              return;
-            }
-
-            // Mark incoming as alerted to deduplicate with incoming push notifications
-            if (alertedRideIdsRef.current.has(incoming.id)) return;
-            alertedRideIdsRef.current.add(incoming.id);
-
-            setAvailableRides((prev) => {
-              if (prev.some((r) => r.id === incoming.id)) return prev;
-              const mapped: DriverRideItem = {
-                id: incoming.id,
-                rideNumber: incoming.rideNumber,
-                pickupAddress: incoming.pickupAddress,
-                dropoffAddress: incoming.dropoffAddress,
-                fare: incoming.fare || incoming.estimatedFare || 0,
-                estimatedFare: incoming.fare || incoming.estimatedFare,
-                distanceKm: incoming.distanceKm || 5.0,
-                vehicleType: incoming.vehicleType || 'BIKE',
-                status: incoming.status || 'REQUESTED',
-                customerName: incoming.customerName || 'Customer',
-                customerPhone: incoming.customerPhone || '',
-                pickupLatitude: incoming.pickupLatitude,
-                pickupLongitude: incoming.pickupLongitude,
-                dropoffLatitude: incoming.dropoffLatitude,
-                dropoffLongitude: incoming.dropoffLongitude,
-                createdAt: incoming.createdAt || new Date().toISOString(),
-              };
-              return [mapped, ...prev];
-            });
-
-            if (isOnline && !onDelivery && !activeRide) {
-              Alert.alert(
-                '🔔 New Ride Request Available!',
-                `Ride #${incoming.rideNumber}\nPickup: ${incoming.pickupAddress}\nEstimated Fare: ₹${incoming.fare || incoming.estimatedFare}`,
-                [
-                  { text: 'Ignore', style: 'cancel' },
-                  { text: 'Accept Trip', onPress: () => handleAcceptRide(incoming.id) },
-                ],
-              );
-            }
-          });
-
-          // Live sync when another driver accepts first
-          unregisterAcceptedByOther = signalRService.onRideAcceptedByOther((data: any) => {
-            if (data?.rideId) {
-              alertedRideIdsRef.current.add(data.rideId);
-              setAvailableRides((prev) => prev.filter((r) => r.id !== data.rideId));
-            }
-          });
-
-          // Live sync when customer cancels ride
-          unregisterCancelled = signalRService.onRideCancelled((data: any) => {
-            if (data?.rideId) {
-              alertedRideIdsRef.current.add(data.rideId);
-              setAvailableRides((prev) => prev.filter((r) => r.id !== data.rideId));
-              if (activeRide && activeRide.id === data.rideId) {
-                setActiveRide(null);
-                Alert.alert('Ride Cancelled', 'The customer has cancelled this ride request.');
-                loadDriverData();
-              }
-            }
-          });
-
-          // Live sync when ride request expires (after 5 minutes)
-          unregisterExpired = signalRService.onRideExpired((data: any) => {
-            if (data?.rideId) {
-              alertedRideIdsRef.current.add(data.rideId);
-              setAvailableRides((prev) => prev.filter((r) => r.id !== data.rideId));
-              if (activeRide && activeRide.id === data.rideId) {
-                setActiveRide(null);
-                loadDriverData();
-              }
-            }
-          });
-        }
-      } catch (err) {
-        console.warn('[DriverHome] SignalR setup warning:', err);
-      }
-    };
-
-    setupSignalR();
-
+    void signalRService.joinDriversPool();
     return () => {
-      if (activeRide?.id && subscribedRideIdRef.current === activeRide.id) {
-        signalRService.leaveRide(activeRide.id).catch(() => {});
-        subscribedRideIdRef.current = null;
-      }
-      if (unregisterStatus) unregisterStatus();
-      if (unregisterRequested) unregisterRequested();
-      if (unregisterAcceptedByOther) unregisterAcceptedByOther();
-      if (unregisterCancelled) unregisterCancelled();
-      if (unregisterExpired) unregisterExpired();
+      void signalRService.leaveDriversPool();
     };
-  }, [activeRide?.id, isOnline, onDelivery, loadDriverData]);
+  }, []);
 
-  // Foreground GPS tracking only when Online and has an active trip
+  const activeRideId: number | null = activeRide?.id ?? null;
   useEffect(() => {
-    if (
-      isOnline &&
-      activeRide &&
-      (activeRide.status === 'ACCEPTED' ||
-        activeRide.status === 'ARRIVING' ||
-        activeRide.status === 'STARTED')
-    ) {
-      const startTracking = async () => {
-        try {
-          const unsub = await locationService.watchLocation(
-            async (coords) => {
-              try {
-                if (!isValidLatLng({ latitude: coords.latitude, longitude: coords.longitude })) {
-                  return;
-                }
+    if (!activeRideId) return;
+    signalRService.joinRide(activeRideId).catch(() => {});
+    return () => {
+      signalRService.leaveRide(activeRideId).catch(() => {});
+    };
+  }, [activeRideId]);
 
-                setCaptainCoords({ latitude: coords.latitude, longitude: coords.longitude });
+  // Real-time ride offers and changes to the active trip (rides only)
+  const vehicleType = (profile?.vehicle?.type || 'BIKE').toUpperCase() as VehicleType;
+  useEffect(() => {
+    const forget = (rideId: number) => {
+      alertedRideIdsRef.current.add(rideId);
+      setAvailableRides((prev) => prev.filter((r) => r.id !== rideId));
+    };
+    const stops = [
+      signalRService.onRideStatusChanged((event) => {
+        if (!activeRideId || event.rideId !== activeRideId) return;
+        tripChanges.current++;
+        setActiveRide((prev: any) => (prev ? { ...prev, status: event.status } : null));
+        if (isTerminalRideStatus(event.status)) loadDriverData();
+      }),
 
-                await driverService.updateLocation(
-                  coords.latitude,
-                  coords.longitude,
-                  activeRide.id,
-                  coords.heading ?? undefined,
-                  coords.speed ?? undefined,
-                );
-              } catch {
-                // Ignore transient telemetry drops
-              }
-            },
-            { distanceInterval: 10, timeInterval: 5000 },
+      signalRService.onRideRequested((incoming: any) => {
+        if (!incoming) return;
+        // Offers go to every captain; keep only those for this captain's vehicle.
+        if ((incoming.vehicleType || 'BIKE').toUpperCase() !== vehicleType) return;
+
+        // Mark incoming as alerted to deduplicate with incoming push notifications
+        if (alertedRideIdsRef.current.has(incoming.id)) return;
+        alertedRideIdsRef.current.add(incoming.id);
+
+        const fare = incoming.fare || incoming.estimatedFare || 0;
+        setAvailableRides((prev) => {
+          if (prev.some((r) => r.id === incoming.id)) return prev;
+          const mapped: DriverRideItem = {
+            id: incoming.id,
+            rideNumber: incoming.rideNumber,
+            pickupAddress: incoming.pickupAddress,
+            dropoffAddress: incoming.dropoffAddress,
+            fare,
+            estimatedFare: fare,
+            distanceKm: incoming.distanceKm,
+            vehicleType: incoming.vehicleType || 'BIKE',
+            status: incoming.status || 'REQUESTED',
+            customerName: incoming.customerName || 'Customer',
+            pickupLatitude: incoming.pickupLatitude,
+            pickupLongitude: incoming.pickupLongitude,
+            dropoffLatitude: incoming.dropoffLatitude,
+            dropoffLongitude: incoming.dropoffLongitude,
+            createdAt: incoming.createdAt || new Date().toISOString(),
+          };
+          return [mapped, ...prev];
+        });
+
+        if (isOnline && !onDelivery && !activeRideId) {
+          Alert.alert(
+            '🔔 New Ride Request Available!',
+            [
+              `Ride #${incoming.rideNumber}`,
+              `Pickup: ${incoming.pickupAddress}`,
+              awayText(incoming),
+              `Estimated Fare: ₹${fare}`,
+            ]
+              .filter(Boolean)
+              .join('\n'),
+            [
+              { text: 'Ignore', style: 'cancel' },
+              { text: 'Accept Trip', onPress: () => handleAcceptRide(incoming.id) },
+            ],
           );
-          locationWatcherRef.current = unsub;
-        } catch {
-          // Location permission not granted or GPS unavailable
         }
-      };
+      }),
 
-      startTracking();
-    } else {
-      if (locationWatcherRef.current) {
-        locationWatcherRef.current();
-        locationWatcherRef.current = null;
-      }
-    }
+      // Another captain was faster
+      signalRService.onRideAcceptedByOther((data: any) => {
+        if (data?.rideId) forget(data.rideId);
+      }),
 
-    return () => {
-      if (locationWatcherRef.current) {
-        locationWatcherRef.current();
-        locationWatcherRef.current = null;
-      }
-    };
-  }, [isOnline, activeRide?.id, activeRide?.status]);
+      signalRService.onRideCancelled((data: any) => {
+        if (!data?.rideId) return;
+        forget(data.rideId);
+        if (data.rideId !== activeRideId) return;
+        changeTrip(null);
+        Alert.alert('Ride Cancelled', 'The customer has cancelled this ride request.');
+        loadDriverData();
+      }),
+
+      // No captain accepted within 5 minutes
+      signalRService.onRideExpired((data: any) => {
+        if (!data?.rideId) return;
+        forget(data.rideId);
+        if (data.rideId !== activeRideId) return;
+        changeTrip(null);
+        loadDriverData();
+      }),
+    ];
+    return () => stops.forEach((stop) => stop());
+  }, [activeRideId, isOnline, onDelivery, vehicleType, myPlace, loadDriverData, changeTrip]);
 
   const handleToggleOnline = async (val: boolean) => {
     setIsTogglingDuty(true);
@@ -659,7 +406,7 @@ export const DriverHomeScreen: React.FC = () => {
     if (!activeRide) return;
     try {
       await driverService.markArriving(activeRide.id);
-      setActiveRide({ ...activeRide, status: 'ARRIVING' });
+      changeTrip({ ...activeRide, status: 'ARRIVING' });
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Could not update status');
     }
@@ -675,7 +422,7 @@ export const DriverHomeScreen: React.FC = () => {
     setIsStartingRide(true);
     try {
       await driverService.startRide(activeRide.id, startOtpInput);
-      setActiveRide({ ...activeRide, status: 'STARTED' });
+      changeTrip({ ...activeRide, status: 'STARTED' });
       setStartOtpInput('');
       Alert.alert('Trip Started!', 'Drive safely towards the destination.');
     } catch (e: any) {
@@ -693,7 +440,7 @@ export const DriverHomeScreen: React.FC = () => {
     try {
       await driverService.completeRide(activeRide.id);
       Alert.alert('Trip Completed! 🎉', `Fare settled: ₹${activeRide.estimatedFare}`);
-      setActiveRide(null);
+      changeTrip(null);
       loadDriverData();
     } catch (e: any) {
       Alert.alert('Error', e.message || 'Could not complete ride');
@@ -710,7 +457,7 @@ export const DriverHomeScreen: React.FC = () => {
         onPress: async () => {
           try {
             await driverService.cancelRide(activeRide.id, 'Driver cancelled');
-            setActiveRide(null);
+            changeTrip(null);
             loadDriverData();
           } catch (e: any) {
             Alert.alert('Error', e.message || 'Could not cancel ride');
@@ -718,6 +465,11 @@ export const DriverHomeScreen: React.FC = () => {
         },
       },
     ]);
+  };
+
+  const callPassenger = () => {
+    const number = String(activeRide?.customerPhone ?? '').replace(/[^\d+]/g, '');
+    Linking.openURL(`tel:${number}`).catch(() => Alert.alert('Passenger number', number));
   };
 
   const openDirectionsInExternalApp = (lat: number, lng: number, label: string) => {
@@ -824,6 +576,23 @@ export const DriverHomeScreen: React.FC = () => {
                 <Text style={styles.activeFareText}>₹{activeRide.estimatedFare}</Text>
               </View>
 
+              {activeRide.customerPhone ? (
+                <View style={styles.passengerContact}>
+                  <Ionicons name="person-circle" size={34} color="#3B82F6" />
+                  <Text style={styles.passengerContactName} numberOfLines={1}>
+                    {activeRide.customerName || (language === 'hi' ? 'यात्री' : 'Passenger')}
+                  </Text>
+                  <TouchableOpacity
+                    style={styles.callPassengerBtn}
+                    onPress={callPassenger}
+                    accessibilityRole="button"
+                    accessibilityLabel={language === 'hi' ? 'यात्री को कॉल करें' : 'Call passenger'}
+                  >
+                    <Ionicons name="call" size={20} color="#FFFFFF" />
+                  </TouchableOpacity>
+                </View>
+              ) : null}
+
               <View style={styles.routeContainer}>
                 <View style={styles.stopRow}>
                   <Ionicons name="radio-button-on" size={18} color="#10B981" />
@@ -832,7 +601,7 @@ export const DriverHomeScreen: React.FC = () => {
                     <Text style={styles.stopAddress} numberOfLines={2}>
                       {activeRide.pickupAddress}
                     </Text>
-                    {pickupCoordsValid ? (
+                    {pickupCoords ? (
                       <Text style={styles.stopCoordsText}>
                         GPS: {Number(activeRide.pickupLatitude).toFixed(5)},{' '}
                         {Number(activeRide.pickupLongitude).toFixed(5)}
@@ -874,10 +643,8 @@ export const DriverHomeScreen: React.FC = () => {
                 <View style={styles.mapHeaderRow}>
                   <View style={styles.mapHeaderTitleRow}>
                     <Ionicons name="navigate-circle" size={18} color="#3B82F6" />
-                    <Text style={styles.mapSectionTitle}>
-                      {isTripStarted
-                        ? 'Trip In-Progress: Navigation to Dropoff'
-                        : 'Pickup Navigation Map'}
+                    <Text style={styles.mapSectionTitle} numberOfLines={1}>
+                      {isTripStarted ? 'Navigation to Dropoff' : 'Navigation to Pickup'}
                     </Text>
                   </View>
                   {navigationDistanceText ? (
@@ -895,188 +662,69 @@ export const DriverHomeScreen: React.FC = () => {
                       <Text
                         style={[styles.distanceBadgeText, isTripStarted && { color: '#3B82F6' }]}
                       >
-                        {navigationDistanceText} to {isTripStarted ? 'dropoff' : 'pickup'}
+                        {navigationDistanceText}
                       </Text>
                     </View>
                   ) : null}
                 </View>
 
-                {!pickupCoordsValid && !(revealDestination && dropoffCoordsValid) ? (
+                {tripLocation.problem ? (
+                  <TouchableOpacity
+                    style={styles.locationProblem}
+                    onPress={() =>
+                      tripLocation.problem === 'gps'
+                        ? locationService.promptEnableGps()
+                        : locationService.openDeviceSettings()
+                    }
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="warning" size={18} color="#B45309" />
+                    <Text style={styles.locationProblemText}>
+                      {tripLocation.problem === 'gps'
+                        ? language === 'hi'
+                          ? 'ग्राहक आपको मैप पर नहीं देख पा रहे। GPS चालू करने के लिए टैप करें।'
+                          : 'The passenger cannot see you on the map. Tap to turn on GPS.'
+                        : language === 'hi'
+                          ? 'ग्राहक आपको मैप पर नहीं देख पा रहे। लोकेशन की अनुमति देने के लिए टैप करें।'
+                          : 'The passenger cannot see you on the map. Tap to allow location.'}
+                    </Text>
+                  </TouchableOpacity>
+                ) : null}
+
+                {!pickupCoords && !dropoffCoords ? (
                   <View style={styles.mapFallbackCard}>
                     <Ionicons name="alert-circle-outline" size={22} color="#F59E0B" />
                     <Text style={styles.mapFallbackText}>
                       GPS coordinates unavailable or invalid. Please refer to written address above.
                     </Text>
                   </View>
-                ) : canUseNativeMap && MapView && Camera && PointAnnotation && tokenReady ? (
-                  <View style={styles.nativeMapContainer}>
-                    <MapView
-                      style={StyleSheet.absoluteFill}
-                      styleURL="mapbox://styles/mapbox/navigation-night-v1"
-                      logoEnabled={false}
-                      attributionEnabled={false}
-                      onTouchStart={() => setFollowCamera(false)}
-                    >
-                      <Camera
-                        ref={cameraRef}
-                        zoomLevel={13}
-                        centerCoordinate={
-                          captainCoordsValid
-                            ? [captainCoords!.longitude, captainCoords!.latitude]
-                            : targetCoords
-                              ? [targetCoords.longitude, targetCoords.latitude]
-                              : [75.7873, 26.9124]
-                        }
-                        animationMode="flyTo"
-                        animationDuration={400}
-                      />
-
-                      {/* Customer Pickup Location Marker - Green Pin */}
-                      {pickupCoordsValid && (
-                        <PointAnnotation
-                          id={`pickup-marker-${activeRide.id}`}
-                          coordinate={[
-                            Number(activeRide.pickupLongitude),
-                            Number(activeRide.pickupLatitude),
-                          ]}
-                          title="Customer Pickup Location"
-                        >
-                          <View style={styles.pickupMarkerWrap}>
-                            <View style={styles.pickupPinHead}>
-                              <Ionicons name="person" size={14} color="#FFFFFF" />
-                            </View>
-                            <View style={styles.pinTriangle} />
-                            <View style={styles.pickupPulseDot} />
-                          </View>
-                        </PointAnnotation>
-                      )}
-
-                      {/* Destination only after OTP / STARTED (Phase B) */}
-                      {revealDestination && dropoffCoordsValid && (
-                        <PointAnnotation
-                          id={`destination-marker-${activeRide.id}`}
-                          coordinate={[
-                            Number(activeRide.dropoffLongitude),
-                            Number(activeRide.dropoffLatitude),
-                          ]}
-                          title="Destination Dropoff"
-                        >
-                          <View style={styles.pickupMarkerWrap}>
-                            <View style={[styles.pickupPinHead, { backgroundColor: '#EF4444' }]}>
-                              <Ionicons name="location" size={14} color="#FFFFFF" />
-                            </View>
-                            <View style={[styles.pinTriangle, { borderTopColor: '#EF4444' }]} />
-                          </View>
-                        </PointAnnotation>
-                      )}
-
-                      {/* Captain Live Location Marker */}
-                      {captainCoordsValid && (
-                        <PointAnnotation
-                          id={`captain-marker-${activeRide.id}`}
-                          coordinate={[captainCoords!.longitude, captainCoords!.latitude]}
-                          title="Captain (Your Location)"
-                        >
-                          <View style={styles.captainMarkerWrap}>
-                            <View style={styles.captainMarkerHead}>
-                              <Ionicons name="car" size={14} color="#FFFFFF" />
-                            </View>
-                            <View style={styles.captainMarkerAura} />
-                          </View>
-                        </PointAnnotation>
-                      )}
-
-                      {/* Active Navigation Route Line */}
-                      {!rideIsTerminal && routeGeoJson && ShapeSource && LineLayer ? (
-                        <ShapeSource id="routeLineSource" shape={routeGeoJson}>
-                          <LineLayer
-                            id="routeLineLayer"
-                            style={{
-                              lineColor: isTripStarted ? '#10B981' : '#3B82F6',
-                              lineWidth: 4,
-                              lineCap: 'round',
-                              lineJoin: 'round',
-                            }}
-                          />
-                        </ShapeSource>
-                      ) : null}
-                    </MapView>
-
-                    {routeLoading ? (
-                      <View style={styles.routeLoadingChip}>
-                        <ActivityIndicator size="small" color="#FFFFFF" />
-                        <Text style={styles.routeLoadingText}>Updating route…</Text>
-                      </View>
-                    ) : null}
-
-                    <TouchableOpacity
-                      style={styles.recenterMapBtn}
-                      onPress={handleRecenterMap}
-                      accessibilityRole="button"
-                      accessibilityLabel="Recenter map on route"
-                    >
-                      <Ionicons name="locate" size={20} color="#FFFFFF" />
-                    </TouchableOpacity>
-
-                    <TouchableOpacity
-                      style={styles.openExternalNavBtn}
-                      onPress={() => {
-                        if (targetCoords) {
-                          openDirectionsInExternalApp(
-                            targetCoords.latitude,
-                            targetCoords.longitude,
-                            targetCoords.address,
-                          );
-                        }
-                      }}
-                      accessibilityLabel="Open external maps fallback"
-                    >
-                      <Ionicons name="navigate-outline" size={14} color="#FFFFFF" />
-                      <Text style={styles.openExternalNavText}>External maps (optional)</Text>
-                    </TouchableOpacity>
-                  </View>
                 ) : (
-                  <View style={styles.mapFallbackCard}>
-                    <View style={styles.fallbackHeader}>
-                      <MaterialIcons name="map" size={24} color="#3B82F6" />
-                      <View style={{ flex: 1, marginLeft: spacing.sm }}>
-                        <Text style={styles.fallbackPickupTitle}>
-                          {!tokenReady
-                            ? 'Mapbox is not configured. In-app map unavailable.'
-                            : isTripStarted
-                              ? `Dropoff: ${activeRide.dropoffAddress}`
-                              : `Pickup: ${activeRide.pickupAddress}`}
-                        </Text>
-                        {targetCoords ? (
-                          <Text style={styles.fallbackCoords}>
-                            Target: {targetCoords.latitude.toFixed(5)},{' '}
-                            {targetCoords.longitude.toFixed(5)}
-                          </Text>
-                        ) : null}
-                        {captainCoordsValid ? (
-                          <Text style={styles.fallbackCaptainCoords}>
-                            Captain GPS: {captainCoords!.latitude.toFixed(5)},{' '}
-                            {captainCoords!.longitude.toFixed(5)}
-                          </Text>
-                        ) : null}
-                      </View>
-                    </View>
-
-                    {targetCoords && (
+                  <View style={styles.nativeMapContainer}>
+                    <RideLiveMap
+                      phase={mapPhase}
+                      pickup={pickupCoords}
+                      dropoff={dropoffCoords}
+                      captain={tripLocation.fix}
+                      vehicleType={vehicleType}
+                      route={tripRoute}
+                      insideScroll
+                    />
+                    {targetCoords ? (
                       <TouchableOpacity
-                        style={styles.openExternalNavBtnFallback}
+                        style={styles.openExternalNavBtn}
                         onPress={() =>
                           openDirectionsInExternalApp(
                             targetCoords.latitude,
                             targetCoords.longitude,
-                            targetCoords.address,
+                            isTripStarted ? activeRide.dropoffAddress : activeRide.pickupAddress,
                           )
                         }
+                        accessibilityLabel="Open external maps fallback"
                       >
-                        <Ionicons name="navigate-outline" size={16} color="#FFFFFF" />
-                        <Text style={styles.openExternalNavText}>External maps fallback</Text>
+                        <Ionicons name="navigate-outline" size={14} color="#FFFFFF" />
+                        <Text style={styles.openExternalNavText}>External maps (optional)</Text>
                       </TouchableOpacity>
-                    )}
+                    ) : null}
                   </View>
                 )}
               </View>
@@ -1162,7 +810,7 @@ export const DriverHomeScreen: React.FC = () => {
           {isOnline && !onDelivery && !activeRide && (
             <View style={styles.availableSection}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Available Trips Near You</Text>
+                <Text style={styles.sectionTitle}>Available Trips</Text>
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>{availableRides.length}</Text>
                 </View>
@@ -1177,7 +825,7 @@ export const DriverHomeScreen: React.FC = () => {
                   </Text>
                 </View>
               ) : (
-                availableRides.map((ride) => (
+                nearestFirst.map((ride) => (
                   <View key={ride.id} style={styles.requestCard}>
                     <View style={styles.requestCardHeader}>
                       <View style={styles.passengerRow}>
@@ -1194,11 +842,19 @@ export const DriverHomeScreen: React.FC = () => {
                           {ride.pickupAddress}
                         </Text>
                       </View>
+                      {awayText(ride) ? (
+                        <Text style={styles.awayText}>{awayText(ride)}</Text>
+                      ) : null}
                       <View style={styles.routeItem}>
                         <Ionicons name="location" size={14} color="#EF4444" />
                         <Text style={styles.routeAddress} numberOfLines={1}>
                           {ride.dropoffAddress}
                         </Text>
+                        {ride.distanceKm ? (
+                          <Text style={styles.tripLengthText}>
+                            {distanceText(Number(ride.distanceKm) * 1000)}
+                          </Text>
+                        ) : null}
                       </View>
                     </View>
 
@@ -1603,6 +1259,36 @@ const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
       color: colors.textPrimary,
       flex: 1,
     },
+    awayText: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.textPrimary,
+      marginLeft: 22,
+    },
+    tripLengthText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.textSecondary,
+    },
+    passengerContact: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      marginBottom: spacing.md,
+    },
+    passengerContactName: {
+      ...typography.h4,
+      color: colors.textPrimary,
+      flex: 1,
+    },
+    callPassengerBtn: {
+      width: 46,
+      height: 46,
+      borderRadius: 23,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: '#047857',
+    },
     acceptBtn: {
       backgroundColor: '#3B82F6',
       flexDirection: 'row',
@@ -1643,8 +1329,10 @@ const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 6,
+      flexShrink: 1,
     },
     mapSectionTitle: {
+      flexShrink: 1,
       fontSize: 13,
       fontWeight: '700',
       color: colors.textPrimary,
@@ -1664,104 +1352,16 @@ const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
       color: '#10B981',
     },
     nativeMapContainer: {
-      height: 220,
+      height: 300,
       borderRadius: 12,
       overflow: 'hidden',
       position: 'relative',
       marginTop: spacing.xs,
     },
-    pickupMarkerWrap: {
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    pickupPinHead: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      backgroundColor: '#10B981',
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: '#FFFFFF',
-      ...shadowStyle({ offsetY: 2, opacity: 0.3, radius: 3, elevation: 4 }),
-    },
-    pinTriangle: {
-      width: 0,
-      height: 0,
-      backgroundColor: 'transparent',
-      borderStyle: 'solid',
-      borderLeftWidth: 5,
-      borderRightWidth: 5,
-      borderTopWidth: 6,
-      borderLeftColor: 'transparent',
-      borderRightColor: 'transparent',
-      borderTopColor: '#10B981',
-      marginTop: -1,
-    },
-    pickupPulseDot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: '#10B981',
-      marginTop: 2,
-    },
-    captainMarkerWrap: {
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    captainMarkerHead: {
-      width: 30,
-      height: 30,
-      borderRadius: 15,
-      backgroundColor: '#3B82F6',
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: '#FFFFFF',
-      ...shadowStyle({ offsetY: 2, opacity: 0.4, radius: 4, elevation: 5 }),
-    },
-    captainMarkerAura: {
-      position: 'absolute',
-      width: 40,
-      height: 40,
-      borderRadius: 20,
-      backgroundColor: '#3B82F630',
-      zIndex: -1,
-    },
-    recenterMapBtn: {
-      position: 'absolute',
-      top: 8,
-      right: 8,
-      width: 36,
-      height: 36,
-      borderRadius: 18,
-      backgroundColor: '#0F172AEE',
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 1,
-      borderColor: '#3B82F680',
-    },
-    routeLoadingChip: {
-      position: 'absolute',
-      top: 8,
-      left: 8,
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-      backgroundColor: '#0F172ACC',
-      paddingHorizontal: 10,
-      paddingVertical: 6,
-      borderRadius: 8,
-    },
-    routeLoadingText: {
-      fontSize: 11,
-      fontWeight: '600',
-      color: '#FFFFFF',
-    },
     openExternalNavBtn: {
       position: 'absolute',
       bottom: 8,
-      right: 8,
+      left: 8,
       backgroundColor: '#0F172AEE',
       flexDirection: 'row',
       alignItems: 'center',
@@ -1789,35 +1389,20 @@ const createStyles = (colors: LegacyPalette, typography: typeof Typography) =>
       marginTop: spacing.xs,
       lineHeight: 18,
     },
-    fallbackHeader: {
+    locationProblem: {
       flexDirection: 'row',
       alignItems: 'center',
+      gap: 8,
+      minHeight: 44,
+      padding: 10,
+      borderRadius: 10,
+      backgroundColor: '#FEF3C7',
     },
-    fallbackPickupTitle: {
+    locationProblemText: {
+      flex: 1,
       fontSize: 13,
-      fontWeight: '700',
-      color: colors.textPrimary,
-    },
-    fallbackCoords: {
-      fontSize: 11,
-      color: '#10B981',
-      marginTop: 2,
-      fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    },
-    fallbackCaptainCoords: {
-      fontSize: 11,
-      color: '#3B82F6',
-      marginTop: 2,
-      fontFamily: Platform.OS === 'ios' ? 'Courier' : 'monospace',
-    },
-    openExternalNavBtnFallback: {
-      backgroundColor: '#3B82F6',
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'center',
-      paddingVertical: 10,
-      borderRadius: 8,
-      gap: 6,
-      marginTop: spacing.sm,
+      fontWeight: '600',
+      lineHeight: 18,
+      color: '#78350F',
     },
   });

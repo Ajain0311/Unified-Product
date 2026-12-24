@@ -40,8 +40,12 @@ class SignalRService {
   private orderHubConnection: signalR.HubConnection | null = null;
   private chatHubConnection: signalR.HubConnection | null = null;
 
+  /** Starts in progress, so a second caller waits for the same one instead of giving up. */
+  private starting = new Map<signalR.HubConnection, Promise<void>>();
+
   // Track active state for reconnect sync
-  private activeRideId: number | null = null;
+  /** Rides being followed and by how many screens: Home and the ride page can show the same one. */
+  private rideWatchers = new Map<number, number>();
   private inDriversPool: boolean = false;
   private activeOrderId: number | null = null;
   private activeRestaurantKitchenId: number | null = null;
@@ -64,10 +68,23 @@ class SignalRService {
     return connection;
   }
 
+  /** Starts a stopped connection and joins its groups again. */
+  private start(connection: signalR.HubConnection): Promise<void> {
+    const inProgress = this.starting.get(connection);
+    if (inProgress) return inProgress;
+    if (connection.state !== signalR.HubConnectionState.Disconnected) return Promise.resolve();
+    const attempt = connection
+      .start()
+      .then(() => this.restoreGroups(connection))
+      .finally(() => this.starting.delete(connection));
+    this.starting.set(connection, attempt);
+    return attempt;
+  }
+
   private async restoreGroups(connection: signalR.HubConnection): Promise<void> {
     if (connection === this.rideHubConnection) {
-      if (this.activeRideId !== null)
-        await connection.invoke('JoinRide', this.activeRideId).catch(() => {});
+      for (const rideId of this.rideWatchers.keys())
+        await connection.invoke('JoinRide', rideId).catch(() => {});
       if (this.inDriversPool) await connection.invoke('JoinDriversPool').catch(() => {});
     } else if (connection === this.orderHubConnection) {
       if (this.activeOrderId !== null)
@@ -82,45 +99,44 @@ class SignalRService {
   }
 
   // --- Ride Tracking Hub ---
-  async connectRideHub(): Promise<signalR.HubConnection> {
-    if (
-      this.rideHubConnection &&
-      this.rideHubConnection.state === signalR.HubConnectionState.Connected
-    ) {
-      return this.rideHubConnection;
-    }
+  isRideHubConnected(): boolean {
+    return this.rideHubConnection?.state === signalR.HubConnectionState.Connected;
+  }
 
+  async connectRideHub(): Promise<signalR.HubConnection> {
     if (!this.rideHubConnection) {
       this.rideHubConnection = this.createConnection(AppEnvironment.rideHubUrl);
     }
+    const connection = this.rideHubConnection;
 
     try {
-      if (this.rideHubConnection.state === signalR.HubConnectionState.Disconnected) {
-        await this.rideHubConnection.start();
-        if (AppEnvironment.enableLogging) {
-          console.log('[SignalR] Connected to RideTrackingHub at', AppEnvironment.rideHubUrl);
-        }
-      }
+      await this.start(connection);
     } catch (err) {
       if (AppEnvironment.enableLogging) {
         console.warn('[SignalR] RideHub connection error:', err);
       }
     }
-    return this.rideHubConnection;
+    return connection;
   }
 
+  /** Remembered until a matching leaveRide, so the ride is joined again after any reconnect. */
   async joinRide(rideId: number): Promise<void> {
-    this.activeRideId = rideId;
+    this.rideWatchers.set(rideId, (this.rideWatchers.get(rideId) ?? 0) + 1);
+    const wasConnected = this.isRideHubConnected();
     const conn = await this.connectRideHub();
-    if (conn.state === signalR.HubConnectionState.Connected) {
+    // A fresh start has already joined every remembered ride.
+    if (wasConnected && conn.state === signalR.HubConnectionState.Connected) {
       await conn.invoke('JoinRide', rideId);
     }
   }
 
   async leaveRide(rideId: number): Promise<void> {
-    if (this.activeRideId === rideId) {
-      this.activeRideId = null;
+    const watchers = this.rideWatchers.get(rideId) ?? 0;
+    if (watchers > 1) {
+      this.rideWatchers.set(rideId, watchers - 1);
+      return;
     }
+    this.rideWatchers.delete(rideId);
     if (
       this.rideHubConnection &&
       this.rideHubConnection.state === signalR.HubConnectionState.Connected
@@ -155,8 +171,9 @@ class SignalRService {
 
   async joinDriversPool(): Promise<void> {
     this.inDriversPool = true;
+    const wasConnected = this.isRideHubConnected();
     const conn = await this.connectRideHub();
-    if (conn.state === signalR.HubConnectionState.Connected) {
+    if (wasConnected && conn.state === signalR.HubConnectionState.Connected) {
       await conn.invoke('JoinDriversPool').catch(() => {});
     }
   }
@@ -393,8 +410,7 @@ class SignalRService {
         async (connection) => {
           if (connection?.state !== signalR.HubConnectionState.Disconnected) return;
           try {
-            await connection.start();
-            await this.restoreGroups(connection);
+            await this.start(connection);
           } catch {
             /* SignalR can be offline again; later connection attempts retry. */
           }
@@ -404,7 +420,7 @@ class SignalRService {
   }
 
   async disconnectAll(): Promise<void> {
-    this.activeRideId = null;
+    this.rideWatchers.clear();
     this.inDriversPool = false;
     this.activeOrderId = null;
     this.activeRestaurantKitchenId = null;

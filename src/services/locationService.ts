@@ -1,7 +1,6 @@
 import * as Location from 'expo-location';
 import { Linking, Platform } from 'react-native';
 import { mapboxService } from './mapboxService';
-import { MANDPHIYA_SERVICE_CENTER } from '../config/serviceRegion';
 
 export type LocationPermissionStatus = 'granted' | 'denied' | 'undetermined';
 
@@ -31,21 +30,11 @@ export interface WatchLocationOptions {
   accuracy?: Location.Accuracy;
   timeInterval?: number;
   distanceInterval?: number;
+  /** Skip the address lookup, which is a network request for every position. */
+  withoutAddress?: boolean;
 }
 
 export class LocationService {
-  /**
-   * Reference regional coordinates for Mandphiya operating hub (used for regional framing only, never disguised as GPS)
-   */
-  public static readonly defaultLocation: LocationCoordinates = {
-    latitude: MANDPHIYA_SERVICE_CENTER.latitude,
-    longitude: MANDPHIYA_SERVICE_CENTER.longitude,
-    formattedAddress: 'Shri Sanwaliya Seth Mandir, Mandphiya, Rajasthan',
-    accuracy: null,
-    timestamp: Date.now(),
-    isFallback: true,
-  };
-
   private activeWatcherSubscription: Location.LocationSubscription | null = null;
   private bookingLocationRequest: Promise<LocationCoordinates> | null = null;
 
@@ -433,20 +422,45 @@ export class LocationService {
     }
   }
 
+  /** The phone's recent position, if it is already known. Never asks for permission or waits for GPS. */
+  async getLastPosition(): Promise<{ latitude: number; longitude: number } | null> {
+    const known = (async () => {
+      if ((await this.checkPermission()) !== 'granted') return null;
+      const last = await Location.getLastKnownPositionAsync({ maxAge: 30 * 60 * 1000 });
+      return last ? { latitude: last.coords.latitude, longitude: last.coords.longitude } : null;
+    })().catch(() => null);
+    const giveUp = new Promise<null>((resolve) => setTimeout(() => resolve(null), 800));
+    return Promise.race([known, giveUp]);
+  }
+
+  /** One position without its address, for showing distances. Null when the phone will not say. */
+  async getQuickPosition(ask: boolean): Promise<{ latitude: number; longitude: number } | null> {
+    const permission = ask ? await this.requestPermission() : await this.checkPermission();
+    if (permission !== 'granted' || !(await this.isLocationServicesEnabled())) return null;
+    try {
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+        mayShowUserSettingsDialog: false,
+      });
+      return { latitude: coords.latitude, longitude: coords.longitude };
+    } catch {
+      return null;
+    }
+  }
+
   /**
-   * Get current device foreground GPS location with timeout protection and address resolution
+   * Get current device foreground GPS location with timeout protection and address resolution.
+   * Throws when there is none: a made-up place must never pass for the person's own.
    */
   async getCurrentLocation(options?: {
     accuracy?: Location.Accuracy;
     timeoutMs?: number;
-    throwOnError?: boolean;
     maxAgeMs?: number;
     maxAccuracyMeters?: number;
     forceFresh?: boolean;
   }): Promise<LocationCoordinates> {
     const timeoutMs = options?.timeoutMs ?? 10000;
     const accuracy = options?.accuracy ?? Location.Accuracy.Balanced;
-    const throwOnError = options?.throwOnError ?? false;
     const maxAgeMs = options?.maxAgeMs ?? 60000;
     const maxAccuracyMeters = options?.maxAccuracyMeters ?? 100;
     const forceFresh = options?.forceFresh ?? false;
@@ -454,19 +468,13 @@ export class LocationService {
     const enabled = await this.isLocationServicesEnabled();
     if (!enabled) {
       console.warn('[LocationService] Location services are disabled.');
-      if (throwOnError) {
-        throw new Error('Location services are disabled on your device. Please turn on GPS.');
-      }
-      return LocationService.defaultLocation;
+      throw new Error('Location services are disabled on your device. Please turn on GPS.');
     }
 
     const permission = await this.requestPermission();
     if (permission !== 'granted') {
       console.warn('[LocationService] Permission not granted.');
-      if (throwOnError) {
-        throw new Error('Location permission denied.');
-      }
-      return LocationService.defaultLocation;
+      throw new Error('Location permission denied.');
     }
 
     let timeoutId: any;
@@ -542,10 +550,7 @@ export class LocationService {
     } catch (error) {
       if (timeoutId) clearTimeout(timeoutId);
       console.warn('[LocationService] getCurrentLocation failed:', error);
-      if (throwOnError) {
-        throw error instanceof Error ? error : new Error(String(error));
-      }
-      return LocationService.defaultLocation;
+      throw error instanceof Error ? error : new Error(String(error));
     }
   }
 
@@ -578,7 +583,9 @@ export class LocationService {
         },
         async (position) => {
           const { latitude, longitude, accuracy, altitude, speed, heading } = position.coords;
-          const formattedAddress = await this.reverseGeocode(latitude, longitude);
+          const formattedAddress = options?.withoutAddress
+            ? ''
+            : await this.reverseGeocode(latitude, longitude);
 
           callback({
             latitude,

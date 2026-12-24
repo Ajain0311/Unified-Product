@@ -180,7 +180,6 @@ export const AddListingScreen: React.FC = () => {
     try {
       const loc = await locationService.getCurrentLocation({
         timeoutMs: 10000,
-        throwOnError: true,
       });
       if (loc && !loc.isFallback) {
         setLocation(

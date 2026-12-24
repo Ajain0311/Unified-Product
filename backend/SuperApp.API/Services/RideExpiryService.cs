@@ -22,6 +22,17 @@ public static class RideExpiryService
         return false;
     }
 
+    /// <summary>Seconds left before an unaccepted request expires; null when nothing is being searched for.</summary>
+    public static int? ExpiresInSeconds(this SuperApp.API.Models.Ride ride, DateTime? now = null)
+    {
+        if (ride.DriverId != null ||
+            (ride.Status != SuperApp.API.Models.RideStatus.Requested && ride.Status != SuperApp.API.Models.RideStatus.Searching))
+            return null;
+
+        var left = ride.CreatedAt + ExpiryWindow - (now ?? DateTime.UtcNow);
+        return (int)Math.Ceiling(Math.Max(0, left.TotalSeconds));
+    }
+
     public static async Task<bool> TryExpireAsync(AppDbContext db, Ride ride, DateTime now, CancellationToken token = default)
     {
         var cutoff = now.Subtract(ExpiryWindow);

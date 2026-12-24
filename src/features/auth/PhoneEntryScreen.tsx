@@ -23,7 +23,6 @@ import { useLanguageStore } from '../../store/languageStore';
 import { shadowStyle } from '../../utils/platformStyles';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { AppRadius, AppShadows } from '../../theme/spacing';
-import { CHITTORGARH_SERVICE_REGION } from '../../config/serviceRegion';
 
 interface PhoneEntryScreenProps {
   navigation: any;
@@ -129,9 +128,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
             {!keyboardOpen && (
               <View style={styles.regionBadge}>
                 <View style={styles.pulseDot} />
-                <Text style={styles.regionBadgeText}>
-                  {CHITTORGARH_SERVICE_REGION.displayName.toUpperCase()}
-                </Text>
+                <Text style={styles.regionBadgeText}>CHITTORGARH DISTRICT, RAJASTHAN</Text>
               </View>
             )}
 

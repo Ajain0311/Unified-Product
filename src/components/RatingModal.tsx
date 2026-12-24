@@ -57,7 +57,7 @@ export const RatingModal: React.FC<RatingModalProps> = ({
       onClose();
       if (onSuccess) onSuccess();
     } catch (err: any) {
-      const msg = err.response?.data?.message || 'Unable to submit review. Please try again.';
+      const msg = err?.message || 'Unable to submit review. Please try again.';
       Alert.alert('Submission Error', msg);
     } finally {
       setIsSubmitting(false);

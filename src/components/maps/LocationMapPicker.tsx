@@ -13,8 +13,8 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useLegacyTheme, LegacyPalette } from '../../theme/themeStore';
 import { spacing } from '../../theme/spacing';
 import { mapboxService, MapPlaceSuggestion, SelectedMapPlace } from '../../services/mapboxService';
-import { CHITTORGARH_SERVICE_REGION } from '../../config/serviceRegion';
 import { configService } from '../../services/configService';
+import { useMapStart } from './useMapStart';
 
 type Props = {
   label?: string;
@@ -168,17 +168,9 @@ export const LocationMapPicker: React.FC<Props> = ({
     }
   };
 
-  const center = useMemo(() => {
-    const lat =
-      selected?.latitude ??
-      initialCoordinate?.latitude ??
-      CHITTORGARH_SERVICE_REGION.centerCoordinates.latitude;
-    const lng =
-      selected?.longitude ??
-      initialCoordinate?.longitude ??
-      CHITTORGARH_SERVICE_REGION.centerCoordinates.longitude;
-    return { latitude: lat, longitude: lng };
-  }, [selected, initialCoordinate]);
+  const start = useMapStart();
+  const place = selected ?? initialCoordinate ?? proximity;
+  const view = place ? { center: [place.longitude, place.latitude], zoom: 13 } : start;
 
   return (
     <View style={styles.wrap}>
@@ -257,32 +249,34 @@ export const LocationMapPicker: React.FC<Props> = ({
 
       {canUseNativeMap && MapView && Camera && PointAnnotation && tokenReady ? (
         <View style={[styles.mapBox, { height }]}>
-          <MapView
-            style={StyleSheet.absoluteFill}
-            styleURL={
-              isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12'
-            }
-            onPress={onMapPress}
-          >
-            <Camera
-              ref={cameraRef}
-              zoomLevel={13}
-              centerCoordinate={[center.longitude, center.latitude]}
-              animationMode="flyTo"
-              animationDuration={0}
-            />
-            {selected ? (
-              <PointAnnotation
-                id="selected-pin"
-                coordinate={[selected.longitude, selected.latitude]}
-                title="Selected"
-              >
-                <View style={styles.pin}>
-                  <MaterialIcons name="location-on" size={28} color={colors.error} />
-                </View>
-              </PointAnnotation>
-            ) : null}
-          </MapView>
+          {view ? (
+            <MapView
+              style={StyleSheet.absoluteFill}
+              styleURL={
+                isDark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12'
+              }
+              onPress={onMapPress}
+            >
+              <Camera
+                ref={cameraRef}
+                zoomLevel={view.zoom}
+                centerCoordinate={view.center}
+                animationMode="flyTo"
+                animationDuration={0}
+              />
+              {selected ? (
+                <PointAnnotation
+                  id="selected-pin"
+                  coordinate={[selected.longitude, selected.latitude]}
+                  title="Selected"
+                >
+                  <View style={styles.pin}>
+                    <MaterialIcons name="location-on" size={28} color={colors.error} />
+                  </View>
+                </PointAnnotation>
+              ) : null}
+            </MapView>
+          ) : null}
           <Text style={styles.mapHint}>Tap map to drop pin · or search above</Text>
         </View>
       ) : (

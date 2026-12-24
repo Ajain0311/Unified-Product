@@ -13,6 +13,7 @@ import {
   FlatList,
   StatusBar,
 } from 'react-native';
+import { useFocusEffect } from '@react-navigation/native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -37,6 +38,7 @@ import { AppEnvironment } from '../../config/environment';
 import { RestaurantSummary, FoodItem } from '../../models/food';
 import { ListingSummary } from '../../models/marketplace';
 import { resolveRestaurantImage } from '../food/FoodHomeScreen';
+import { getRideMapPhase } from '../ride/rideMapUtils';
 
 const TRENDING_SEARCHES = [
   { label: 'Pizza', icon: 'pizza-outline' },
@@ -108,6 +110,8 @@ const CUISINE_RECOMMENDATIONS = [
   { id: 'cafe', name: 'Coffee & Chai', icon: 'cafe', color: '#8B5CF6' },
 ];
 
+const LIVE_RIDE_CHECK_MS = 15000;
+
 export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const addItemToCart = useCartStore((state) => state.addItem);
   const { theme, isDark } = useAppTheme();
@@ -142,22 +146,49 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
   const [bazaarPool, setBazaarPool] = useState<any[]>([]);
   const [hotelPool, setHotelPool] = useState<any[]>([]);
 
+  const loadLiveRide = useCallback(async () => {
+    if (!isAuthenticated) return;
+    try {
+      const res = await apiClient.get<any>(ApiEndpoints.ride.myRides, {
+        suppressAuthPrompt: true,
+        headers: { 'Cache-Control': 'no-cache' },
+      });
+      const rides = res?.data?.data || res?.data;
+      const live = (Array.isArray(rides) ? rides : []).find((r: any) => {
+        const phase = getRideMapPhase(r.status);
+        if (phase === 'searching') return !(r.expiresInSeconds <= 0);
+        return phase !== 'terminal';
+      });
+      setActiveRide(live || null);
+    } catch {
+      // Keep showing what is known.
+    }
+  }, [isAuthenticated]);
+
+  // The ride page returns to this same screen, so the card is brought up to date here. The timer
+  // catches what the live connection misses.
+  const liveRideId = Number(activeRide?.id) || null;
+  useFocusEffect(
+    useCallback(() => {
+      void loadLiveRide();
+      if (!liveRideId) return;
+      const timer = setInterval(() => void loadLiveRide(), LIVE_RIDE_CHECK_MS);
+      return () => clearInterval(timer);
+    }, [loadLiveRide, liveRideId]),
+  );
+
   const loadHomeData = useCallback(async () => {
     try {
-      const [bannersRes, restsRes, listingsRes, ridesRes, notifsRes, supportRes] =
-        await Promise.allSettled([
-          apiClient.get<any>(ApiEndpoints.common.banners),
-          apiClient.get<any>(ApiEndpoints.food.restaurants),
-          apiClient.get<any>(ApiEndpoints.marketplace.listings),
-          isAuthenticated
-            ? apiClient.get<any>(ApiEndpoints.ride.myRides, { suppressAuthPrompt: true })
-            : Promise.resolve(null),
-          isAuthenticated
-            ? apiClient.get<any>(ApiEndpoints.common.notifications, { suppressAuthPrompt: true })
-            : Promise.resolve(null),
-          apiClient.get<any>(ApiEndpoints.common.support),
-          configService.fetchConfig(true),
-        ]);
+      const [bannersRes, restsRes, listingsRes, notifsRes, supportRes] = await Promise.allSettled([
+        apiClient.get<any>(ApiEndpoints.common.banners),
+        apiClient.get<any>(ApiEndpoints.food.restaurants),
+        apiClient.get<any>(ApiEndpoints.marketplace.listings),
+        isAuthenticated
+          ? apiClient.get<any>(ApiEndpoints.common.notifications, { suppressAuthPrompt: true })
+          : Promise.resolve(null),
+        apiClient.get<any>(ApiEndpoints.common.support),
+        configService.fetchConfig(true),
+      ]);
 
       let defaultDisplayHours = 24;
       if (supportRes.status === 'fulfilled') {
@@ -234,24 +265,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
         }
       }
 
-      // Live Ride
-      if (ridesRes.status === 'fulfilled') {
-        const rawRides = ridesRes.value?.data?.data || ridesRes.value?.data;
-        const ridesList = Array.isArray(rawRides) ? rawRides : [];
-        const nowMs = Date.now();
-        const live = ridesList.find((r: any) => {
-          const s = String(r.status || '').toUpperCase();
-          if (s === 'REQUESTED' || s === 'SEARCHING') {
-            if (r.expiresAt && new Date(r.expiresAt).getTime() <= nowMs) {
-              return false;
-            }
-            return true;
-          }
-          return s === 'ACCEPTED' || s === 'ARRIVED' || s === 'STARTED';
-        });
-        setActiveRide(live || null);
-      }
-
       // Defer Today's Deals loading asynchronously so main feed renders immediately
       if (loadedRests.length > 0) {
         const topRest = loadedRests[0];
@@ -326,16 +339,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
     }
   }
   useEffect(() => {
-    const unsub = signalRService.onRideStatusChanged((evt) => {
-      const s = String(evt?.status || '').toUpperCase();
-      if (s === 'EXPIRED' || s === 'CANCELLED' || s === 'COMPLETED' || s === 'FAILED') {
-        setActiveRide((prev: any) =>
-          prev && Number(prev.id) === Number(evt.rideId) ? null : prev,
-        );
-      }
+    if (!liveRideId) return;
+    const stopListening = signalRService.onRideStatusChanged((evt) => {
+      if (Number(evt?.rideId) === liveRideId) void loadLiveRide();
     });
-    return unsub;
-  }, []);
+    // Asked again once events are coming in: the ride may have changed just before that.
+    signalRService
+      .joinRide(liveRideId)
+      .catch(() => {})
+      .then(loadLiveRide);
+    return () => {
+      stopListening();
+      signalRService.leaveRide(liveRideId).catch(() => {});
+    };
+  }, [liveRideId, loadLiveRide]);
   useEffect(() => {
     if (!isAuthenticated) return;
     let current = true;
@@ -620,9 +637,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   LIVE TRIP •{' '}
                   {activeRide.status === 'STARTED'
                     ? 'IN TRANSIT'
-                    : activeRide.status === 'ACCEPTED' || activeRide.status === 'ARRIVED'
-                      ? 'CAPTAIN ASSIGNED'
-                      : 'FINDING CAPTAIN'}
+                    : activeRide.status === 'ARRIVING'
+                      ? 'CAPTAIN HAS ARRIVED'
+                      : activeRide.status === 'ACCEPTED'
+                        ? 'CAPTAIN ON THE WAY'
+                        : 'FINDING CAPTAIN'}
                 </Text>
               </View>
               <View style={styles.etaPill}>
@@ -656,6 +675,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                   navigation.navigate('ActiveRide', {
                     rideId: activeRide.rideNumber || 'RD-LIVE',
                     rideNumericId: activeRide.id,
+                    rideData: activeRide,
                   })
                 }
                 activeOpacity={0.8}

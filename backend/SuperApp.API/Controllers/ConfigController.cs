@@ -13,18 +13,18 @@ public class ConfigController : ControllerBase
 {
     private readonly IConfiguration _config;
     private readonly AppDbContext _db;
-    private readonly ServiceAreaPolicyProvider _serviceAreaPolicyProvider;
+    private readonly BookingGpsPolicyProvider _gpsPolicyProvider;
     private readonly PlatformConfigService _platformConfigService;
 
     public ConfigController(
         IConfiguration config, 
         AppDbContext db, 
-        ServiceAreaPolicyProvider serviceAreaPolicyProvider,
+        BookingGpsPolicyProvider gpsPolicyProvider,
         PlatformConfigService platformConfigService)
     {
         _config = config;
         _db = db;
-        _serviceAreaPolicyProvider = serviceAreaPolicyProvider;
+        _gpsPolicyProvider = gpsPolicyProvider;
         _platformConfigService = platformConfigService;
     }
 
@@ -76,7 +76,7 @@ public class ConfigController : ControllerBase
             ?? "Production";
 
         var showTestOtp = string.Equals(Environment.GetEnvironmentVariable("SHOW_TEST_OTP"), "true", StringComparison.OrdinalIgnoreCase);
-        var serviceability = await _serviceAreaPolicyProvider.GetPolicyAsync(cancellationToken: HttpContext.RequestAborted);
+        var gps = await _gpsPolicyProvider.GetPolicyAsync(HttpContext.RequestAborted);
 
         var platformControls = await _platformConfigService.GetPublicControlsAsync();
 
@@ -90,8 +90,8 @@ public class ConfigController : ControllerBase
             ShowTestOtp = showTestOtp,
             ApiBaseUrl = $"{origin}/api",
             SignalRHubUrl = origin,
-            GpsMaxCachedAgeSeconds = serviceability.GpsMaxCachedAgeSeconds,
-            GpsMaxAccuracyMeters = serviceability.GpsMaxAccuracyMeters,
+            GpsMaxCachedAgeSeconds = gps.MaxCachedAgeSeconds,
+            GpsMaxAccuracyMeters = gps.MaxAccuracyMeters,
             PlatformControls = platformControls
         };
 

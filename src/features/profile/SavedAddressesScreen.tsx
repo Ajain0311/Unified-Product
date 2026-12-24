@@ -134,7 +134,6 @@ export const SavedAddressesScreen: React.FC = () => {
     try {
       const loc = await locationService.getCurrentLocation({
         timeoutMs: 10000,
-        throwOnError: true,
       });
       if (loc && !loc.isFallback) {
         let selectedPlace: SelectedMapPlace | null = null;

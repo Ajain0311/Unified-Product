@@ -56,8 +56,10 @@ export const useAlertStore = create<AlertState>((set, get) => ({
       });
     } else {
       set({ isVisible: false });
-      // Keep config around briefly for exit animation
-      setTimeout(() => set({ config: null }), 300);
+      // Keep config around briefly for exit animation. Another alert may open in the meantime.
+      setTimeout(() => {
+        if (!get().isVisible) set({ config: null });
+      }, 300);
     }
   },
 }));

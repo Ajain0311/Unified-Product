@@ -150,11 +150,12 @@ public class DriverController : ControllerBase
                 RideNumber = r.RideNumber,
                 PickupAddress = r.PickupAddress,
                 DropoffAddress = r.DropoffAddress,
+                DistanceKm = r.DistanceKm,
                 Fare = r.EstimatedFare,
                 Status = r.Status,
                 CreatedAt = r.CreatedAt,
                 CustomerName = r.User.FullName ?? "Passenger",
-                CustomerPhone = r.User.MobileNumber,
+                CustomerPhone = string.Empty, // Only the driver who accepts gets the number, with the ride
                 OtpCode = null, // Protected: Passenger only until pickup
                 PickupLatitude = r.PickupLatitude,
                 PickupLongitude = r.PickupLongitude,
@@ -188,41 +189,8 @@ public class DriverController : ControllerBase
 
         var vehicle = ride.Vehicle ?? driver.Vehicles.FirstOrDefault(v => v.IsActive);
 
-        var dto = new RideDto
-        {
-            Id = ride.Id,
-            RideNumber = ride.RideNumber,
-            VehicleType = ride.VehicleType,
-            PickupAddress = ride.PickupAddress,
-            DropoffAddress = ride.DropoffAddress,
-            PickupLatitude = ride.PickupLatitude,
-            PickupLongitude = ride.PickupLongitude,
-            DropoffLatitude = ride.DropoffLatitude,
-            DropoffLongitude = ride.DropoffLongitude,
-            DistanceKm = ride.DistanceKm,
-            EstimatedFare = ride.EstimatedFare,
-            ActualFare = ride.ActualFare,
-            Status = ride.Status,
-            OtpCode = null, // OTP remains passenger-confidential until passenger provides it
-            PaymentMethod = ride.PaymentMethod,
-            PaymentStatus = ride.PaymentStatus,
-            CreatedAt = ride.CreatedAt,
-            Driver = new DriverSummaryDto
-            {
-                Id = driver.Id,
-                FullName = driver.User?.FullName ?? "Driver",
-                Phone = driver.User?.MobileNumber ?? string.Empty,
-                Rating = driver.Rating,
-                TotalRides = driver.TotalRides,
-                VehicleModel = vehicle != null ? $"{vehicle.Make} {vehicle.Model}" : "Vehicle",
-                RegistrationNumber = vehicle?.RegistrationNumber ?? string.Empty,
-                VehicleColor = vehicle?.Color ?? string.Empty,
-                CurrentLatitude = driver.CurrentLatitude,
-                CurrentLongitude = driver.CurrentLongitude
-            }
-        };
-
-        return Ok(ApiResponse<RideDto?>.Ok(dto));
+        // OTP remains passenger-confidential until passenger provides it
+        return Ok(ApiResponse<RideDto?>.Ok(ride.ToDto(includeStartCode: false, driver.ToRideSummary(vehicle), ride.User)));
     }
 
     /// <summary>
@@ -323,19 +291,7 @@ public class DriverController : ControllerBase
             }
             if (assignment != null) await assignment.CommitAsync();
 
-        var driverSummary = new DriverSummaryDto
-        {
-            Id = driver.Id,
-            FullName = driver.User?.FullName ?? "Driver",
-            Phone = driver.User?.MobileNumber ?? string.Empty,
-            Rating = driver.Rating,
-            TotalRides = driver.TotalRides,
-            VehicleModel = vehicle != null ? $"{vehicle.Make} {vehicle.Model}" : "Vehicle",
-            RegistrationNumber = vehicle?.RegistrationNumber ?? string.Empty,
-            VehicleColor = vehicle?.Color ?? string.Empty,
-            CurrentLatitude = driver.CurrentLatitude,
-            CurrentLongitude = driver.CurrentLongitude
-        };
+        var driverSummary = driver.ToRideSummary(vehicle);
 
         // Broadcast to customer through SignalR
         await _hub.Clients.Group($"ride-{ride.Id}").SendAsync("DriverAssigned", driverSummary);
@@ -364,26 +320,8 @@ public class DriverController : ControllerBase
                 ride.Id.ToString());
         }
 
-        return Ok(ApiResponse<RideDto>.Ok(new RideDto
-        {
-            Id = ride.Id,
-            RideNumber = ride.RideNumber,
-            VehicleType = ride.VehicleType,
-            PickupAddress = ride.PickupAddress,
-            DropoffAddress = ride.DropoffAddress,
-            PickupLatitude = ride.PickupLatitude,
-            PickupLongitude = ride.PickupLongitude,
-            DropoffLatitude = ride.DropoffLatitude,
-            DropoffLongitude = ride.DropoffLongitude,
-            DistanceKm = ride.DistanceKm,
-            EstimatedFare = ride.EstimatedFare,
-            Status = ride.Status,
-            OtpCode = null, // OTP remains passenger-confidential until passenger provides it
-            PaymentMethod = ride.PaymentMethod,
-            PaymentStatus = ride.PaymentStatus,
-            CreatedAt = ride.CreatedAt,
-            Driver = driverSummary
-        }, "Ride accepted"));
+        // OTP remains passenger-confidential until passenger provides it
+        return Ok(ApiResponse<RideDto>.Ok(ride.ToDto(includeStartCode: false, driverSummary, ride.User), "Ride accepted"));
         }
         finally
         {
@@ -608,16 +546,7 @@ public class DriverController : ControllerBase
         }
 
         // Return to driver pool
-        await _hub.Clients.Group("drivers-pool").SendAsync("RideRequested", new
-        {
-            id = ride.Id,
-            rideNumber = ride.RideNumber,
-            pickupAddress = ride.PickupAddress,
-            dropoffAddress = ride.DropoffAddress,
-            fare = ride.EstimatedFare,
-            status = ride.Status,
-            createdAt = ride.CreatedAt
-        });
+        await _hub.Clients.Group("drivers-pool").SendAsync("RideRequested", ride.ToRideRequestedEvent());
 
         return Ok(ApiResponse.Ok("Ride unassigned and returned to pool"));
     }
@@ -684,6 +613,7 @@ public class DriverController : ControllerBase
         driver.CurrentLongitude = lng;
         driver.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
+        DriverLocationClock.Touch(driver.Id);
 
         if (request.RideId.HasValue)
         {

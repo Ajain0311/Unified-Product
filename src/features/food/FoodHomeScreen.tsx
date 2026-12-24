@@ -78,7 +78,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
   const [sortBy, setSortBy] = useState<'rating' | 'deliveryTime' | 'default'>('default');
   const [searchQuery, setSearchQuery] = useState('');
   const [foods, setFoods] = useState<FoodCatalogItem[]>([]);
-  const [deliverTo, setDeliverTo] = useState('Chittorgarh District, Rajasthan');
+  const [deliverTo, setDeliverTo] = useState<string | null>(null);
   const [recentOrder, setRecentOrder] = useState<RecentOrderSummary | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -154,7 +154,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
   useFocusEffect(
     useCallback(() => {
       if (!isAuthenticated) {
-        setDeliverTo('Chittorgarh District, Rajasthan');
+        setDeliverTo(null);
         setRecentOrder(null);
         return;
       }
@@ -164,15 +164,10 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
           const payload = res?.data?.data ?? res?.data ?? res;
           const items = Array.isArray(payload) ? payload : [];
           const def = items.find((a: any) => a.isDefault) || items[0];
-          if (def) {
-            const line = [def.addressLine1, def.city].filter(Boolean).join(', ');
-            setDeliverTo(line || 'Chittorgarh District, Rajasthan');
-          } else {
-            setDeliverTo('Chittorgarh District, Rajasthan');
-          }
+          setDeliverTo([def?.addressLine1, def?.city].filter(Boolean).join(', ') || null);
         })
         .catch(() => {
-          setDeliverTo('Chittorgarh District, Rajasthan');
+          setDeliverTo(null);
         });
 
       // Fetch user's recent food order for 1-tap reorder card
@@ -234,7 +229,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
               </Text>
               <View style={styles.cityRow}>
                 <Text style={[styles.cityName, { color: theme.textPrimary }]} numberOfLines={1}>
-                  {deliverTo}
+                  {deliverTo ?? (language === 'hi' ? 'डिलीवरी पता चुनें' : 'Select delivery address')}
                 </Text>
                 <Ionicons name="chevron-down" size={14} color={theme.textTertiary} />
               </View>

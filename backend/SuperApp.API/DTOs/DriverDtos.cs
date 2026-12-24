@@ -76,6 +76,7 @@ public class DriverRideSummaryDto
     public string RideNumber { get; set; } = string.Empty;
     public string PickupAddress { get; set; } = string.Empty;
     public string DropoffAddress { get; set; } = string.Empty;
+    public decimal? DistanceKm { get; set; }
     public decimal Fare { get; set; }
     public string Status { get; set; } = string.Empty;
     public DateTime CreatedAt { get; set; }

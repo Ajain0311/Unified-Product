@@ -10,7 +10,6 @@ import {
   Alert,
   TextInput,
   ActivityIndicator,
-  Platform,
   Dimensions,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
@@ -27,7 +26,13 @@ import { configService } from '../../services/configService';
 import { LocationMapPicker } from '../../components/maps/LocationMapPicker';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { mapboxService, SelectedMapPlace, MapPlaceSuggestion } from '../../services/mapboxService';
-import { boundsFromPoints } from './rideMapUtils';
+import { MapboxMaps } from '../../components/maps/nativeMapbox';
+import { useMapStart } from '../../components/maps/useMapStart';
+import { RideLiveMap } from './components/RideLiveMap';
+import { distanceText, minutesText } from './components/RidePanels';
+import { useRideRoute } from './useRideRoute';
+import type { LatLng } from './rideMapUtils';
+import type { VehicleType } from '../../models/ride';
 import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { useAuthStore } from '../../store/authStore';
@@ -35,17 +40,9 @@ import { useAuthModalStore } from '../../store/authModalStore';
 import { isAuthenticationError } from '../../utils/authErrors';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
-const canUseNativeMap = Platform.OS === 'ios' || Platform.OS === 'android';
 
-let MapboxMaps: typeof import('@rnmapbox/maps') | null = null;
-if (canUseNativeMap) {
-  try {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    MapboxMaps = require('@rnmapbox/maps');
-  } catch {
-    MapboxMaps = null;
-  }
-}
+/** Floating buttons above, and the sheet's rounded edge below. */
+const MAP_COVERED = { top: 56, bottom: 18 };
 
 interface VehicleOption {
   type: string;
@@ -147,63 +144,25 @@ export const RideBookingScreen: React.FC = () => {
   const pickupInputRef = useRef<TextInput | null>(null);
   const dropoffInputRef = useRef<TextInput | null>(null);
   const rideIdempotencyKeyRef = useRef<{ fingerprint: string; key: string } | null>(null);
-  const cameraRef = useRef<any>(null);
+  const estimateVersion = useRef(0);
 
-  const [tokenReady, setTokenReady] = useState(mapboxService.isConfigured());
-  const MapView = MapboxMaps?.MapView;
-  const Camera = MapboxMaps?.Camera;
-  const PointAnnotation = MapboxMaps?.PointAnnotation;
+  const mapStart = useMapStart();
+  /** The last GPS position, so searches stay local while the pickup is being retyped. */
+  const nearMe = useRef<LatLng | undefined>(undefined);
+  const tripRoute = useRideRoute({
+    phase: 'searching',
+    pickup: pickupCoords,
+    dropoff: dropoffCoords,
+    captain: null,
+  });
 
   useEffect(() => {
     isMountedRef.current = true;
-    if (!tokenReady) {
-      configService.fetchConfig().then(() => {
-        if (mapboxService.isConfigured()) {
-          setTokenReady(true);
-        }
-      });
-    }
     return () => {
       isMountedRef.current = false;
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     };
-  }, [tokenReady]);
-
-  useEffect(() => {
-    if (MapboxMaps?.default?.setAccessToken && tokenReady) {
-      MapboxMaps.default.setAccessToken(mapboxService.getAccessToken());
-    }
-  }, [tokenReady]);
-
-  // Adjust Camera whenever pickup and/or dropoff coordinates change
-  useEffect(() => {
-    if (!cameraRef.current) return;
-    if (pickupCoords && dropoffCoords) {
-      const bounds = boundsFromPoints([pickupCoords, dropoffCoords]);
-      if (bounds) {
-        try {
-          cameraRef.current.fitBounds(bounds.ne, bounds.sw, 48, 600);
-        } catch {
-          // ignore
-        }
-      }
-    } else if (pickupCoords) {
-      try {
-        cameraRef.current.setCamera({
-          centerCoordinate: [pickupCoords.longitude, pickupCoords.latitude],
-          zoomLevel: 14,
-          animationDuration: 600,
-        });
-      } catch {
-        // ignore
-      }
-    }
-  }, [
-    pickupCoords?.latitude,
-    pickupCoords?.longitude,
-    dropoffCoords?.latitude,
-    dropoffCoords?.longitude,
-  ]);
+  }, []);
 
   const [hadDropoff, setHadDropoff] = useState(Boolean(dropoffCoords));
   if (hadDropoff !== Boolean(dropoffCoords)) {
@@ -250,10 +209,11 @@ export const RideBookingScreen: React.FC = () => {
     dropoff: { latitude: number; longitude: number } | null,
     dropoffLabel: string,
   ) => {
-    if (!pickup || !dropoff) {
-      setRouteMetrics(null);
-      return;
-    }
+    // The fares on screen belong to the previous trip, and so does an answer still on its way.
+    const version = ++estimateVersion.current;
+    setRouteMetrics(null);
+    setVehicles((current) => current.map((vehicle) => ({ ...vehicle, fare: 0 })));
+    if (!pickup || !dropoff) return;
 
     apiClient
       .post<any>(ApiEndpoints.ride.estimate, {
@@ -266,11 +226,12 @@ export const RideBookingScreen: React.FC = () => {
         optionCodes: selectedOptions,
       })
       .then((res) => {
+        if (version !== estimateVersion.current) return;
         const data = res.data?.data || res.data;
         if (data) {
           if (data.distanceKm && data.estimatedMinutes) {
             setRouteMetrics(
-              `${data.distanceKm} km • ~${data.estimatedMinutes} mins • ${data.trafficCondition || 'Moderate Traffic'}`,
+              `${distanceText(data.distanceKm * 1000)} • ~${minutesText(data.estimatedMinutes * 60, language)}`,
             );
           }
           if (data.vehicleOptions && data.vehicleOptions.length > 0) {
@@ -313,6 +274,7 @@ export const RideBookingScreen: React.FC = () => {
         }
       })
       .catch((error: any) => {
+        if (version !== estimateVersion.current) return;
         setRouteMetrics(
           error?.message || 'Fare could not be calculated. Check connection and try again.',
         );
@@ -339,6 +301,7 @@ export const RideBookingScreen: React.FC = () => {
           result.coordinates.formattedAddress ||
           `${result.coordinates.latitude.toFixed(4)}°, ${result.coordinates.longitude.toFixed(4)}°`;
 
+        nearMe.current = newCoords;
         setPickupCoords(newCoords);
         setPickupLocationKind(result.coordinates.isFallback ? 'GPS cached' : 'GPS fresh');
         setPickupAddress(newAddress);
@@ -460,23 +423,19 @@ export const RideBookingScreen: React.FC = () => {
     }
   };
 
-  const onNativeMapTap = async (event: any) => {
-    const coords = event?.geometry?.coordinates;
-    if (Array.isArray(coords) && coords.length >= 2) {
-      const [longitude, latitude] = coords;
-      try {
-        const place = await mapboxService.reverseGeocode(latitude, longitude);
-        handlePlaceSelect(place, activePoint);
-      } catch {
-        handlePlaceSelect(
-          {
-            latitude,
-            longitude,
-            address: `${latitude.toFixed(4)}°, ${longitude.toFixed(4)}°`,
-          },
-          activePoint,
-        );
-      }
+  const handleMapTap = async ({ latitude, longitude }: LatLng) => {
+    try {
+      const place = await mapboxService.reverseGeocode(latitude, longitude);
+      handlePlaceSelect(place, activePoint);
+    } catch {
+      handlePlaceSelect(
+        {
+          latitude,
+          longitude,
+          address: `${latitude.toFixed(4)}°, ${longitude.toFixed(4)}°`,
+        },
+        activePoint,
+      );
     }
   };
 
@@ -528,7 +487,7 @@ export const RideBookingScreen: React.FC = () => {
     setIsSearchingPlaces(true);
     searchDebounceRef.current = setTimeout(async () => {
       try {
-        const hits = await mapboxService.searchPlaces(text.trim(), pickupCoords || undefined);
+        const hits = await mapboxService.searchPlaces(text.trim(), pickupCoords ?? nearMe.current);
         if (isMountedRef.current && version === queryVersion.current) {
           setPlaceHits(
             hits.map((hit) => ({
@@ -599,6 +558,7 @@ export const RideBookingScreen: React.FC = () => {
   };
 
   const selectedVehicle = vehicles[selectedIndex] || vehicles[0];
+  const tripChosen = pickupCoords !== null && dropoffCoords !== null;
 
   const handleBookRide = async () => {
     if (isBooking) return;
@@ -672,7 +632,14 @@ export const RideBookingScreen: React.FC = () => {
       navigation.navigate('ActiveRide', {
         rideId,
         rideNumericId,
-        rideData: data,
+        // The places just booked, so the next screen's map is right before its first request.
+        rideData: {
+          ...data,
+          pickupLatitude: requestPayload.pickupLatitude,
+          pickupLongitude: requestPayload.pickupLongitude,
+          dropoffLatitude: requestPayload.dropoffLatitude,
+          dropoffLongitude: requestPayload.dropoffLongitude,
+        },
       });
     } catch (err: any) {
       if (isAuthenticationError(err)) {
@@ -694,8 +661,6 @@ export const RideBookingScreen: React.FC = () => {
     }
   };
 
-  const defaultCenter = pickupCoords || { latitude: 24.8887, longitude: 74.6269 };
-
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
@@ -709,58 +674,17 @@ export const RideBookingScreen: React.FC = () => {
 
       {/* 1. MAP-FIRST VIEWPORT */}
       <View style={styles.mapViewport}>
-        {canUseNativeMap && MapView && Camera && tokenReady ? (
-          <MapView
-            style={StyleSheet.absoluteFill}
-            styleURL={
-              isDark
-                ? 'mapbox://styles/mapbox/navigation-night-v1'
-                : 'mapbox://styles/mapbox/streets-v12'
-            }
-            logoEnabled={false}
-            attributionEnabled={false}
-            onPress={onNativeMapTap}
-          >
-            <Camera
-              ref={cameraRef}
-              zoomLevel={14}
-              centerCoordinate={[defaultCenter.longitude, defaultCenter.latitude]}
-              animationMode="flyTo"
-              animationDuration={600}
-            />
-
-            {/* Pickup Marker */}
-            {PointAnnotation && pickupCoords && (
-              <PointAnnotation
-                id="pickup-map-marker"
-                coordinate={[pickupCoords.longitude, pickupCoords.latitude]}
-                title="Pickup"
-              >
-                <View style={styles.mapMarkerContainer}>
-                  <View style={[styles.markerBadge, { backgroundColor: '#10B981' }]}>
-                    <MaterialIcons name="my-location" size={13} color="#FFFFFF" />
-                  </View>
-                  <View style={[styles.markerTriangle, { borderTopColor: '#10B981' }]} />
-                </View>
-              </PointAnnotation>
-            )}
-
-            {/* Dropoff Marker */}
-            {PointAnnotation && dropoffCoords && (
-              <PointAnnotation
-                id="dropoff-map-marker"
-                coordinate={[dropoffCoords.longitude, dropoffCoords.latitude]}
-                title="Dropoff"
-              >
-                <View style={styles.mapMarkerContainer}>
-                  <View style={[styles.markerBadge, { backgroundColor: '#EF4444' }]}>
-                    <MaterialIcons name="flag" size={13} color="#FFFFFF" />
-                  </View>
-                  <View style={[styles.markerTriangle, { borderTopColor: '#EF4444' }]} />
-                </View>
-              </PointAnnotation>
-            )}
-          </MapView>
+        {MapboxMaps ? (
+          <RideLiveMap
+            phase="searching"
+            pickup={pickupCoords}
+            dropoff={dropoffCoords}
+            route={tripRoute}
+            vehicleType={selectedVehicle.type as VehicleType}
+            covered={MAP_COVERED}
+            startAt={mapStart}
+            onPress={handleMapTap}
+          />
         ) : (
           <LocationMapPicker
             key={`map-fallback-${activePoint}`}
@@ -1134,13 +1058,17 @@ export const RideBookingScreen: React.FC = () => {
               >
                 <MaterialIcons name="touch-app" size={16} color={theme.primary} />
                 <Text style={[styles.metricsText, { color: theme.textSecondary }]}>
-                  {dropoffCoords
+                  {tripChosen
                     ? language === 'hi'
                       ? 'किराया व रूट गणना हो रही है...'
                       : 'Calculating route & fares...'
-                    : language === 'hi'
-                      ? 'ड्रॉप स्थान चुनें या मैप पर टैप करें'
-                      : 'Select drop destination or tap map'}
+                    : dropoffCoords
+                      ? language === 'hi'
+                        ? 'अब पिकअप स्थान चुनें'
+                        : 'Now set your pickup point'
+                      : language === 'hi'
+                        ? 'ड्रॉप स्थान चुनें या मैप पर टैप करें'
+                        : 'Select drop destination or tap map'}
                 </Text>
               </View>
             )}
@@ -1254,53 +1182,51 @@ export const RideBookingScreen: React.FC = () => {
                 })}
               </View>
             )}
-
-            {/* Action Bar */}
-            <View style={styles.actionBar}>
-              <View
-                style={[
-                  styles.paymentButton,
-                  { backgroundColor: theme.surface, borderColor: theme.cardBorder },
-                ]}
-              >
-                <MaterialIcons name="payment" size={17} color={theme.textSecondary} />
-                <Text style={[styles.paymentText, { color: theme.textPrimary }]}>Cash / UPI ▼</Text>
-              </View>
-
-              <TouchableOpacity
-                activeOpacity={0.88}
-                style={[
-                  styles.bookButton,
-                  { backgroundColor: '#2563EB' },
-                  (isBooking || !dropoffCoords) && { opacity: 0.5 },
-                  AppShadows.md,
-                ]}
-                disabled={isBooking || !dropoffCoords}
-                onPress={handleBookRide}
-                testID="book-ride-button"
-                accessibilityLabel="Book Ride"
-              >
-                {isBooking ? (
-                  <ActivityIndicator size="small" color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.bookButtonText}>
-                    {!dropoffCoords
-                      ? language === 'hi'
-                        ? 'ड्रॉप स्थान चुनें'
-                        : 'Select Destination'
-                      : selectedVehicle.fare > 0
-                        ? language === 'hi'
-                          ? `राइड बुक करें · ₹${selectedVehicle.fare.toFixed(0)}`
-                          : `Confirm ride · ₹${selectedVehicle.fare.toFixed(0)}`
-                        : language === 'hi'
-                          ? 'राइड बुक करें'
-                          : 'Confirm ride'}
-                  </Text>
-                )}
-              </TouchableOpacity>
-            </View>
           </ScrollView>
         </FormKeyboardAvoid>
+
+        {/* Outside the scrolling part, so the price and the button are always in sight */}
+        {tripChosen ? (
+          <View
+            style={[
+              styles.actionBar,
+              { backgroundColor: theme.card, borderTopColor: theme.cardBorder },
+            ]}
+          >
+            <View
+              style={[
+                styles.paymentButton,
+                { backgroundColor: theme.surface, borderColor: theme.cardBorder },
+              ]}
+            >
+              <MaterialIcons name="payment" size={17} color={theme.textSecondary} />
+              <Text style={[styles.paymentText, { color: theme.textPrimary }]}>Cash / UPI</Text>
+            </View>
+
+            <TouchableOpacity
+              activeOpacity={0.88}
+              style={[
+                styles.bookButton,
+                { backgroundColor: '#2563EB' },
+                isBooking && { opacity: 0.5 },
+                AppShadows.md,
+              ]}
+              disabled={isBooking}
+              onPress={handleBookRide}
+              testID="book-ride-button"
+              accessibilityRole="button"
+            >
+              {isBooking ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.bookButtonText}>
+                  {language === 'hi' ? 'राइड बुक करें' : `Book ${selectedVehicle.name}`}
+                  {selectedVehicle.fare > 0 ? ` · ₹${selectedVehicle.fare.toFixed(0)}` : ''}
+                </Text>
+              )}
+            </TouchableOpacity>
+          </View>
+        ) : null}
       </View>
 
       {/* Pin on Map Full Modal (preserved for fallback or deep map interaction) */}
@@ -1402,33 +1328,6 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
       fontSize: 12,
       fontWeight: '700',
     },
-    mapMarkerContainer: {
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    markerBadge: {
-      width: 28,
-      height: 28,
-      borderRadius: 14,
-      alignItems: 'center',
-      justifyContent: 'center',
-      borderWidth: 2,
-      borderColor: '#FFFFFF',
-      ...AppShadows.md,
-    },
-    markerTriangle: {
-      width: 0,
-      height: 0,
-      backgroundColor: 'transparent',
-      borderStyle: 'solid',
-      borderLeftWidth: 5,
-      borderRightWidth: 5,
-      borderTopWidth: 6,
-      borderLeftColor: 'transparent',
-      borderRightColor: 'transparent',
-      alignSelf: 'center',
-      marginTop: -1,
-    },
     bottomSheet: {
       flex: 1,
       borderTopLeftRadius: 24,
@@ -1449,7 +1348,7 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
     sheetScrollContent: {
       paddingHorizontal: AppSpacing.md,
       paddingTop: 8,
-      paddingBottom: 36,
+      paddingBottom: 16,
     },
     inputsCard: {
       borderRadius: AppRadius.lg,
@@ -1680,7 +1579,9 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
       flexDirection: 'row',
       alignItems: 'center',
       gap: 10,
-      marginTop: 6,
+      paddingHorizontal: AppSpacing.md,
+      paddingVertical: 10,
+      borderTopWidth: StyleSheet.hairlineWidth,
     },
     paymentButton: {
       flexDirection: 'row',
