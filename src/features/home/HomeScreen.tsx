@@ -353,20 +353,25 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
       signalRService.leaveRide(liveRideId).catch(() => {});
     };
   }, [liveRideId, loadLiveRide]);
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let current = true;
-    apiClient
-      .get<any>(ApiEndpoints.common.addresses, { suppressAuthPrompt: true })
-      .then((res) => {
-        const payload = res.data?.data || res.data;
-        if (current) setDeliverTo(resolveDeliveryAddress(payload));
-      })
-      .catch(() => {});
-    return () => {
-      current = false;
-    };
-  }, [isAuthenticated]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!isAuthenticated) return;
+      let current = true;
+      apiClient
+        .get<any>(ApiEndpoints.common.addresses, {
+          suppressAuthPrompt: true,
+          headers: { 'Cache-Control': 'no-cache' },
+        })
+        .then((res) => {
+          const payload = res?.data?.data ?? res?.data ?? res;
+          if (current) setDeliverTo(resolveDeliveryAddress(payload));
+        })
+        .catch(() => {});
+      return () => {
+        current = false;
+      };
+    }, [isAuthenticated]),
+  );
 
   const openSearch = () => setIsSearchOpen(true);
   const [searchWarning, setSearchWarning] = useState('');
