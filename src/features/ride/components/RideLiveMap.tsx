@@ -332,6 +332,9 @@ const ThemedMap: React.FC<RideLiveMapProps> = ({
               setDrawn(true);
               setSettled((now) => now ?? firstCamera);
             }}
+            onCameraChanged={(state: any) => {
+              if (state?.gestures?.isGestureActive) letGo();
+            }}
             onPress={
               onPress
                 ? (feature: any) => {

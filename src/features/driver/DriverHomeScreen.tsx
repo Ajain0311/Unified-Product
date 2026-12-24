@@ -292,7 +292,17 @@ export const DriverHomeScreen: React.FC = () => {
   }, [activeRideId]);
 
   // Real-time ride offers and changes to the active trip (rides only)
-  const vehicleType = (profile?.vehicle?.type || 'BIKE').toUpperCase() as VehicleType;
+  const knownVehicleType = profile?.vehicle?.type?.trim().toUpperCase() as VehicleType | undefined;
+  const vehicleType = (knownVehicleType || 'BIKE') as VehicleType;
+  const liveRefs = useRef({
+    awayText,
+    handleAcceptRide,
+    isOnline,
+    knownVehicleType,
+  });
+  useEffect(() => {
+    liveRefs.current = { awayText, handleAcceptRide, isOnline, knownVehicleType };
+  });
   useEffect(() => {
     const forget = (rideId: number) => {
       alertedRideIdsRef.current.add(rideId);
@@ -308,8 +318,14 @@ export const DriverHomeScreen: React.FC = () => {
 
       signalRService.onRideRequested((incoming: any) => {
         if (!incoming) return;
-        // Offers go to every captain; keep only those for this captain's vehicle.
-        if ((incoming.vehicleType || 'BIKE').toUpperCase() !== vehicleType) return;
+        // Offers go to every captain; keep only those for this captain's vehicle once known.
+        const currentVehicle = liveRefs.current.knownVehicleType;
+        if (
+          currentVehicle &&
+          (incoming.vehicleType || 'BIKE').toUpperCase() !== currentVehicle
+        ) {
+          return;
+        }
 
         // Mark incoming as alerted to deduplicate with incoming push notifications
         if (alertedRideIdsRef.current.has(incoming.id)) return;
@@ -338,20 +354,23 @@ export const DriverHomeScreen: React.FC = () => {
           return [mapped, ...prev];
         });
 
-        if (isOnline && !onDelivery && !activeRideId) {
+        if (liveRefs.current.isOnline && !onDelivery && !activeRideId) {
           Alert.alert(
             '🔔 New Ride Request Available!',
             [
               `Ride #${incoming.rideNumber}`,
               `Pickup: ${incoming.pickupAddress}`,
-              awayText(incoming),
+              liveRefs.current.awayText(incoming),
               `Estimated Fare: ₹${fare}`,
             ]
               .filter(Boolean)
               .join('\n'),
             [
               { text: 'Ignore', style: 'cancel' },
-              { text: 'Accept Trip', onPress: () => handleAcceptRide(incoming.id) },
+              {
+                text: 'Accept Trip',
+                onPress: () => liveRefs.current.handleAcceptRide(incoming.id),
+              },
             ],
           );
         }
@@ -381,7 +400,7 @@ export const DriverHomeScreen: React.FC = () => {
       }),
     ];
     return () => stops.forEach((stop) => stop());
-  }, [activeRideId, isOnline, onDelivery, vehicleType, myPlace, loadDriverData, changeTrip]);
+  }, [activeRideId, onDelivery, loadDriverData, changeTrip]);
 
   const handleToggleOnline = async (val: boolean) => {
     setIsTogglingDuty(true);

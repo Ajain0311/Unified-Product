@@ -212,7 +212,7 @@ export function rideTrackingReducer(
           ride.dropoffLongitude,
         ),
         distanceKm: positive(ride.distanceKm) ?? state.distanceKm,
-        fare: positive(ride.actualFare) ?? positive(ride.estimatedFare) ?? state.fare,
+        fare: finite(ride.actualFare) ?? positive(ride.estimatedFare) ?? state.fare,
         paymentMethod: text(ride.paymentMethod).toUpperCase() || state.paymentMethod,
         paymentStatus: text(ride.paymentStatus).toUpperCase() || state.paymentStatus,
         startCode: code.length === 4 ? code : state.startCode,

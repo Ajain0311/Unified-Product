@@ -80,7 +80,7 @@ export function useTripLocation(rideId: number | null): TripLocation {
       const now = Date.now();
       heardAt = now;
       // Now and then the phone guesses from cell towers. One such jump must not replace a good fix.
-      if ((position.accuracy ?? 0) <= POOR_ACCURACY_METERS) goodAt = now;
+      if (position.accuracy != null && position.accuracy <= POOR_ACCURACY_METERS) goodAt = now;
       else if (now - goodAt < GOOD_FIX_MS) return;
 
       const known = (value: number | null | undefined) =>
@@ -103,8 +103,16 @@ export function useTripLocation(rideId: number | null): TripLocation {
         const permission = ask
           ? await locationService.requestPermission()
           : await locationService.checkPermission();
-        if (permission !== 'granted') return report({ problem: 'permission' });
-        if (!(await locationService.isLocationServicesEnabled())) return report({ problem: 'gps' });
+        if (permission !== 'granted') {
+          stopWatching?.();
+          stopWatching = null;
+          return report({ problem: 'permission' });
+        }
+        if (!(await locationService.isLocationServicesEnabled())) {
+          stopWatching?.();
+          stopWatching = null;
+          return report({ problem: 'gps' });
+        }
         report({ problem: null });
         if (stopped) return;
         stopWatching?.();
@@ -114,6 +122,8 @@ export function useTripLocation(rideId: number | null): TripLocation {
           timeInterval: 3000,
           distanceInterval: 0,
           withoutAddress: true,
+          skipPermissionPrompt: !ask,
+          independent: true,
         });
         // The trip may have ended while the phone was getting ready.
         if (stopped) stop();

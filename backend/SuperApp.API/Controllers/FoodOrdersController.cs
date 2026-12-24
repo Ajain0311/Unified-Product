@@ -127,9 +127,12 @@ public class FoodOrdersController : ControllerBase
                     (double)restaurant.DeliveryRadiusKm.Value)
                 : null);
         if (!serviceability.IsServiceable)
-            return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail(serviceability.Failure == ServiceabilityFailure.InvalidCoordinates
-                ? "Delivery address needs a valid confirmed map location before checkout."
-                : "This restaurant does not deliver to the selected address."));
+            return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail(serviceability.Failure switch
+            {
+                ServiceabilityFailure.InvalidCoordinates => "Delivery address needs a valid confirmed map location before checkout.",
+                ServiceabilityFailure.InvalidCoverageConfiguration => "Delivery coverage for this restaurant is temporarily unavailable.",
+                _ => "This restaurant does not deliver to the selected address."
+            }));
 
         // Auto-accept: For COD, immediately confirm valid order to Accepted. For ONLINE, keep Pending until verified payment.
         var initialOrderStatus = paymentMethod == "ONLINE" ? OrderStatus.Pending : OrderStatus.Accepted;
@@ -392,9 +395,12 @@ public class FoodOrdersController : ControllerBase
                         (double)restaurant.DeliveryRadiusKm.Value)
                     : null);
             if (!serviceability.IsServiceable)
-                return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail(serviceability.Failure == ServiceabilityFailure.InvalidCoordinates
-                    ? "Delivery address needs a valid confirmed map location before checkout."
-                    : "One or more restaurants do not deliver to the selected address."));
+                return BadRequest(ApiResponse<FoodCheckoutResultDto>.Fail(serviceability.Failure switch
+                {
+                    ServiceabilityFailure.InvalidCoordinates => "Delivery address needs a valid confirmed map location before checkout.",
+                    ServiceabilityFailure.InvalidCoverageConfiguration => "Delivery coverage for one or more restaurants is temporarily unavailable.",
+                    _ => "One or more restaurants do not deliver to the selected address."
+                }));
         }
 
 

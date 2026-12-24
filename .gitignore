@@ -98,3 +98,4 @@ tools/.jenkins/
 
 # Local infrastructure credentials (never commit)
 /docs/SERVER_INFRA_CREDENTIALS.md
+/SERVER_INFRA_CREDENTIALS.md

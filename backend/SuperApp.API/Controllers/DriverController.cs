@@ -292,6 +292,7 @@ public class DriverController : ControllerBase
             if (assignment != null) await assignment.CommitAsync();
 
         var driverSummary = driver.ToRideSummary(vehicle);
+        driverSummary.RideId = ride.Id;
 
         // Broadcast to customer through SignalR
         await _hub.Clients.Group($"ride-{ride.Id}").SendAsync("DriverAssigned", driverSummary);

@@ -32,6 +32,10 @@ export interface WatchLocationOptions {
   distanceInterval?: number;
   /** Skip the address lookup, which is a network request for every position. */
   withoutAddress?: boolean;
+  /** Only check permission without showing a system prompt (for background/timer restarts). */
+  skipPermissionPrompt?: boolean;
+  /** Do not replace or get replaced by the shared singleton watcher. */
+  independent?: boolean;
 }
 
 export class LocationService {
@@ -562,15 +566,17 @@ export class LocationService {
     callback: (location: LocationCoordinates) => void,
     options?: WatchLocationOptions,
   ): Promise<() => void> {
-    const permission = await this.requestPermission();
+    const permission = options?.skipPermissionPrompt
+      ? await this.checkPermission()
+      : await this.requestPermission();
     if (permission !== 'granted') {
       console.warn('[LocationService] Cannot watch location: permission denied');
       return () => {};
     }
 
     try {
-      // Clean up any existing watcher before starting a new one
-      if (this.activeWatcherSubscription) {
+      // Clean up any existing shared watcher before starting a new shared one
+      if (!options?.independent && this.activeWatcherSubscription) {
         this.activeWatcherSubscription.remove();
         this.activeWatcherSubscription = null;
       }
@@ -600,11 +606,13 @@ export class LocationService {
         },
       );
 
-      this.activeWatcherSubscription = subscription;
+      if (!options?.independent) {
+        this.activeWatcherSubscription = subscription;
+      }
 
       return () => {
         subscription.remove();
-        if (this.activeWatcherSubscription === subscription) {
+        if (!options?.independent && this.activeWatcherSubscription === subscription) {
           this.activeWatcherSubscription = null;
         }
       };

@@ -151,6 +151,8 @@ public class DriverSummaryDto
     public decimal? CurrentLongitude { get; set; }
     /// <summary>How old the position above is. Null means unknown, so it must not be shown as live.</summary>
     public int? LocationAgeSeconds { get; set; }
+    /// <summary>Set on DriverAssigned events so clients watching multiple rides can filter reliably.</summary>
+    public long? RideId { get; set; }
 }
 
 public class VerifyRideOtpRequest

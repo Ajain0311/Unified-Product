@@ -275,15 +275,20 @@ class ApiClient {
   }
 
   public clearCache(keyword?: string) {
-    this.generation++;
-    this.inFlightRequests.clear();
     if (!keyword) {
+      this.generation++;
+      this.inFlightRequests.clear();
       this.cache.clear();
       return;
     }
     for (const key of this.cache.keys()) {
       if (key.includes(keyword)) {
         this.cache.delete(key);
+      }
+    }
+    for (const key of this.inFlightRequests.keys()) {
+      if (key.includes(keyword)) {
+        this.inFlightRequests.delete(key);
       }
     }
   }

@@ -74,6 +74,7 @@ export function useRideTracking(rideId: number | null, seed: unknown): RideTrack
         void refresh();
       }),
       signalRService.onDriverAssigned((driver) => {
+        if (driver?.rideId != null && Number(driver.rideId) !== rideId) return;
         dispatch({ type: 'driver', driver, receivedAt: Date.now() });
         void refresh();
       }),

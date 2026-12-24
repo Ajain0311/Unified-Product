@@ -188,6 +188,7 @@ export const RideBottomSheet: React.FC<RideBottomSheetProps> = ({
           <Animated.View
             onLayout={(e) => setDetailsHeight(Math.ceil(e.nativeEvent.layout.height))}
             style={{ opacity: detailsOpacity }}
+            pointerEvents={canExpand && !isOpen ? 'none' : 'auto'}
             accessibilityElementsHidden={canExpand && !isOpen}
             importantForAccessibility={canExpand && !isOpen ? 'no-hide-descendants' : 'auto'}
           >

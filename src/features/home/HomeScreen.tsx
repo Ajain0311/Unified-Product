@@ -635,13 +635,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({ navigation }) => {
                 <View style={styles.livePulseDot} />
                 <Text style={styles.liveRideStatusText}>
                   LIVE TRIP •{' '}
-                  {activeRide.status === 'STARTED'
-                    ? 'IN TRANSIT'
-                    : activeRide.status === 'ARRIVING'
-                      ? 'CAPTAIN HAS ARRIVED'
-                      : activeRide.status === 'ACCEPTED'
-                        ? 'CAPTAIN ON THE WAY'
-                        : 'FINDING CAPTAIN'}
+                  {(() => {
+                    const status = String(activeRide.status || '')
+                      .trim()
+                      .toUpperCase();
+                    if (status === 'STARTED') return 'IN TRANSIT';
+                    if (status === 'ARRIVING') return 'CAPTAIN HAS ARRIVED';
+                    if (status === 'ASSIGNED' || status === 'ACCEPTED') return 'CAPTAIN ON THE WAY';
+                    return 'FINDING CAPTAIN';
+                  })()}
                 </Text>
               </View>
               <View style={styles.etaPill}>
