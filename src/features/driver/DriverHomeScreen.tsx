@@ -691,6 +691,31 @@ export const DriverHomeScreen: React.FC = () => {
                   ) : null}
                 </View>
 
+                {tripLocation.bgError ? (
+                  <TouchableOpacity
+                    style={styles.locationProblem}
+                    onPress={() => locationService.openDeviceSettings()}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="notifications-off-outline" size={18} color="#B45309" />
+                    <Text style={styles.locationProblemText}>
+                      Background GPS notification off: {tripLocation.bgError}
+                    </Text>
+                  </TouchableOpacity>
+                ) : tripLocation.bgActive ? (
+                  <View
+                    style={[
+                      styles.locationProblem,
+                      { backgroundColor: '#ECFDF5', borderColor: '#A7F3D0' },
+                    ]}
+                  >
+                    <Ionicons name="radio-outline" size={16} color="#047857" />
+                    <Text style={[styles.locationProblemText, { color: '#065F46' }]}>
+                      Live background GPS sharing is active
+                    </Text>
+                  </View>
+                ) : null}
+
                 {tripLocation.problem ? (
                   <TouchableOpacity
                     style={styles.locationProblem}

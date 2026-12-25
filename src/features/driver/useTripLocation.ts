@@ -21,8 +21,10 @@ const SILENT_MS = 20000;
 interface TripLocation {
   fix: CaptainFix | null;
   problem: LocationProblem | null;
+  bgActive: boolean;
+  bgError: string | null;
 }
-const NOTHING: TripLocation = { fix: null, problem: null };
+const NOTHING: TripLocation = { fix: null, problem: null, bgActive: false, bgError: null };
 
 /** The captain's own live position during a trip: for their map, and sent on to the passenger. */
 export function useTripLocation(rideId: number | null): TripLocation {
@@ -130,7 +132,9 @@ export function useTripLocation(rideId: number | null): TripLocation {
         if (stopped) stop();
         else {
           stopWatching = stop;
-          void startTripBackgroundLocation(rideId);
+          void startTripBackgroundLocation(rideId).then((res) => {
+            if (!stopped) report({ bgActive: res.active, bgError: res.error });
+          });
         }
         heardAt = Date.now();
       } finally {

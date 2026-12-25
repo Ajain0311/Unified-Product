@@ -1,6 +1,7 @@
 import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 import * as TaskManager from 'expo-task-manager';
 import { driverService } from '../../services/driverService';
 import { haversineMeters, isValidLatLng } from '../ride/rideMapUtils';
@@ -74,16 +75,33 @@ try {
   // Ignore on runtimes that do not support TaskManager (e.g. web / Expo Go).
 }
 
-export async function startTripBackgroundLocation(rideId: number): Promise<void> {
-  if (!isBackgroundSupported()) return;
+export interface BgLocationStartResult {
+  active: boolean;
+  error: string | null;
+}
+
+export async function startTripBackgroundLocation(rideId: number): Promise<BgLocationStartResult> {
+  if (!isBackgroundSupported()) return { active: false, error: 'Unsupported platform' };
   activeRideIdMemory = rideId;
   lastSent = null;
   try {
     await AsyncStorage.setItem(ACTIVE_RIDE_KEY, String(rideId));
+    // Ensure Android 13+ notification permission is granted so the foreground trip notification is visible.
+    if (Platform.OS === 'android') {
+      try {
+        const perm = await Notifications.getPermissionsAsync();
+        if (perm.status !== 'granted') {
+          await Notifications.requestPermissionsAsync();
+        }
+      } catch {
+        // Continue — foreground service can still start even if prompt fails.
+      }
+    }
     const available = await TaskManager.isAvailableAsync();
-    if (!available) return;
+    if (!available) return { active: false, error: 'TaskManager unavailable in this build' };
+
     const alreadyRunning = await Location.hasStartedLocationUpdatesAsync(TRIP_LOCATION_TASK);
-    if (alreadyRunning) return;
+    if (alreadyRunning) return { active: true, error: null };
 
     await Location.startLocationUpdatesAsync(TRIP_LOCATION_TASK, {
       accuracy: Location.Accuracy.High,
@@ -98,8 +116,11 @@ export async function startTripBackgroundLocation(rideId: number): Promise<void>
         killServiceOnDestroy: true,
       },
     });
-  } catch {
-    // Gracefully fall back to foreground watcher if OS denies foreground service start.
+    return { active: true, error: null };
+  } catch (err: any) {
+    const msg = err?.message || String(err);
+    console.warn('[TripLocationTask] Could not start foreground GPS service:', msg);
+    return { active: false, error: msg };
   }
 }
 
