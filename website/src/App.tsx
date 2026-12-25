@@ -1,4 +1,5 @@
 import { AdminPage } from './pages/AdminPage';
+import { DispDataPage } from './pages/DispDataPage';
 import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
@@ -8,20 +9,37 @@ import { TermsPage } from './pages/TermsPage';
 import { DeleteAccountPage } from './pages/DeleteAccountPage';
 import { ContactPage } from './pages/ContactPage';
 
+function isDispDataPath(): boolean {
+  const path = window.location.pathname.replace(/\/+$/, '').toLowerCase();
+  const hash = window.location.hash.slice(1).toLowerCase();
+  return path === '/dispdata' || hash === 'dispdata';
+}
+
 export const App: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<string>('home');
+  const [showDispData, setShowDispData] = useState<boolean>(isDispDataPath);
 
   useEffect(() => {
     const syncTab = () => {
+      if (isDispDataPath()) {
+        setShowDispData(true);
+        return;
+      }
+      setShowDispData(false);
       const hash = window.location.hash.slice(1);
       setCurrentTab(['admin', 'privacy', 'terms', 'deletion', 'contact'].includes(hash) ? hash : 'home');
       window.scrollTo(0, 0);
     };
     syncTab();
     window.addEventListener('hashchange', syncTab);
-    return () => window.removeEventListener('hashchange', syncTab);
+    window.addEventListener('popstate', syncTab);
+    return () => {
+      window.removeEventListener('hashchange', syncTab);
+      window.removeEventListener('popstate', syncTab);
+    };
   }, []);
 
+  if (showDispData) return <DispDataPage />;
   if (currentTab === 'admin') return <AdminPage />;
 
   const handleTabChange = (tab: string) => {

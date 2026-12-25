@@ -279,7 +279,7 @@ public class MasterAdminAuthController : ControllerBase
 
         var secret = _totpService.GenerateSecretKey();
         var label = !string.IsNullOrWhiteSpace(user.Email) ? user.Email : user.MobileNumber;
-        var qrUri = _totpService.GenerateTotpUri("Zupify", label, secret);
+        var qrUri = _totpService.GenerateTotpUri("RJ09 Sewa", label, secret);
         var recoveryCodes = _totpService.GenerateRecoveryCodes();
         _cache.Set($"mfa_setup_codes_{user.Id}", recoveryCodes, TimeSpan.FromMinutes(15));
 
@@ -289,7 +289,7 @@ public class MasterAdminAuthController : ControllerBase
             QrCodeUri = qrUri,
             RecoveryCodes = recoveryCodes,
             AccountLabel = label,
-            Issuer = "Zupify"
+            Issuer = "RJ09 Sewa"
         };
 
         return Ok(ApiResponse<MasterAdminTotpSetupResponse>.Ok(response, "Authenticator setup details generated"));
