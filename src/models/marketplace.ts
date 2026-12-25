@@ -12,6 +12,7 @@ export interface ListingSummary {
   condition: string;
   location?: string | null;
   primaryImageUrl?: string | null;
+  imageCount?: number;
   isFeatured: boolean;
   viewCount: number;
   status?: string;

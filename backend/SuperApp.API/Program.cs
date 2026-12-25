@@ -342,6 +342,8 @@ builder.Services.AddScoped<RoleApplicationService>();
 
 
 // 7. Background Services
+builder.Services.AddSingleton<BackgroundWorkQueue>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundWorkQueue>());
 builder.Services.AddHostedService<PushNotificationSchedulerService>();
 builder.Services.AddHostedService<RideExpiryBackgroundService>();
 
@@ -793,6 +795,9 @@ CREATE TABLE IF NOT EXISTS stay_bookings (
 CREATE INDEX IF NOT EXISTS ix_stay_bookings_room_id ON stay_bookings(room_id);
 CREATE INDEX IF NOT EXISTS ix_stay_bookings_user_id ON stay_bookings(user_id);
 CREATE UNIQUE INDEX IF NOT EXISTS ix_stay_bookings_request_id ON stay_bookings(request_id);
+CREATE INDEX IF NOT EXISTS ix_marketplace_listings_active_feed ON marketplace_listings(is_active, status, is_featured DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_marketplace_listings_category_feed ON marketplace_listings(category_id, is_active, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_listing_images_listing_sort ON listing_images(listing_id, sort_order);
 GRANT ALL PRIVILEGES ON TABLE business_requests TO CURRENT_USER;
 -- App DB user must own/read this table (table may have been created earlier as postgres)
 GRANT ALL PRIVILEGES ON TABLE role_applications TO CURRENT_USER;

@@ -50,6 +50,19 @@ export type RootStackParamList = {
   };
   ListingDetail: {
     listingId: string;
+    preview?: {
+      title: string;
+      price: number;
+      condition?: string;
+      location?: string | null;
+      primaryImageUrl?: string | null;
+      categoryId?: number;
+      categoryName?: string;
+      imageCount?: number;
+      viewCount?: number;
+      isFavorite?: boolean;
+      isFeatured?: boolean;
+    };
   };
   MarketplaceChat: {
     conversationId?: number;

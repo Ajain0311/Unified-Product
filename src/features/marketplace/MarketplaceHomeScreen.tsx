@@ -1,5 +1,5 @@
 import { SafeAreaView } from 'react-native-safe-area-context';
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -9,6 +9,9 @@ import {
   Image,
   StatusBar,
   Alert,
+  RefreshControl,
+  ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
@@ -19,12 +22,175 @@ import { useMarketplaceStore } from '../../store/marketplaceStore';
 import { ListingSummary, MarketplaceCategory } from '../../models/marketplace';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { absoluteImageUrl } from '../../services/documentService';
-import { useAppTheme } from '../../theme/themeStore';
+import { thumbnailImageUrl } from '../../services/documentService';
+import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
 import { AppRadius, AppSpacing, AppShadows } from '../../theme/spacing';
 
 const QUICK_FILTERS = ['All', 'Featured', 'Under ₹10k', 'Like New'];
+const PAGE_SIZE = 24;
+const SKELETON_ITEMS = [1, 2, 3, 4, 5, 6];
+
+function getRelativeTime(iso?: string): string {
+  if (!iso) return '';
+  const ts = Date.parse(iso);
+  if (!Number.isFinite(ts)) return '';
+  const diffMin = Math.floor((Date.now() - ts) / 60000);
+  if (diffMin < 1) return 'Just now';
+  if (diffMin < 60) return `${diffMin}m`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 30) return `${diffDay}d`;
+  return `${Math.floor(diffDay / 30)}mo`;
+}
+
+function getConditionColor(cond: string, fallback: string): string {
+  switch (cond?.toUpperCase()) {
+    case 'NEW':
+      return '#2563EB';
+    case 'LIKE_NEW':
+      return '#10B981';
+    case 'USED':
+      return '#D97706';
+    default:
+      return fallback;
+  }
+}
+
+function formatConditionText(cond: string): string {
+  switch (cond?.toUpperCase()) {
+    case 'LIKE_NEW':
+      return 'LIKE NEW';
+    case 'NEW':
+      return 'BRAND NEW';
+    case 'USED':
+      return 'GENTLY USED';
+    default:
+      return cond;
+  }
+}
+
+function getCategoryIcon(name: string): keyof typeof MaterialIcons.glyphMap {
+  switch (name) {
+    case 'Mobiles':
+      return 'phone-iphone';
+    case 'Vehicles':
+      return 'two-wheeler';
+    case 'Electronics':
+      return 'laptop-mac';
+    case 'Furniture':
+      return 'chair';
+    case 'Fashion':
+      return 'checkroom';
+    case 'Books':
+      return 'menu-book';
+    case 'Sports':
+      return 'fitness-center';
+    case 'Others':
+      return 'category';
+    default:
+      return 'grid-view';
+  }
+}
+
+interface ProductCardProps {
+  item: ListingSummary;
+  theme: ThemePalette;
+  onPress: (item: ListingSummary) => void;
+  onToggleFavorite: (id: number) => void;
+}
+
+const ProductCard: React.FC<ProductCardProps> = React.memo(
+  ({ item, theme, onPress, onToggleFavorite }) => {
+    const condColor = getConditionColor(item.condition, theme.textSecondary);
+    const thumbUri = item.primaryImageUrl ? thumbnailImageUrl(item.primaryImageUrl) : '';
+    const timeLabel = getRelativeTime(item.createdAt);
+
+    return (
+      <TouchableOpacity
+        activeOpacity={0.88}
+        style={[
+          styles.productCard,
+          { backgroundColor: theme.card, borderColor: theme.cardBorder },
+          item.isFeatured && { borderColor: '#D97706' },
+          AppShadows.subtle,
+        ]}
+        onPress={() => onPress(item)}
+      >
+        <View style={styles.imageWrapper}>
+          {thumbUri ? (
+            <Image
+              source={{ uri: thumbUri }}
+              style={styles.productImage}
+              resizeMode="cover"
+              fadeDuration={120}
+            />
+          ) : (
+            <View style={[styles.productImage, { backgroundColor: theme.chipBg }]}>
+              <MaterialIcons name="image-not-supported" size={28} color={theme.textTertiary} />
+            </View>
+          )}
+
+          {item.isFeatured && (
+            <View style={styles.featuredRibbon}>
+              <Text style={styles.featuredRibbonText}>FEATURED</Text>
+            </View>
+          )}
+
+          <TouchableOpacity
+            style={styles.heartButton}
+            onPress={() => onToggleFavorite(item.id)}
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+          >
+            <MaterialIcons
+              name={item.isFavorite ? 'favorite' : 'favorite-border'}
+              size={17}
+              color={item.isFavorite ? '#EF4444' : '#FFFFFF'}
+            />
+          </TouchableOpacity>
+
+          <View style={[styles.conditionBadge, { backgroundColor: `${condColor}20` }]}>
+            <Text style={[styles.conditionBadgeText, { color: condColor }]}>
+              {formatConditionText(item.condition)}
+            </Text>
+          </View>
+
+          {item.imageCount && item.imageCount > 1 ? (
+            <View style={styles.photoCountBadge}>
+              <MaterialIcons name="photo-camera" size={10} color="#FFFFFF" />
+              <Text style={styles.photoCountText}>{item.imageCount}</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.cardContent}>
+          <Text style={[styles.productPrice, { color: theme.primary }]}>
+            ₹{Number.isFinite(Number(item.price)) ? Number(item.price).toFixed(0) : '0'}
+          </Text>
+          <Text numberOfLines={2} style={[styles.productTitle, { color: theme.textPrimary }]}>
+            {item.title}
+          </Text>
+
+          <View style={styles.locationRow}>
+            <MaterialIcons name="location-on" size={12} color={theme.textTertiary} />
+            <Text
+              numberOfLines={1}
+              style={[styles.locationText, { color: theme.textTertiary, flex: 1 }]}
+            >
+              {item.location || 'Local Area'}
+            </Text>
+            {timeLabel ? (
+              <Text style={[styles.timeText, { color: theme.textTertiary }]}>{timeLabel}</Text>
+            ) : null}
+          </View>
+        </View>
+      </TouchableOpacity>
+    );
+  },
+);
+
+ProductCard.displayName = 'ProductCard';
 
 export const MarketplaceHomeScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -36,12 +202,20 @@ export const MarketplaceHomeScreen: React.FC = () => {
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [categories, setCategories] = useState<MarketplaceCategory[]>([{ id: 0, name: 'All' }]);
   const [serverListings, setServerListings] = useState<ListingSummary[]>([]);
+  const [isInitialLoading, setIsInitialLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
 
+  const requestSeqRef = useRef(0);
+  const loadingMoreRef = useRef(false);
   const { customListings, favorites, toggleFavorite } = useMarketplaceStore();
 
-  const loadListings = useCallback(() => {
+  const loadCategories = useCallback((forceRefresh = false) => {
+    const config = forceRefresh ? { headers: { 'Cache-Control': 'no-cache' } } : undefined;
     apiClient
-      .get<any>(ApiEndpoints.marketplace.categories)
+      .get<any>(ApiEndpoints.marketplace.categories, config)
       .then((res) => {
         const data = res.data?.data || res.data;
         if (Array.isArray(data) && data.length > 0) {
@@ -49,30 +223,88 @@ export const MarketplaceHomeScreen: React.FC = () => {
         }
       })
       .catch(() => {});
-
-    apiClient
-      .get<any>(ApiEndpoints.marketplace.listings)
-      .then((res) => {
-        const data = res.data?.data || res.data;
-        const items = data?.items || data;
-        if (Array.isArray(items)) {
-          setServerListings(items);
-        }
-      })
-      .catch(() => {});
   }, []);
+
+  const loadListings = useCallback(
+    async (categoryId: number, nextPage = 1, forceRefresh = false) => {
+      const seq = nextPage === 1 ? ++requestSeqRef.current : requestSeqRef.current;
+      const params: Record<string, number> = { page: nextPage, pageSize: PAGE_SIZE };
+      if (categoryId > 0) params.categoryId = categoryId;
+
+      const config = {
+        params,
+        ...(forceRefresh ? { headers: { 'Cache-Control': 'no-cache' } } : {}),
+      };
+
+      try {
+        const res = await apiClient.get<any>(ApiEndpoints.marketplace.listings, config);
+        if (seq !== requestSeqRef.current) return;
+        const data = res.data?.data || res.data;
+        const items: ListingSummary[] = Array.isArray(data?.items)
+          ? data.items
+          : Array.isArray(data)
+            ? data
+            : [];
+        const totalCount = Number(data?.totalCount);
+
+        if (nextPage === 1) {
+          setServerListings(items);
+          setPage(1);
+          setHasMore(
+            Number.isFinite(totalCount) ? items.length < totalCount : items.length === PAGE_SIZE,
+          );
+        } else {
+          setServerListings((prev) => {
+            const seen = new Set(prev.map((p) => p.id));
+            const merged = [...prev, ...items.filter((i) => !seen.has(i.id))];
+            setHasMore(
+              Number.isFinite(totalCount) ? merged.length < totalCount : items.length === PAGE_SIZE,
+            );
+            return merged;
+          });
+          setPage(nextPage);
+        }
+      } catch {
+        // Keep existing cached items visible on transient errors.
+      } finally {
+        if (seq === requestSeqRef.current) {
+          setIsInitialLoading(false);
+          setIsRefreshing(false);
+        }
+        loadingMoreRef.current = false;
+        setIsLoadingMore(false);
+      }
+    },
+    [],
+  );
 
   useFocusEffect(
     useCallback(() => {
-      loadListings();
-    }, [loadListings]),
+      loadCategories(false);
+      void loadListings(selectedCategoryId, 1, false);
+    }, [loadCategories, loadListings, selectedCategoryId]),
   );
+
+  const handleRefresh = useCallback(() => {
+    setIsRefreshing(true);
+    loadCategories(true);
+    void loadListings(selectedCategoryId, 1, true);
+  }, [loadCategories, loadListings, selectedCategoryId]);
+
+  const handleLoadMore = useCallback(() => {
+    if (loadingMoreRef.current || !hasMore || isInitialLoading || isRefreshing) return;
+    loadingMoreRef.current = true;
+    setIsLoadingMore(true);
+    void loadListings(selectedCategoryId, page + 1, false);
+  }, [hasMore, isInitialLoading, isRefreshing, loadListings, selectedCategoryId, page]);
 
   const allListings = useMemo(() => {
     const serverIds = new Set(serverListings.map((s) => s.id));
-    const uniqueCustom = customListings.filter((c) => !serverIds.has(c.id));
+    const uniqueCustom = customListings
+      .filter((c) => !serverIds.has(c.id))
+      .map((c) => ({ ...c, isFavorite: favorites.includes(c.id) }));
     return [...uniqueCustom, ...serverListings];
-  }, [customListings, serverListings]);
+  }, [customListings, serverListings, favorites]);
 
   const filteredListings = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -96,144 +328,76 @@ export const MarketplaceHomeScreen: React.FC = () => {
     });
   }, [allListings, searchQuery, selectedCategoryId, selectedFilter]);
 
-  const pendingFavorites = React.useRef(new Set<number>());
-  const handleToggleFavorite = async (id: number) => {
-    if (pendingFavorites.current.has(id)) return;
-    pendingFavorites.current.add(id);
-    try {
-      const result = await apiClient.post(ApiEndpoints.marketplace.toggleFavorite(id));
-      if (typeof result.data !== 'boolean') throw new Error('Refresh and try again.');
-      if (useMarketplaceStore.getState().isFavorite(id) !== result.data) toggleFavorite(id);
+  const pendingFavorites = useRef(new Set<number>());
+  const handleToggleFavorite = useCallback(
+    async (id: number) => {
+      if (pendingFavorites.current.has(id)) return;
+      pendingFavorites.current.add(id);
+
+      // Optimistic toggle so the heart feels instantaneous.
+      let previousState = false;
       setServerListings((items) =>
-        items.map((l) => (l.id === id ? { ...l, isFavorite: result.data } : l)),
+        items.map((l) => {
+          if (l.id === id) {
+            previousState = l.isFavorite;
+            return { ...l, isFavorite: !l.isFavorite };
+          }
+          return l;
+        }),
       );
-    } catch (error: any) {
-      Alert.alert('Could not update favourite', error.message);
-    } finally {
-      pendingFavorites.current.delete(id);
-    }
-  };
 
-  const getCategoryIcon = (name: string): keyof typeof MaterialIcons.glyphMap => {
-    switch (name) {
-      case 'Mobiles':
-        return 'phone-iphone';
-      case 'Vehicles':
-        return 'two-wheeler';
-      case 'Electronics':
-        return 'laptop-mac';
-      case 'Furniture':
-        return 'chair';
-      case 'Fashion':
-        return 'checkroom';
-      case 'Books':
-        return 'menu-book';
-      case 'Sports':
-        return 'fitness-center';
-      case 'Others':
-        return 'category';
-      default:
-        return 'grid-view';
-    }
-  };
+      try {
+        const result = await apiClient.post(ApiEndpoints.marketplace.toggleFavorite(id));
+        if (typeof result.data !== 'boolean') throw new Error('Refresh and try again.');
+        if (useMarketplaceStore.getState().isFavorite(id) !== result.data) toggleFavorite(id);
+        setServerListings((items) =>
+          items.map((l) => (l.id === id ? { ...l, isFavorite: result.data } : l)),
+        );
+      } catch (error: any) {
+        setServerListings((items) =>
+          items.map((l) => (l.id === id ? { ...l, isFavorite: previousState } : l)),
+        );
+        Alert.alert('Could not update favourite', error.message);
+      } finally {
+        pendingFavorites.current.delete(id);
+      }
+    },
+    [toggleFavorite],
+  );
 
-  const getConditionColor = (cond: string) => {
-    switch (cond?.toUpperCase()) {
-      case 'NEW':
-        return '#2563EB';
-      case 'LIKE_NEW':
-        return '#10B981';
-      case 'USED':
-        return '#D97706';
-      default:
-        return theme.textSecondary;
-    }
-  };
+  const handleOpenDetail = useCallback(
+    (item: ListingSummary) => {
+      navigation.navigate('ListingDetail', {
+        listingId: String(item.id),
+        preview: {
+          title: item.title,
+          price: item.price,
+          condition: item.condition,
+          location: item.location,
+          primaryImageUrl: item.primaryImageUrl,
+          categoryId: item.categoryId,
+          categoryName: item.categoryName,
+          imageCount: item.imageCount,
+          viewCount: item.viewCount,
+          isFavorite: item.isFavorite,
+          isFeatured: item.isFeatured,
+        },
+      });
+    },
+    [navigation],
+  );
 
-  const formatConditionText = (cond: string) => {
-    switch (cond?.toUpperCase()) {
-      case 'LIKE_NEW':
-        return 'LIKE NEW';
-      case 'NEW':
-        return 'BRAND NEW';
-      case 'USED':
-        return 'GENTLY USED';
-      default:
-        return cond;
-    }
-  };
-
-  const renderProductCard = ({ item }: { item: ListingSummary }) => {
-    const isFav = serverListings.includes(item) ? item.isFavorite : favorites.includes(item.id);
-    const condColor = getConditionColor(item.condition);
-
-    return (
-      <TouchableOpacity
-        activeOpacity={0.88}
-        style={[
-          styles.productCard,
-          { backgroundColor: theme.card, borderColor: theme.cardBorder },
-          item.isFeatured && { borderColor: '#D97706' },
-          AppShadows.subtle,
-        ]}
-        onPress={() => navigation.navigate('ListingDetail', { listingId: String(item.id) })}
-      >
-        <View style={styles.imageWrapper}>
-          {absoluteImageUrl(item.primaryImageUrl || '') ? (
-            <Image
-              source={{ uri: absoluteImageUrl(item.primaryImageUrl || '')! }}
-              style={styles.productImage}
-              resizeMode="cover"
-            />
-          ) : (
-            <View style={[styles.productImage, { backgroundColor: theme.chipBg }]}>
-              <MaterialIcons name="image-not-supported" size={28} color={theme.textTertiary} />
-            </View>
-          )}
-
-          {item.isFeatured && (
-            <View style={styles.featuredRibbon}>
-              <Text style={styles.featuredRibbonText}>FEATURED</Text>
-            </View>
-          )}
-
-          <TouchableOpacity
-            style={styles.heartButton}
-            onPress={() => handleToggleFavorite(item.id)}
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          >
-            <MaterialIcons
-              name={isFav ? 'favorite' : 'favorite-border'}
-              size={17}
-              color={isFav ? '#EF4444' : '#FFFFFF'}
-            />
-          </TouchableOpacity>
-
-          <View style={[styles.conditionBadge, { backgroundColor: `${condColor}20` }]}>
-            <Text style={[styles.conditionBadgeText, { color: condColor }]}>
-              {formatConditionText(item.condition)}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.cardContent}>
-          <Text style={[styles.productPrice, { color: theme.primary }]}>
-            ₹{Number.isFinite(Number(item.price)) ? Number(item.price).toFixed(0) : '0'}
-          </Text>
-          <Text numberOfLines={2} style={[styles.productTitle, { color: theme.textPrimary }]}>
-            {item.title}
-          </Text>
-
-          <View style={styles.locationRow}>
-            <MaterialIcons name="location-on" size={12} color={theme.textTertiary} />
-            <Text numberOfLines={1} style={[styles.locationText, { color: theme.textTertiary }]}>
-              {item.location || 'Local Area'}
-            </Text>
-          </View>
-        </View>
-      </TouchableOpacity>
-    );
-  };
+  const renderProductCard = useCallback(
+    ({ item }: { item: ListingSummary }) => (
+      <ProductCard
+        item={item}
+        theme={theme}
+        onPress={handleOpenDetail}
+        onToggleFavorite={handleToggleFavorite}
+      />
+    ),
+    [theme, handleOpenDetail, handleToggleFavorite],
+  );
 
   return (
     <SafeAreaView
@@ -379,36 +543,78 @@ export const MarketplaceHomeScreen: React.FC = () => {
       </View>
 
       {/* Product Grid */}
-      <FlatList
-        data={filteredListings}
-        keyExtractor={(item) => String(item.id)}
-        numColumns={2}
-        columnWrapperStyle={styles.gridRow}
-        contentContainerStyle={styles.gridContent}
-        renderItem={renderProductCard}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <View style={styles.emptyContainer}>
-            <View style={[styles.emptyIconCircle, { backgroundColor: theme.chipBg }]}>
-              <MaterialIcons name="search-off" size={44} color={theme.textTertiary} />
-            </View>
-            <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No items found</Text>
-            <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
-              Try changing keywords or clearing the category filter.
-            </Text>
-            <TouchableOpacity
-              style={[styles.resetButton, { backgroundColor: theme.primary }]}
-              onPress={() => {
-                setSearchQuery('');
-                setSelectedCategoryId(0);
-                setSelectedFilter('All');
-              }}
+      {isInitialLoading && allListings.length === 0 ? (
+        <View style={styles.skeletonGrid}>
+          {SKELETON_ITEMS.map((k) => (
+            <View
+              key={k}
+              style={[
+                styles.productCard,
+                { backgroundColor: theme.card, borderColor: theme.cardBorder },
+              ]}
             >
-              <Text style={styles.resetButtonText}>Reset All Filters</Text>
-            </TouchableOpacity>
-          </View>
-        }
-      />
+              <View style={[styles.imageWrapper, { backgroundColor: theme.chipBg }]} />
+              <View style={styles.cardContent}>
+                <View style={[styles.skeletonLine, { width: '42%', backgroundColor: theme.chipBg }]} />
+                <View style={[styles.skeletonLine, { width: '88%', backgroundColor: theme.chipBg }]} />
+                <View style={[styles.skeletonLine, { width: '60%', backgroundColor: theme.chipBg }]} />
+              </View>
+            </View>
+          ))}
+        </View>
+      ) : (
+        <FlatList
+          data={filteredListings}
+          keyExtractor={(item) => String(item.id)}
+          numColumns={2}
+          columnWrapperStyle={styles.gridRow}
+          contentContainerStyle={styles.gridContent}
+          renderItem={renderProductCard}
+          showsVerticalScrollIndicator={false}
+          initialNumToRender={6}
+          maxToRenderPerBatch={6}
+          windowSize={5}
+          removeClippedSubviews={Platform.OS === 'android'}
+          onEndReached={handleLoadMore}
+          onEndReachedThreshold={0.4}
+          refreshControl={
+            <RefreshControl
+              refreshing={isRefreshing}
+              onRefresh={handleRefresh}
+              tintColor={theme.primary}
+              colors={[theme.primary]}
+            />
+          }
+          ListFooterComponent={
+            isLoadingMore ? (
+              <View style={styles.footerLoader}>
+                <ActivityIndicator size="small" color={theme.primary} />
+              </View>
+            ) : null
+          }
+          ListEmptyComponent={
+            <View style={styles.emptyContainer}>
+              <View style={[styles.emptyIconCircle, { backgroundColor: theme.chipBg }]}>
+                <MaterialIcons name="search-off" size={44} color={theme.textTertiary} />
+              </View>
+              <Text style={[styles.emptyTitle, { color: theme.textPrimary }]}>No items found</Text>
+              <Text style={[styles.emptySubtitle, { color: theme.textSecondary }]}>
+                Try changing keywords or clearing the category filter.
+              </Text>
+              <TouchableOpacity
+                style={[styles.resetButton, { backgroundColor: theme.primary }]}
+                onPress={() => {
+                  setSearchQuery('');
+                  setSelectedCategoryId(0);
+                  setSelectedFilter('All');
+                }}
+              >
+                <Text style={styles.resetButtonText}>Reset All Filters</Text>
+              </TouchableOpacity>
+            </View>
+          }
+        />
+      )}
 
       {/* Sell Item FAB */}
       <TouchableOpacity
@@ -593,6 +799,43 @@ const styles = StyleSheet.create({
   },
   locationText: {
     fontSize: 11,
+  },
+  timeText: {
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  photoCountBadge: {
+    position: 'absolute',
+    bottom: 8,
+    right: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: AppRadius.xs,
+    backgroundColor: 'rgba(0,0,0,0.62)',
+  },
+  photoCountText: {
+    color: '#FFFFFF',
+    fontSize: 9,
+    fontWeight: '800',
+  },
+  skeletonGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
+    paddingHorizontal: AppSpacing.lg,
+    paddingTop: AppSpacing.xs,
+  },
+  skeletonLine: {
+    height: 11,
+    borderRadius: 5,
+    marginBottom: 8,
+  },
+  footerLoader: {
+    paddingVertical: 16,
+    alignItems: 'center',
   },
   emptyContainer: {
     alignItems: 'center',

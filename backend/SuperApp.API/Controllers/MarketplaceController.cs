@@ -19,15 +19,18 @@ public class MarketplaceController : ControllerBase
     private readonly AppDbContext _db;
     private readonly IHubContext<ChatHub>? _chatHub;
     private readonly INotificationService? _notificationService;
+    private readonly BackgroundWorkQueue? _workQueue;
 
     public MarketplaceController(
         AppDbContext db,
         IHubContext<ChatHub>? chatHub = null,
-        INotificationService? notificationService = null)
+        INotificationService? notificationService = null,
+        BackgroundWorkQueue? workQueue = null)
     {
         _db = db;
         _chatHub = chatHub;
         _notificationService = notificationService;
+        _workQueue = workQueue;
     }
 
     private long? GetCurrentUserId()
@@ -91,14 +94,9 @@ public class MarketplaceController : ControllerBase
         pageSize = Math.Clamp(pageSize, 1, 100);
 
         var currentUserId = GetCurrentUserId();
-        var userFavorites = currentUserId.HasValue
-            ? await _db.Favorites.Where(f => f.UserId == currentUserId.Value).Select(f => f.ListingId).ToListAsync()
-            : new List<long>();
 
         var query = _db.MarketplaceListings
             .AsNoTracking()
-            .Include(l => l.Category)
-            .Include(l => l.Images)
             .Where(l => l.IsActive && l.Status == ListingStatus.Active)
             .AsQueryable();
 
@@ -149,13 +147,14 @@ public class MarketplaceController : ControllerBase
                 Condition = l.Condition,
                 Location = l.Location,
                 PrimaryImageUrl = l.Images.OrderBy(i => i.SortOrder).Select(i => i.ImageUrl).FirstOrDefault(),
+                ImageCount = l.Images.Count,
                 IsFeatured = l.IsFeatured,
                 ViewCount = l.ViewCount,
                 Status = l.Status,
                 CreatedAt = l.CreatedAt,
                 CategoryId = l.CategoryId,
                 CategoryName = l.Category != null ? l.Category.Name : string.Empty,
-                IsFavorite = userFavorites.Contains(l.Id)
+                IsFavorite = currentUserId.HasValue && _db.Favorites.Any(f => f.UserId == currentUserId.Value && f.ListingId == l.Id)
             })
             .ToListAsync();
 
@@ -179,45 +178,60 @@ public class MarketplaceController : ControllerBase
     {
         var currentUserId = GetCurrentUserId();
 
-        var listing = await _db.MarketplaceListings
-            .Include(l => l.Category)
-            .Include(l => l.Images)
-            .Include(l => l.User)
-            .FirstOrDefaultAsync(l => l.Id == id && l.IsActive);
+        var dto = await _db.MarketplaceListings
+            .AsNoTracking()
+            .Where(l => l.Id == id && l.IsActive)
+            .Select(l => new ListingDetailDto
+            {
+                Id = l.Id,
+                Title = l.Title,
+                Description = l.Description,
+                Price = l.Price,
+                Condition = l.Condition,
+                Location = l.Location,
+                Latitude = l.Latitude,
+                Longitude = l.Longitude,
+                Status = l.Status,
+                IsFeatured = l.IsFeatured,
+                ViewCount = l.ViewCount + 1,
+                CreatedAt = l.CreatedAt,
+                CategoryId = l.CategoryId,
+                CategoryName = l.Category != null ? l.Category.Name : string.Empty,
+                SellerId = l.UserId,
+                SellerName = l.User != null && l.User.FullName != null ? l.User.FullName.Trim() : string.Empty,
+                SellerPhone = l.User != null && !string.IsNullOrWhiteSpace(l.User.MobileNumber) ? l.User.MobileNumber.Trim() : null,
+                SellerAvatar = l.User != null ? l.User.ProfileImageUrl : null,
+                SellerJoinedAt = l.User != null ? l.User.CreatedAt : null,
+                IsFavorite = currentUserId.HasValue && _db.Favorites.Any(f => f.UserId == currentUserId.Value && f.ListingId == l.Id),
+                Images = l.Images.OrderBy(i => i.SortOrder).Select(i => i.ImageUrl).Where(u => !string.IsNullOrWhiteSpace(u)).ToList()
+            })
+            .FirstOrDefaultAsync();
 
-        if (listing == null)
+        if (dto == null)
             return NotFound(ApiResponse<ListingDetailDto>.Fail("Listing not found"));
 
-        // Increment view count
-        listing.ViewCount++;
-        await _db.SaveChangesAsync();
-
-        var isFavorite = currentUserId.HasValue && await _db.Favorites.AnyAsync(f => f.UserId == currentUserId.Value && f.ListingId == id);
-
-        var dto = new ListingDetailDto
+        try
         {
-            Id = listing.Id,
-            Title = listing.Title,
-            Description = listing.Description,
-            Price = listing.Price,
-            Condition = listing.Condition,
-            Location = listing.Location,
-            Latitude = listing.Latitude,
-            Longitude = listing.Longitude,
-            Status = listing.Status,
-            IsFeatured = listing.IsFeatured,
-            ViewCount = listing.ViewCount,
-            CreatedAt = listing.CreatedAt,
-            CategoryId = listing.CategoryId,
-            CategoryName = listing.Category?.Name ?? string.Empty,
-            SellerId = listing.UserId,
-            SellerName = listing.User?.FullName?.Trim() ?? string.Empty,
-            SellerPhone = string.IsNullOrWhiteSpace(listing.User?.MobileNumber) ? null : listing.User!.MobileNumber.Trim(),
-            SellerAvatar = listing.User?.ProfileImageUrl,
-            SellerJoinedAt = listing.User?.CreatedAt,
-            IsFavorite = isFavorite,
-            Images = listing.Images.OrderBy(i => i.SortOrder).Select(i => i.ImageUrl).Where(u => !string.IsNullOrWhiteSpace(u)).ToList()
-        };
+            if (_db.Database.IsRelational())
+            {
+                await _db.MarketplaceListings
+                    .Where(l => l.Id == id && l.IsActive)
+                    .ExecuteUpdateAsync(s => s.SetProperty(l => l.ViewCount, l => l.ViewCount + 1));
+            }
+            else
+            {
+                var entity = await _db.MarketplaceListings.FirstOrDefaultAsync(l => l.Id == id && l.IsActive);
+                if (entity != null)
+                {
+                    entity.ViewCount++;
+                    await _db.SaveChangesAsync();
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[MarketplaceController] ViewCount update skipped for listing {id}: {ex.Message}");
+        }
 
         return Ok(ApiResponse<ListingDetailDto>.Ok(dto));
     }
@@ -399,6 +413,7 @@ public class MarketplaceController : ControllerBase
                     }
                 }
 
+                var validImageCount = request.ImageUrls?.Count(u => !string.IsNullOrWhiteSpace(u)) ?? 0;
                 var dto = new ListingSummaryDto
                 {
                     Id = newListing.Id,
@@ -407,6 +422,7 @@ public class MarketplaceController : ControllerBase
                     Condition = newListing.Condition,
                     Location = newListing.Location,
                     PrimaryImageUrl = request.ImageUrls?.FirstOrDefault(u => !string.IsNullOrWhiteSpace(u)),
+                    ImageCount = validImageCount,
                     IsFeatured = newListing.IsFeatured,
                     ViewCount = 0,
                     Status = newListing.Status,
@@ -431,16 +447,49 @@ public class MarketplaceController : ControllerBase
                     };
                     _db.Notifications.Add(notification);
                     await _db.SaveChangesAsync();
-                    if (_notificationService != null) await _notificationService.SendSavedNotificationAsync(notification);
 
-                    // Await the scoped notifier; fire-and-forget used a disposed DbContext.
-                    // Only the seller receives the seller confirmation; everyone else receives the listing.
-                    if (_notificationService != null && newListing.Status == ListingStatus.Active && newListing.IsActive)
+                    var shouldBroadcast = newListing.Status == ListingStatus.Active && newListing.IsActive;
+                    var listingId = newListing.Id;
+                    var listingTitle = newListing.Title;
+                    var listingPrice = newListing.Price;
+                    var savedNotificationId = notification.Id;
+
+                    if (_workQueue != null)
                     {
-                        await _notificationService.SendBroadcastNotificationAsync(
-                            "New Bazaar listing!",
-                            $"{newListing.Title} is now available for ₹{newListing.Price:F0}. Tap to view.",
-                            "MARKETPLACE_NEW_LISTING", referenceId: newListing.Id.ToString(), excludeUserId: userId);
+                        // Dispatch FCM pushes on a fresh DI scope so listing publish responds immediately.
+                        _workQueue.TryEnqueue(async (sp, ct) =>
+                        {
+                            var scopedNotifier = sp.GetService<INotificationService>();
+                            if (scopedNotifier == null) return;
+                            var scopedDb = sp.GetRequiredService<AppDbContext>();
+                            var saved = await scopedDb.Notifications.AsNoTracking()
+                                .FirstOrDefaultAsync(n => n.Id == savedNotificationId, ct);
+                            if (saved != null)
+                                await scopedNotifier.SendSavedNotificationAsync(saved);
+
+                            if (shouldBroadcast)
+                            {
+                                await scopedNotifier.SendBroadcastNotificationAsync(
+                                    "New Bazaar listing!",
+                                    $"{listingTitle} is now available for ₹{listingPrice:F0}. Tap to view.",
+                                    "MARKETPLACE_NEW_LISTING",
+                                    referenceId: listingId.ToString(),
+                                    excludeUserId: userId);
+                            }
+                        });
+                    }
+                    else if (_notificationService != null)
+                    {
+                        await _notificationService.SendSavedNotificationAsync(notification);
+                        if (shouldBroadcast)
+                        {
+                            await _notificationService.SendBroadcastNotificationAsync(
+                                "New Bazaar listing!",
+                                $"{listingTitle} is now available for ₹{listingPrice:F0}. Tap to view.",
+                                "MARKETPLACE_NEW_LISTING",
+                                referenceId: listingId.ToString(),
+                                excludeUserId: userId);
+                        }
                     }
                 }
                 catch (Exception ex)
@@ -483,7 +532,8 @@ public class MarketplaceController : ControllerBase
                     Price = listingToEdit.Price,
                     Condition = listingToEdit.Condition,
                     Location = listingToEdit.Location,
-                    PrimaryImageUrl = listingToEdit.Images.FirstOrDefault()?.ImageUrl,
+                    PrimaryImageUrl = listingToEdit.Images.OrderBy(i => i.SortOrder).Select(i => i.ImageUrl).FirstOrDefault(),
+                    ImageCount = listingToEdit.Images.Count,
                     IsFeatured = listingToEdit.IsFeatured,
                     ViewCount = listingToEdit.ViewCount,
                     Status = listingToEdit.Status,
@@ -647,8 +697,7 @@ public class MarketplaceController : ControllerBase
         var userId = currentUserId.Value;
 
         var listings = await _db.MarketplaceListings
-            .Include(l => l.Category)
-            .Include(l => l.Images)
+            .AsNoTracking()
             .Where(l => l.UserId == userId && l.IsActive)
             .OrderByDescending(l => l.CreatedAt)
             .Select(l => new ListingSummaryDto
@@ -659,6 +708,7 @@ public class MarketplaceController : ControllerBase
                 Condition = l.Condition,
                 Location = l.Location,
                 PrimaryImageUrl = l.Images.OrderBy(i => i.SortOrder).Select(i => i.ImageUrl).FirstOrDefault(),
+                ImageCount = l.Images.Count,
                 IsFeatured = l.IsFeatured,
                 ViewCount = l.ViewCount,
                 Status = l.Status,

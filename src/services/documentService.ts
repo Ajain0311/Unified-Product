@@ -18,12 +18,31 @@ function absoluteImageUrl(path: string): string {
   return `${origin}${path.startsWith('/') ? path : `/${path}`}`;
 }
 
+/**
+ * Returns the backend 300x300 JPEG thumbnail URL for document-backed images
+ * to keep list/grid feeds fast and memory-light. External URLs pass through unchanged.
+ */
+function thumbnailImageUrl(path: string): string {
+  if (!path) return path;
+  const abs = absoluteImageUrl(path);
+  return abs.replace(/(\/api\/documents\/[^/?#]+)\/image(?=$|[?#])/i, '$1/thumb');
+}
+
 class DocumentService {
-  async upload(uri: string, fileName = 'photo.jpg', assign?: 'profile'): Promise<StoredDocument> {
-    const manipResult = await ImageManipulator.manipulateAsync(uri, [{ resize: { width: 1200 } }], {
-      compress: 0.8,
-      format: ImageManipulator.SaveFormat.JPEG,
-    });
+  async upload(
+    uri: string,
+    fileName = 'photo.jpg',
+    assign?: 'profile',
+    maxWidth = 1200,
+  ): Promise<StoredDocument> {
+    const manipResult = await ImageManipulator.manipulateAsync(
+      uri,
+      [{ resize: { width: maxWidth } }],
+      {
+        compress: 0.72,
+        format: ImageManipulator.SaveFormat.JPEG,
+      },
+    );
 
     const form = new FormData();
     if (Platform.OS === 'web') {
@@ -54,4 +73,4 @@ class DocumentService {
 }
 
 export const documentService = new DocumentService();
-export { absoluteImageUrl };
+export { absoluteImageUrl, thumbnailImageUrl };

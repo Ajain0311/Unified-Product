@@ -16,6 +16,7 @@ public class ListingSummaryDto
     public string Condition { get; set; } = string.Empty;
     public string? Location { get; set; }
     public string? PrimaryImageUrl { get; set; }
+    public int ImageCount { get; set; }
     public bool IsFeatured { get; set; }
     public int ViewCount { get; set; }
     public string Status { get; set; } = string.Empty;

@@ -24,9 +24,10 @@ import { typography } from '../../theme/typography';
 import { spacing, AppRadius, AppShadows } from '../../theme/spacing';
 import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { documentService } from '../../services/documentService';
+import { documentService, thumbnailImageUrl } from '../../services/documentService';
 import { LocationService } from '../../services/locationService';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
+import { FullscreenImageViewerModal } from '../../components/marketplace/ListingImageGallery';
 import * as ImagePicker from 'expo-image-picker';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';
@@ -72,7 +73,9 @@ export const AddListingScreen: React.FC = () => {
   // Processing States
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
-  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [uploadingCount, setUploadingCount] = useState(0);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+  const isUploadingPhoto = uploadingCount > 0;
 
   React.useEffect(() => {
     let isMounted = true;
@@ -141,9 +144,8 @@ export const AddListingScreen: React.FC = () => {
                 selectionLimit: 5 - photos.length,
               });
               if (!result.canceled && result.assets?.length) {
-                for (const asset of result.assets) {
-                  await uploadPhoto(asset);
-                }
+                const selected = result.assets.slice(0, Math.max(0, 5 - photos.length));
+                await uploadPhotosBatch(selected);
               }
             } catch (galleryErr: any) {
               console.warn('[AddListing] Gallery launch error:', galleryErr?.message);
@@ -158,16 +160,46 @@ export const AddListingScreen: React.FC = () => {
     }
   };
 
-  const uploadPhoto = async (asset: any) => {
-    setIsUploadingPhoto(true);
+  const uploadPhoto = async (asset: any, suppressAlert = false): Promise<boolean> => {
+    setUploadingCount((c) => c + 1);
     try {
       const stored = await documentService.upload(asset.uri, asset.fileName || 'photo.jpg');
-      setPhotos((current) => [...current, stored.imageUrl]);
+      setPhotos((current) => (current.length >= 5 ? current : [...current, stored.imageUrl]));
+      return true;
     } catch (err: any) {
-      Alert.alert('Upload failed', err?.message || 'Could not store the photo');
+      if (!suppressAlert) {
+        Alert.alert('Upload failed', err?.message || 'Could not store the photo');
+      }
+      return false;
     } finally {
-      setIsUploadingPhoto(false);
+      setUploadingCount((c) => Math.max(0, c - 1));
     }
+  };
+
+  // Upload selected photos concurrently (max 3 in flight) for much faster multi-photo posting.
+  const uploadPhotosBatch = async (assets: any[]) => {
+    if (assets.length === 0) return;
+    let failedCount = 0;
+    const concurrency = 3;
+    for (let i = 0; i < assets.length; i += concurrency) {
+      const chunk = assets.slice(i, i + concurrency);
+      const results = await Promise.all(chunk.map((asset) => uploadPhoto(asset, true)));
+      failedCount += results.filter((ok) => !ok).length;
+    }
+    if (failedCount > 0) {
+      Alert.alert(
+        'Some photos failed',
+        `${failedCount} photo${failedCount > 1 ? 's' : ''} could not be uploaded. Please retry.`,
+      );
+    }
+  };
+
+  const handleSetCoverPhoto = (index: number) => {
+    if (index <= 0 || index >= photos.length) return;
+    setPhotos((current) => {
+      const picked = current[index];
+      return [picked, ...current.filter((_, idx) => idx !== index)];
+    });
   };
 
   const handleRemovePhoto = (index: number) => {
@@ -286,6 +318,7 @@ export const AddListingScreen: React.FC = () => {
       condition: serverListing.condition || selectedCondition,
       location: serverListing.location || location.trim(),
       primaryImageUrl: serverListing.primaryImageUrl || photos[0],
+      imageCount: photos.length,
       isFeatured: Boolean(serverListing.isFeatured),
       viewCount: serverListing.viewCount ?? 0,
       createdAt: serverListing.createdAt || new Date().toISOString(),
@@ -469,14 +502,29 @@ export const AddListingScreen: React.FC = () => {
               <View style={styles.photosGrid}>
                 {photos.map((url, idx) => (
                   <View
-                    key={idx}
+                    key={`${idx}-${url}`}
                     style={[styles.photoCard, { borderColor: theme.cardBorder }, AppShadows.subtle]}
                   >
-                    <Image source={{ uri: url }} style={styles.photoImg} />
-                    {idx === 0 && (
+                    <TouchableOpacity
+                      style={StyleSheet.absoluteFill}
+                      activeOpacity={0.88}
+                      onPress={() => setPreviewIndex(idx)}
+                      accessibilityLabel={`Preview photo ${idx + 1} fullscreen`}
+                    >
+                      <Image source={{ uri: thumbnailImageUrl(url) }} style={styles.photoImg} />
+                    </TouchableOpacity>
+                    {idx === 0 ? (
                       <View style={styles.coverBadge}>
                         <Text style={styles.coverBadgeText}>COVER</Text>
                       </View>
+                    ) : (
+                      <TouchableOpacity
+                        style={styles.makeCoverBadge}
+                        onPress={() => handleSetCoverPhoto(idx)}
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      >
+                        <Text style={styles.coverBadgeText}>SET COVER</Text>
+                      </TouchableOpacity>
                     )}
                     <TouchableOpacity
                       style={styles.deletePhotoBtn}
@@ -498,7 +546,12 @@ export const AddListingScreen: React.FC = () => {
                     activeOpacity={0.75}
                   >
                     {isUploadingPhoto ? (
-                      <ActivityIndicator size="small" color={theme.primary} />
+                      <>
+                        <ActivityIndicator size="small" color={theme.primary} />
+                        <Text style={[styles.addPhotoSub, { color: theme.primary }]}>
+                          Uploading {uploadingCount}...
+                        </Text>
+                      </>
                     ) : (
                       <>
                         <View
@@ -784,7 +837,10 @@ export const AddListingScreen: React.FC = () => {
                 ]}
               >
                 {photos[0] ? (
-                  <Image source={{ uri: photos[0] }} style={styles.previewImage} />
+                  <Image
+                    source={{ uri: thumbnailImageUrl(photos[0]) }}
+                    style={styles.previewImage}
+                  />
                 ) : null}
                 <View style={styles.previewMeta}>
                   <Text style={[styles.previewPrice, { color: theme.primary }]}>
@@ -851,6 +907,14 @@ export const AddListingScreen: React.FC = () => {
           )}
         </ScrollView>
       </FormKeyboardAvoid>
+
+      <FullscreenImageViewerModal
+        visible={previewIndex !== null}
+        images={photos}
+        initialIndex={previewIndex ?? 0}
+        title={title.trim() || 'Uploaded Photos'}
+        onClose={() => setPreviewIndex(null)}
+      />
     </SafeAreaView>
   );
 };
@@ -956,8 +1020,17 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
       position: 'absolute',
       bottom: 4,
       left: 4,
-      backgroundColor: 'rgba(0,0,0,0.7)',
+      backgroundColor: 'rgba(0,0,0,0.72)',
       paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderRadius: 4,
+    },
+    makeCoverBadge: {
+      position: 'absolute',
+      bottom: 4,
+      left: 4,
+      backgroundColor: 'rgba(37,99,235,0.85)',
+      paddingHorizontal: 5,
       paddingVertical: 2,
       borderRadius: 4,
     },

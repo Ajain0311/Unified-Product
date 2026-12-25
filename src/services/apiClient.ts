@@ -62,6 +62,12 @@ const CACHEABLE_PREFIXES: Record<string, number> = {
   addresses: 30000,
 };
 
+// Exact-path caches avoid accidentally caching private sub-routes (e.g. /marketplace/conversations).
+const CACHEABLE_EXACT_PATHS: Record<string, number> = {
+  marketplace: 30000,
+  'marketplace/categories': 120000,
+};
+
 class ApiClient {
   private client: AxiosInstance;
   private onUnauthorizedCallback: (() => void) | null = null;
@@ -328,19 +334,19 @@ class ApiClient {
         const data = response.data;
 
         // Auto-cache common read feeds
-        for (const [prefix, ttl] of Object.entries(CACHEABLE_PREFIXES)) {
-          if (
-            !isNoCache &&
-            generation === this.generation &&
-            url
-              .replace(/^\/api\//, '/')
-              .split('?')[0]
-              .split('/')
-              .filter(Boolean)[0] === prefix
-          ) {
+        if (!isNoCache && generation === this.generation) {
+          const segments = url
+            .replace(/^\/api\//, '/')
+            .split('?')[0]
+            .split('/')
+            .filter(Boolean);
+          const exactPath = segments.join('/');
+          const ttl =
+            CACHEABLE_EXACT_PATHS[exactPath] ??
+            (segments[0] ? CACHEABLE_PREFIXES[segments[0]] : undefined);
+          if (ttl) {
             if (this.cache.size >= 100) this.cache.delete(this.cache.keys().next().value!);
             this.cache.set(cacheKey, { data, timestamp: Date.now(), ttlMs: ttl });
-            break;
           }
         }
 

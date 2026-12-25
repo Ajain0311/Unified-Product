@@ -6,8 +6,6 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
-  Image,
-  Dimensions,
   StatusBar,
   Modal,
   TextInput,
@@ -28,13 +26,15 @@ import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
+import {
+  ListingImageCarousel,
+  FullscreenImageViewerModal,
+} from '../../components/marketplace/ListingImageGallery';
 import { useAuthStore } from '../../store/authStore';
 import { useAuthModalStore } from '../../store/authModalStore';
 import { useAppTheme, ThemePalette } from '../../theme/themeStore';
 import { isAuthenticationError } from '../../utils/authErrors';
-import { absoluteImageUrl } from '../../services/documentService';
-
-const { width } = Dimensions.get('window');
+import { absoluteImageUrl, thumbnailImageUrl } from '../../services/documentService';
 
 function sanitizeDialNumber(raw: string): string | null {
   const trimmed = raw.trim();
@@ -89,18 +89,24 @@ export const ListingDetailScreen: React.FC = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ListingDetail'>>();
   const listingId = route.params?.listingId;
+  const preview = route.params?.preview;
   const { theme, isDark } = useAppTheme();
   const styles = React.useMemo(() => createStyles(theme, isDark), [theme, isDark]);
 
-  const { favorites, toggleFavorite } = useMarketplaceStore();
+  const { toggleFavorite } = useMarketplaceStore();
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
+  const [viewerVisible, setViewerVisible] = useState(false);
   const [showOfferModal, setShowOfferModal] = useState(false);
   const [showContactModal, setShowContactModal] = useState(false);
   const [showReportModal, setShowReportModal] = useState(false);
   const [reportReason, setReportReason] = useState('SPAM');
   const [reportDetails, setReportDetails] = useState('');
   const [isSubmittingReport, setIsSubmittingReport] = useState(false);
-  const [offerPrice, setOfferPrice] = useState('');
+  const [offerPrice, setOfferPrice] = useState(() =>
+    preview && Number.isFinite(Number(preview.price)) && Number(preview.price) > 0
+      ? String(Math.round(Number(preview.price)))
+      : '',
+  );
   const [isSubmittingOffer, setIsSubmittingOffer] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
   const currentUser = useAuthStore((s) => s.user);
@@ -110,18 +116,50 @@ export const ListingDetailScreen: React.FC = () => {
   const idNum = listingId != null && listingId !== '' ? parseInt(String(listingId), 10) : NaN;
   const savingFavorite = React.useRef(false);
 
-  const [detail, setDetail] = useState<ListingDetail | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const previewCoverAbs = preview?.primaryImageUrl
+    ? absoluteImageUrl(preview.primaryImageUrl)
+    : '';
+  const previewCoverThumb = preview?.primaryImageUrl
+    ? thumbnailImageUrl(preview.primaryImageUrl)
+    : null;
+
+  const [detail, setDetail] = useState<ListingDetail | null>(() => {
+    if (!preview) return null;
+    return {
+      id: Number.isFinite(idNum) ? idNum : 0,
+      title: preview.title,
+      description: null,
+      price: Number(preview.price) || 0,
+      condition: preview.condition ?? '',
+      location: preview.location ?? null,
+      images: previewCoverAbs ? [previewCoverAbs] : [],
+      isFeatured: Boolean(preview.isFeatured),
+      viewCount: Number(preview.viewCount) || 0,
+      createdAt: '',
+      categoryId: Number(preview.categoryId) || 0,
+      categoryName: preview.categoryName ?? '',
+      sellerId: -1,
+      sellerName: '',
+      sellerPhone: null,
+      sellerJoinedAt: null,
+      isFavorite: Boolean(preview.isFavorite),
+    };
+  });
+  const [isLoading, setIsLoading] = useState(!preview);
+  const [isHydratingDetail, setIsHydratingDetail] = useState(Boolean(preview));
   const [error, setError] = useState<string | null>(null);
 
-  const fetchListing = useCallback(async () => {
+  const fetchListing = useCallback(async (showSpinner = false) => {
     if (!listingId) {
       setError('Listing id is missing');
       setIsLoading(false);
+      setIsHydratingDetail(false);
       return;
     }
-    setIsLoading(true);
-    setError(null);
+    if (showSpinner) {
+      setIsLoading(true);
+      setError(null);
+    }
     try {
       const res = await apiClient.get<any>(ApiEndpoints.marketplace.listingDetail(listingId));
       const data = res.data?.data || res.data;
@@ -189,7 +227,7 @@ export const ListingDetailScreen: React.FC = () => {
           sellerName: 'Local Seller',
           sellerPhone: null,
           sellerJoinedAt: null,
-          isFavorite: favorites.includes(localItem.id),
+          isFavorite: useMarketplaceStore.getState().favorites.includes(localItem.id),
         });
         setError(null);
       } else {
@@ -197,12 +235,13 @@ export const ListingDetailScreen: React.FC = () => {
       }
     } finally {
       setIsLoading(false);
+      setIsHydratingDetail(false);
     }
   }, [listingId, idNum]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void fetchListing();
+      void fetchListing(false);
     }, 0);
     return () => clearTimeout(timer);
   }, [fetchListing]);
@@ -387,7 +426,7 @@ export const ListingDetailScreen: React.FC = () => {
         </Text>
         <TouchableOpacity
           style={[styles.retryBtn, { backgroundColor: theme.primary }]}
-          onPress={fetchListing}
+          onPress={() => void fetchListing(true)}
         >
           <Text style={styles.retryBtnText}>Retry</Text>
         </TouchableOpacity>
@@ -410,33 +449,20 @@ export const ListingDetailScreen: React.FC = () => {
         contentContainerStyle={[styles.scrollContent, { backgroundColor: theme.background }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Photo Carousel */}
-        <View style={styles.carouselContainer}>
-          {detail.images.length > 0 ? (
-            <ScrollView
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => {
-                const newIndex = Math.round(e.nativeEvent.contentOffset.x / width);
-                setActivePhotoIndex(newIndex);
-              }}
-            >
-              {detail.images.map((imgUrl, idx) => (
-                <Image
-                  key={idx}
-                  source={{ uri: imgUrl }}
-                  style={styles.carouselImage}
-                  resizeMode="cover"
-                />
-              ))}
-            </ScrollView>
-          ) : (
-            <View style={[styles.carouselImage, styles.carouselEmpty]}>
-              <MaterialIcons name="image-not-supported" size={48} color={theme.textTertiary} />
-              <Text style={styles.carouselEmptyText}>No photos</Text>
-            </View>
-          )}
+        {/* Photo Carousel (OLX-style swipe + thumbnails + tap to zoom) */}
+        <View style={styles.carouselWrapper}>
+          <ListingImageCarousel
+            images={detail.images}
+            fallbackThumb={previewCoverThumb}
+            height={320}
+            activeIndex={activePhotoIndex}
+            onIndexChange={setActivePhotoIndex}
+            onImagePress={(idx) => {
+              setActivePhotoIndex(idx);
+              setViewerVisible(true);
+            }}
+            theme={theme}
+          />
 
           {/* Floating Top Nav Buttons */}
           <View style={styles.floatingTopBar}>
@@ -478,18 +504,6 @@ export const ListingDetailScreen: React.FC = () => {
               </TouchableOpacity>
             </View>
           </View>
-
-          {/* Dot Indicators */}
-          {detail.images.length > 1 && (
-            <View style={styles.dotsContainer}>
-              {detail.images.map((_, idx) => (
-                <View
-                  key={idx}
-                  style={[styles.dot, idx === activePhotoIndex && styles.dotActive]}
-                />
-              ))}
-            </View>
-          )}
         </View>
 
         {/* Details Content */}
@@ -545,9 +559,18 @@ export const ListingDetailScreen: React.FC = () => {
               { backgroundColor: theme.card, borderColor: theme.cardBorder },
             ]}
           >
-            <Text style={[styles.descriptionText, { color: theme.textSecondary }]}>
-              {detail.description?.trim() ? detail.description : 'No description'}
-            </Text>
+            {isHydratingDetail && !detail.description ? (
+              <View style={styles.hydratingRow}>
+                <ActivityIndicator size="small" color={theme.primary} />
+                <Text style={[styles.descriptionText, { color: theme.textTertiary }]}>
+                  Loading description & more photos...
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.descriptionText, { color: theme.textSecondary }]}>
+                {detail.description?.trim() ? detail.description : 'No description'}
+              </Text>
+            )}
           </View>
 
           <View style={[styles.divider, { backgroundColor: theme.cardBorder }]} />
@@ -854,6 +877,17 @@ export const ListingDetailScreen: React.FC = () => {
           </View>
         </FormKeyboardAvoid>
       </Modal>
+      {/* Fullscreen OLX-style Image Viewer (swipe + pinch/double-tap zoom) */}
+      <FullscreenImageViewerModal
+        visible={viewerVisible}
+        images={detail.images}
+        initialIndex={activePhotoIndex}
+        title={detail.title}
+        onClose={(finalIndex) => {
+          setViewerVisible(false);
+          setActivePhotoIndex(finalIndex);
+        }}
+      />
     </SafeAreaView>
   );
 };
@@ -867,29 +901,17 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
     scrollContent: {
       paddingBottom: 110,
     },
-    carouselContainer: {
-      width: width,
-      height: 320,
-      backgroundColor: theme.surface,
+    carouselWrapper: {
       position: 'relative',
     },
-    carouselImage: {
-      width: width,
-      height: 320,
-    },
-    carouselEmpty: {
+    hydratingRow: {
+      flexDirection: 'row',
       alignItems: 'center',
-      justifyContent: 'center',
-      backgroundColor: theme.card,
       gap: 8,
-    },
-    carouselEmptyText: {
-      ...typography.caption,
-      color: theme.textTertiary,
     },
     floatingTopBar: {
       position: 'absolute',
-      top: 40,
+      top: 12,
       left: 16,
       right: 16,
       flexDirection: 'row',
@@ -907,25 +929,6 @@ const createStyles = (theme: ThemePalette, isDark: boolean) =>
     topRightActions: {
       flexDirection: 'row',
       gap: 10,
-    },
-    dotsContainer: {
-      position: 'absolute',
-      bottom: 16,
-      left: 0,
-      right: 0,
-      flexDirection: 'row',
-      justifyContent: 'center',
-      gap: 6,
-    },
-    dot: {
-      width: 6,
-      height: 6,
-      borderRadius: 3,
-      backgroundColor: 'rgba(255, 255, 255, 0.5)',
-    },
-    dotActive: {
-      width: 20,
-      backgroundColor: theme.primary,
     },
     contentBody: {
       padding: spacing.md,
