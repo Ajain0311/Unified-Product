@@ -13,8 +13,13 @@ export interface StoredDocument {
 
 function absoluteImageUrl(path: string): string {
   if (!path) return path;
-  if (path.startsWith('http://') || path.startsWith('https://')) return path;
   const origin = AppEnvironment.baseUrl.replace(/\/api\/?$/, '');
+  // Rewrite legacy dead Render document URLs to our own VM origin.
+  const renderMatch = path.match(/^https?:\/\/[^/]*onrender\.com(\/api\/documents\/.+)$/i);
+  if (renderMatch) {
+    return `${origin}${renderMatch[1]}`;
+  }
+  if (path.startsWith('http://') || path.startsWith('https://')) return path;
   return `${origin}${path.startsWith('/') ? path : `/${path}`}`;
 }
 

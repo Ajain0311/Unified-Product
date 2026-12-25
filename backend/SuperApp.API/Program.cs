@@ -828,6 +828,42 @@ END $$;");
             Console.WriteLine($"[Schema Check] role_applications grants: {ex.Message}");
         }
 
+        // Rewrite legacy Render document URLs to relative paths served directly by this VM.
+        try
+        {
+            db.Database.ExecuteSqlRaw(@"
+DO $$
+DECLARE
+    target RECORD;
+BEGIN
+    FOR target IN (
+        SELECT * FROM (VALUES
+            ('listing_images', 'image_url'),
+            ('banners', 'image_url'),
+            ('food_items', 'image_url'),
+            ('marketplace_categories', 'icon_url'),
+            ('notification_campaigns', 'image_url'),
+            ('restaurants', 'image_url'),
+            ('users', 'profile_image_url')
+        ) AS t(tbl, col)
+    ) LOOP
+        IF EXISTS (
+            SELECT 1 FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = target.tbl AND column_name = target.col
+        ) THEN
+            EXECUTE format(
+                'UPDATE %I SET %I = regexp_replace(%I, ''^https?://[^/]*onrender\.com/api/documents/'', ''/api/documents/'', ''i'') WHERE %I ILIKE ''%%onrender.com/api/documents/%%''',
+                target.tbl, target.col, target.col, target.col
+            );
+        END IF;
+    END LOOP;
+END $$;");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"[Data Cleanup] Render URL rewrite skipped: {ex.Message}");
+        }
+
         // Synchronize all PostgreSQL sequences with existing max table IDs to prevent identity collisions
         try
         {
