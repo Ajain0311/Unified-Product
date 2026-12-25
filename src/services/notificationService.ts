@@ -137,6 +137,35 @@ export class NotificationService {
       return;
     }
     try {
+      // v3 urgent channels use ALARM audio stream + PUBLIC lockscreen visibility
+      // so ride/food/hotel alerts ring loudly even when the screen is off or media is low.
+      const urgentV3Channels = [
+        ['ride-requests-v3', 'New ride requests (Loud Alarm)'],
+        ['kitchen-orders-v3', 'New kitchen orders (Loud Alarm)'],
+        ['hotel-bookings-v3', 'New hotel bookings (Loud Alarm)'],
+      ] as const;
+      for (const [id, name] of urgentV3Channels) {
+        await Notifications.setNotificationChannelAsync(id, {
+          name,
+          importance: Notifications.AndroidImportance.MAX,
+          sound: 'request_alert.wav',
+          audioAttributes: {
+            usage: Notifications.AndroidAudioUsage.ALARM,
+            contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+            flags: {
+              enforceAudibility: true,
+              requestHardwareAudioVideoSynchronization: false,
+            },
+          },
+          vibrationPattern: [0, 700, 250, 700, 250, 700, 250, 700],
+          lightColor: '#FF6B00',
+          enableLights: true,
+          enableVibrate: true,
+          showBadge: true,
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+        });
+      }
+      // Keep legacy v2 channels so already-queued alerts still render properly.
       const urgentChannels = [
         ['ride-requests-v2', 'New ride requests'],
         ['kitchen-orders-v2', 'New kitchen orders'],
@@ -151,7 +180,7 @@ export class NotificationService {
           lightColor: '#FF6B00',
           enableVibrate: true,
           showBadge: true,
-          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
+          lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
         });
       }
       await Notifications.setNotificationChannelAsync('default', {

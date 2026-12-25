@@ -46,10 +46,10 @@ public class PushNotificationDispatcherService : INotificationService
         var module = data == null ? "" : GetProperty(data, "module")?.ToString();
         return module switch
         {
-            "RIDE_REQUEST" => ("ride-requests-v2", true, true, 300),
-            "FOOD_REQUEST" => ("kitchen-orders-v2", true, true, 900),
-            "HOTEL_REQUEST" => ("hotel-bookings-v2", true, true, 3600),
-            "FOOD_DELIVERY_REQUEST" => ("kitchen-orders-v2", true, true, 300),
+            "RIDE_REQUEST" => ("ride-requests-v3", true, true, 300),
+            "FOOD_REQUEST" => ("kitchen-orders-v3", true, true, 900),
+            "HOTEL_REQUEST" => ("hotel-bookings-v3", true, true, 3600),
+            "FOOD_DELIVERY_REQUEST" => ("kitchen-orders-v3", true, true, 300),
             // High priority wakes closed/Doze Android devices without the urgent siren sound.
             "MARKETPLACE" or "MARKETPLACE_NEW_LISTING" or "MARKETPLACE_CHAT" => ("marketplace-updates-v2", true, false, 86400),
             _ => ("default", false, false, 86400)
@@ -492,7 +492,12 @@ public class PushNotificationDispatcherService : INotificationService
                             {
                                 sound = policy.UrgentSound ? "request_alert" : "default",
                                 channel_id = policy.Channel,
-                                visibility = "PRIVATE"
+                                notification_priority = policy.UrgentSound ? "PRIORITY_MAX" : "PRIORITY_HIGH",
+                                visibility = policy.UrgentSound ? "PUBLIC" : "PRIVATE",
+                                default_vibrate_timings = !policy.UrgentSound,
+                                vibrate_timings = policy.UrgentSound
+                                    ? new[] { "0.0s", "0.7s", "0.25s", "0.7s", "0.25s", "0.7s", "0.25s", "0.7s" }
+                                    : null
                             }
                         }
                     }
