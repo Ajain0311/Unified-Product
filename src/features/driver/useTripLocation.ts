@@ -5,6 +5,7 @@ import { driverService } from '../../services/driverService';
 import { locationService, type LocationCoordinates } from '../../services/locationService';
 import type { CaptainFix } from '../ride/captainMotion';
 import { haversineMeters, isValidLatLng } from '../ride/rideMapUtils';
+import { startTripBackgroundLocation, stopTripBackgroundLocation } from './tripLocationTask';
 
 /** Why the passenger cannot see this captain on their map. */
 export type LocationProblem = 'permission' | 'gps';
@@ -127,7 +128,10 @@ export function useTripLocation(rideId: number | null): TripLocation {
         });
         // The trip may have ended while the phone was getting ready.
         if (stopped) stop();
-        else stopWatching = stop;
+        else {
+          stopWatching = stop;
+          void startTripBackgroundLocation(rideId);
+        }
         heardAt = Date.now();
       } finally {
         starting = false;
@@ -146,6 +150,7 @@ export function useTripLocation(rideId: number | null): TripLocation {
     return () => {
       stopped = true;
       stopWatching?.();
+      void stopTripBackgroundLocation();
       clearInterval(timer);
       appState.remove();
     };

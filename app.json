@@ -2,7 +2,7 @@
   "expo": {
     "name": "RJ09 Sewa",
     "slug": "Unified-Product",
-    "version": "1.0.16",
+    "version": "1.0.17",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -24,7 +24,7 @@
     },
     "android": {
       "package": "com.zupify.app",
-      "versionCode": 20,
+      "versionCode": 21,
       "softwareKeyboardLayoutMode": "pan",
       "adaptiveIcon": {
         "backgroundColor": "#FA644E",
@@ -59,7 +59,8 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Allow RJ09 Sewa to use your location for rides, nearby services and delivery addresses."
+          "locationWhenInUsePermission": "Allow RJ09 Sewa to use your location for rides, nearby services and delivery addresses.",
+          "isAndroidForegroundServiceEnabled": true
         }
       ],
       [

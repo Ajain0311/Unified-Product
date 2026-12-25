@@ -3,6 +3,7 @@ import { registerRootComponent } from 'expo';
 import { enableScreens } from 'react-native-screens';
 
 import App from './App';
+import './src/features/driver/tripLocationTask';
 
 // On web, react-native-screens still passes deprecated props.pointerEvents.
 // Disabling native screens there removes the console noise without affecting iOS/Android.

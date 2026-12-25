@@ -26,6 +26,7 @@
     "expo-secure-store": "~57.0.4",
     "expo-splash-screen": "~57.0.11",
     "expo-status-bar": "~57.0.1",
+    "expo-task-manager": "~57.0.24",
     "expo-updates": "~57.0.27",
     "react": "19.2.3",
     "react-dom": "19.2.3",
