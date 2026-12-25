@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode';
 import './dispdata.css';
 
-const API_ORIGIN = 'https://api.rj09sewasuperapp.in';
+// Use same-origin /api so Nginx proxies directly without cross-origin CORS preflights.
+const API_ORIGIN = '';
 const API_BASE = `${API_ORIGIN}/api`;
 const TOKEN_KEY = 'rj09_dispdata_jwt';
 const THEME_KEY = 'rj09_dispdata_theme';
