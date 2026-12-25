@@ -18,7 +18,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { vendorService } from '../../services/vendorService';
-import { documentService, absoluteImageUrl } from '../../services/documentService';
+import { documentService, thumbnailImageUrl } from '../../services/documentService';
 import { ScreenBackButton } from '../../components/common/ScreenBackButton';
 import { FormKeyboardAvoid } from '../../components/common/FormKeyboardAvoid';
 import { colors } from '../../theme/colors';
@@ -338,7 +338,7 @@ export const VendorMenuScreen: React.FC = () => {
                     <View key={item.id} style={styles.dishCard}>
                       {item.imageUrl ? (
                         <Image
-                          source={{ uri: absoluteImageUrl(item.imageUrl) }}
+                          source={{ uri: thumbnailImageUrl(item.imageUrl) }}
                           style={styles.thumb}
                         />
                       ) : (
@@ -583,7 +583,7 @@ export const VendorMenuScreen: React.FC = () => {
                 </TouchableOpacity>
                 {form.imageUrl ? (
                   <Image
-                    source={{ uri: absoluteImageUrl(form.imageUrl) }}
+                    source={{ uri: thumbnailImageUrl(form.imageUrl) }}
                     style={styles.previewImage}
                   />
                 ) : null}

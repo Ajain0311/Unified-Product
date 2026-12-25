@@ -9,6 +9,7 @@ import {
   Image,
   ActivityIndicator,
   StatusBar,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -19,7 +20,7 @@ import { apiClient } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
 import { FoodCatalogItem } from '../../models/food';
 import { useFocusEffect } from '@react-navigation/native';
-import { absoluteImageUrl } from '../../services/documentService';
+import { thumbnailImageUrl } from '../../services/documentService';
 import { useCartStore } from '../../store/cartStore';
 import { useAppTheme } from '../../theme/themeStore';
 import { useLanguageStore } from '../../store/languageStore';
@@ -31,12 +32,12 @@ const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a
 
 export function resolveRestaurantImage(url?: string): string {
   if (!url || !url.trim()) return DEFAULT_RESTAURANT_IMAGE;
-  return absoluteImageUrl(url);
+  return thumbnailImageUrl(url);
 }
 
 function resolveDishImage(url?: string): string {
   if (!url || !url.trim()) return DEFAULT_DISH_IMAGE;
-  return absoluteImageUrl(url);
+  return thumbnailImageUrl(url);
 }
 
 interface FoodHomeScreenProps {
@@ -86,6 +87,7 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
 
   const [page, setPage] = useState(0);
   const [total, setTotal] = useState(0);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const request = React.useRef(0);
   const loadFoods = useCallback(
     async (next = 1) => {
@@ -125,7 +127,10 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
       } catch (e: any) {
         if (version === request.current) setLoadError(e.message || 'Could not load dishes.');
       } finally {
-        if (version === request.current) setIsLoading(false);
+        if (version === request.current) {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }
       }
     },
     [
@@ -208,7 +213,21 @@ export const FoodHomeScreen: React.FC<FoodHomeScreenProps> = ({ navigation }) =>
       style={[styles.safeArea, { backgroundColor: theme.background }]}
     >
       <StatusBar barStyle={isDark ? 'light-content' : 'dark-content'} />
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={isRefreshing}
+            onRefresh={() => {
+              setIsRefreshing(true);
+              void loadFoods(1);
+            }}
+            tintColor={theme.primary}
+            colors={[theme.primary]}
+          />
+        }
+      >
         {/* Top Location Bar */}
         <View style={styles.topBar}>
           <TouchableOpacity

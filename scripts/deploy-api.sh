@@ -82,8 +82,13 @@ if docker container inspect "$service" >/dev/null 2>&1; then
   fi
 fi
 
+mkdir -p /var/lib/zupify-dp-keys
+chown 1654:1654 /var/lib/zupify-dp-keys
+chmod 700 /var/lib/zupify-dp-keys
+
 if docker run -d --name "$service" --restart unless-stopped --network host \
     --env-file /etc/zupify/backend.env -e ASPNETCORE_URLS=http://0.0.0.0:8080 \
+    -v /var/lib/zupify-dp-keys:/home/app/.aspnet/DataProtection-Keys \
     -e "APP_VERSION=${tag:-rollback}" "${fcm_args[@]}" "$image" >/dev/null && health; then
   if [[ -n "$old_image" ]]; then
     printf '%s\n' "$old_image" > "$state/previous-image.tmp"

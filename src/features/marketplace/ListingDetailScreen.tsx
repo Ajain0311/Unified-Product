@@ -12,6 +12,7 @@ import {
   Alert,
   ActivityIndicator,
   Linking,
+  Share,
 } from 'react-native';
 import { MaterialIcons, Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
@@ -109,6 +110,14 @@ export const ListingDetailScreen: React.FC = () => {
   );
   const [isSubmittingOffer, setIsSubmittingOffer] = useState(false);
   const [isRemoving, setIsRemoving] = useState(false);
+  const [isMarkingSold, setIsMarkingSold] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [editTitle, setEditTitle] = useState('');
+  const [editPrice, setEditPrice] = useState('');
+  const [editLocation, setEditLocation] = useState('');
+  const [editDescription, setEditDescription] = useState('');
+  const [editCondition, setEditCondition] = useState('USED');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
   const currentUser = useAuthStore((s) => s.user);
   const currentUserId = currentUser?.id;
   const isAdmin = (currentUser?.roles || []).some((r) => String(r).toUpperCase() === 'ADMIN');
@@ -180,6 +189,7 @@ export const ListingDetailScreen: React.FC = () => {
           price: Number(data.price),
           condition: data.condition ?? '',
           location: data.location ?? null,
+          status: data.status ?? undefined,
           images,
           isFeatured: Boolean(data.isFeatured),
           viewCount: Number(data.viewCount) || 0,
@@ -317,6 +327,96 @@ export const ListingDetailScreen: React.FC = () => {
     }
 
     await submitOffer(price);
+  };
+
+  const handleShareListing = async () => {
+    if (!detail) return;
+    const priceText = Number.isFinite(detail.price) ? `₹${detail.price.toFixed(0)}` : '';
+    const locText = detail.location ? ` (${detail.location})` : '';
+    try {
+      await Share.share({
+        title: detail.title,
+        message: `${detail.title}${priceText ? ` — ${priceText}` : ''}${locText}\nCheck it out on RJ09 Sewa Bazaar!\nhttps://rj09sewasuperapp.in`,
+      });
+    } catch {
+      // User dismissed share sheet.
+    }
+  };
+
+  const openEditModal = () => {
+    if (!detail || !canRemoveListing) return;
+    setEditTitle(detail.title);
+    setEditPrice(Number.isFinite(detail.price) ? String(Math.round(detail.price)) : '');
+    setEditLocation(detail.location ?? '');
+    setEditDescription(detail.description ?? '');
+    setEditCondition(detail.condition || 'USED');
+    setShowEditModal(true);
+  };
+
+  const handleSaveEdit = async () => {
+    if (!detail || !canRemoveListing || isSavingEdit) return;
+    const trimmedTitle = editTitle.trim();
+    const numericPrice = Number(editPrice);
+    if (!trimmedTitle) {
+      Alert.alert('Title Required', 'Please enter a title for your listing.');
+      return;
+    }
+    if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
+      Alert.alert('Valid Price Required', 'Enter a valid price greater than zero.');
+      return;
+    }
+    setIsSavingEdit(true);
+    try {
+      await apiClient.post(ApiEndpoints.marketplace.manageListings, {
+        action: 'EDIT',
+        id: detail.id,
+        title: trimmedTitle,
+        price: numericPrice,
+        location: editLocation.trim() || detail.location || undefined,
+        description: editDescription.trim(),
+        condition: editCondition,
+      });
+      setDetail({
+        ...detail,
+        title: trimmedTitle,
+        price: numericPrice,
+        location: editLocation.trim() || detail.location,
+        description: editDescription.trim(),
+        condition: editCondition,
+      });
+      setShowEditModal(false);
+      Alert.alert('Saved', 'Your listing has been updated.');
+    } catch (err: any) {
+      Alert.alert('Update Failed', err?.message || 'Could not update listing.');
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleMarkSold = () => {
+    if (!detail || !canRemoveListing || isMarkingSold) return;
+    Alert.alert('Mark as Sold?', 'This will mark the item as SOLD in Bazaar.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Mark Sold',
+        onPress: async () => {
+          setIsMarkingSold(true);
+          try {
+            await apiClient.post(ApiEndpoints.marketplace.manageListings, {
+              action: 'STATUS',
+              id: detail.id,
+              status: 'SOLD',
+            });
+            setDetail({ ...detail, status: 'SOLD' });
+            Alert.alert('Updated', 'Listing marked as SOLD.');
+          } catch (err: any) {
+            Alert.alert('Could not mark sold', err?.message || 'Please check offers and retry.');
+          } finally {
+            setIsMarkingSold(false);
+          }
+        },
+      },
+    ]);
   };
 
   const handleRemoveListing = () => {
@@ -471,6 +571,14 @@ export const ListingDetailScreen: React.FC = () => {
             </TouchableOpacity>
 
             <View style={styles.topRightActions}>
+              <TouchableOpacity
+                style={styles.roundIconButton}
+                onPress={handleShareListing}
+                accessibilityLabel="Share listing"
+              >
+                <MaterialIcons name="share" size={19} color="#FFFFFF" />
+              </TouchableOpacity>
+
               {canRemoveListing ? (
                 <TouchableOpacity
                   style={styles.roundIconButton}
@@ -514,7 +622,9 @@ export const ListingDetailScreen: React.FC = () => {
               ₹{Number.isFinite(detail.price) ? detail.price.toFixed(0) : '—'}
             </Text>
             <View style={styles.negotiableBadge}>
-              <Text style={styles.negotiableText}>Negotiable</Text>
+              <Text style={styles.negotiableText}>
+                {detail.status?.toUpperCase() === 'SOLD' ? 'SOLD' : 'Negotiable'}
+              </Text>
             </View>
             <View style={styles.viewsWrapper}>
               <MaterialIcons name="visibility" size={14} color={theme.textTertiary} />
@@ -681,18 +791,128 @@ export const ListingDetailScreen: React.FC = () => {
           ]}
         >
           <TouchableOpacity
+            style={[styles.bottomContactBtn, { borderColor: theme.primary }]}
+            onPress={openEditModal}
+            disabled={isRemoving || isMarkingSold}
+          >
+            <Text style={[styles.bottomContactText, { color: theme.primary }]}>Edit</Text>
+          </TouchableOpacity>
+
+          {detail.status?.toUpperCase() !== 'SOLD' ? (
+            <TouchableOpacity
+              style={[styles.bottomOfferBtn, { flex: 1.4, backgroundColor: '#10B981' }]}
+              onPress={handleMarkSold}
+              disabled={isMarkingSold || isRemoving}
+            >
+              {isMarkingSold ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.bottomOfferText}>Mark Sold</Text>
+              )}
+            </TouchableOpacity>
+          ) : null}
+
+          <TouchableOpacity
             style={[styles.bottomOfferBtn, { flex: 1, backgroundColor: theme.error }]}
             onPress={handleRemoveListing}
-            disabled={isRemoving}
+            disabled={isRemoving || isMarkingSold}
           >
             {isRemoving ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
-              <Text style={styles.bottomOfferText}>Remove Listing</Text>
+              <Text style={styles.bottomOfferText}>Remove</Text>
             )}
           </TouchableOpacity>
         </View>
       ) : null}
+
+      {/* Edit Listing Modal (Owner / Admin) */}
+      <Modal visible={showEditModal} transparent animationType="slide">
+        <FormKeyboardAvoid>
+          <View style={styles.modalOverlay}>
+            <View style={[styles.modalContent, { backgroundColor: theme.surface }]}>
+              <View style={styles.modalHeader}>
+                <Text style={[styles.modalTitle, { color: theme.textPrimary }]}>Edit Listing</Text>
+                <TouchableOpacity onPress={() => setShowEditModal(false)}>
+                  <MaterialIcons name="close" size={24} color={theme.textSecondary} />
+                </TouchableOpacity>
+              </View>
+
+              <Text style={[styles.modalPriceHint, { color: theme.textSecondary }]}>Title</Text>
+              <TextInput
+                value={editTitle}
+                onChangeText={setEditTitle}
+                placeholder="Item title"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.reportInput, { height: 44, marginBottom: 10 }]}
+              />
+
+              <Text style={[styles.modalPriceHint, { color: theme.textSecondary }]}>Price (₹)</Text>
+              <TextInput
+                keyboardType="numeric"
+                value={editPrice}
+                onChangeText={setEditPrice}
+                placeholder="0"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.reportInput, { height: 44, marginBottom: 10 }]}
+              />
+
+              <Text style={[styles.modalPriceHint, { color: theme.textSecondary }]}>Location</Text>
+              <TextInput
+                value={editLocation}
+                onChangeText={setEditLocation}
+                placeholder="Locality or city"
+                placeholderTextColor={theme.textTertiary}
+                style={[styles.reportInput, { height: 44, marginBottom: 10 }]}
+              />
+
+              <View style={[styles.reasonsContainer, { marginBottom: 10 }]}>
+                {['NEW', 'LIKE_NEW', 'USED'].map((cond) => (
+                  <TouchableOpacity
+                    key={cond}
+                    style={[
+                      styles.reasonOption,
+                      editCondition === cond && styles.reasonOptionSelected,
+                    ]}
+                    onPress={() => setEditCondition(cond)}
+                  >
+                    <Text
+                      style={[
+                        styles.reasonOptionText,
+                        editCondition === cond && styles.reasonOptionTextSelected,
+                      ]}
+                    >
+                      {cond.replace('_', ' ')}
+                    </Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+
+              <TextInput
+                value={editDescription}
+                onChangeText={setEditDescription}
+                placeholder="Description..."
+                placeholderTextColor={theme.textTertiary}
+                multiline
+                numberOfLines={3}
+                style={styles.reportInput}
+              />
+
+              <TouchableOpacity
+                style={[styles.submitOfferBtn, isSavingEdit && { opacity: 0.65 }]}
+                onPress={handleSaveEdit}
+                disabled={isSavingEdit}
+              >
+                {isSavingEdit ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.submitOfferText}>Save Changes</Text>
+                )}
+              </TouchableOpacity>
+            </View>
+          </View>
+        </FormKeyboardAvoid>
+      </Modal>
 
       {/* Make Offer Modal */}
       <Modal visible={showOfferModal} transparent animationType="slide">

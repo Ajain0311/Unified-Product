@@ -128,7 +128,7 @@ export const PhoneEntryScreen: React.FC<PhoneEntryScreenProps> = ({ navigation }
             {!keyboardOpen && (
               <View style={styles.regionBadge}>
                 <View style={styles.pulseDot} />
-                <Text style={styles.regionBadgeText}>CHITTORGARH DISTRICT, RAJASTHAN</Text>
+                <Text style={styles.regionBadgeText}>HYPERLOCAL SUPER APP • INDIA</Text>
               </View>
             )}
 

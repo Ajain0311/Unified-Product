@@ -28,13 +28,19 @@ import { useAuthModalStore } from '../../store/authModalStore';
 import { CartItem, FoodItemVariant, FoodItemAddon } from '../../models/food';
 import { apiClient, createIdempotencyKey } from '../../services/apiClient';
 import { ApiEndpoints } from '../../constants/api';
-import { absoluteImageUrl } from '../../services/documentService';
+import { absoluteImageUrl, thumbnailImageUrl } from '../../services/documentService';
+import { FullscreenImageViewerModal } from '../../components/marketplace/ListingImageGallery';
 import { shadowStyle } from '../../utils/platformStyles';
 import { isAuthenticationError } from '../../utils/authErrors';
 
 const DEFAULT_DISH_IMAGE = 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=600';
 
 function resolveDishImage(url?: string): string {
+  if (!url || !url.trim()) return DEFAULT_DISH_IMAGE;
+  return thumbnailImageUrl(url);
+}
+
+function resolveFullDishImage(url?: string): string {
   if (!url || !url.trim()) return DEFAULT_DISH_IMAGE;
   return absoluteImageUrl(url);
 }
@@ -91,6 +97,7 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
   const [isPlacingOrder, setIsPlacingOrder] = useState(false);
   const [isLoadingMenu, setIsLoadingMenu] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [zoomDish, setZoomDish] = useState<{ url: string; title: string } | null>(null);
   const checkoutIdempotencyRef = useRef<{ fingerprint: string; key: string } | null>(null);
   const paymentIdempotencyKeysRef = useRef(new Map<string, string>());
 
@@ -628,7 +635,15 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
 
                 {/* Right Image + Add Button */}
                 <View style={styles.dishActionCol}>
-                  <Image source={{ uri: resolveDishImage(item.image) }} style={styles.dishImage} />
+                  <TouchableOpacity
+                    activeOpacity={0.88}
+                    onPress={() =>
+                      setZoomDish({ url: resolveFullDishImage(item.image), title: item.name })
+                    }
+                    accessibilityLabel={`Preview ${item.name} photo`}
+                  >
+                    <Image source={{ uri: resolveDishImage(item.image) }} style={styles.dishImage} />
+                  </TouchableOpacity>
                   {(() => {
                     if (restaurantBusinessType === 'BAR') {
                       return (
@@ -823,6 +838,13 @@ export const RestaurantDetailScreen: React.FC<RestaurantDetailScreenProps> = ({
         onClear={clearCart}
         isSubmitting={isPlacingOrder}
         onOrderPlaced={handlePlaceOrder}
+      />
+      <FullscreenImageViewerModal
+        visible={zoomDish !== null}
+        images={zoomDish ? [zoomDish.url] : []}
+        initialIndex={0}
+        title={zoomDish?.title}
+        onClose={() => setZoomDish(null)}
       />
     </SafeAreaView>
   );
