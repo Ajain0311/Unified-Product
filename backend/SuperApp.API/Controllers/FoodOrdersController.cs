@@ -291,7 +291,10 @@ public class FoodOrdersController : ControllerBase
             if (_notifications != null)
                 IdempotencyActionFilter.EnqueueAfterCommit(HttpContext, () => _notifications.SendSavedNotificationAsync(notification));
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[FoodOrders] Customer order notification failed for order {order.Id}: {ex.Message}");
+        }
 
         var ownerPhone = await ResolveRestaurantOwnerPhoneAsync(restaurant.Id, restaurant.Phone);
         var orderDto = MapToOrderDto(order, restaurant, validatedAddress, ownerPhone: ownerPhone);

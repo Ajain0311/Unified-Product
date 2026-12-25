@@ -744,6 +744,55 @@ CREATE TABLE IF NOT EXISTS business_requests (
 CREATE INDEX IF NOT EXISTS ix_business_requests_user_id ON business_requests(user_id);
 CREATE INDEX IF NOT EXISTS ix_business_requests_status ON business_requests(status);
 CREATE INDEX IF NOT EXISTS ix_business_requests_type ON business_requests(request_type);
+CREATE TABLE IF NOT EXISTS notification_campaigns (
+    id BIGSERIAL PRIMARY KEY,
+    title VARCHAR(200) NOT NULL,
+    body VARCHAR(1000) NOT NULL,
+    image_url VARCHAR(500) NULL,
+    target_audiences TEXT NOT NULL DEFAULT '[]',
+    deep_link VARCHAR(300) NULL,
+    scheduled_for TIMESTAMP WITH TIME ZONE NULL,
+    status VARCHAR(50) NOT NULL DEFAULT 'PENDING',
+    sent_by_admin_id BIGINT NULL REFERENCES users(id) ON DELETE SET NULL,
+    total_targeted INT NOT NULL DEFAULT 0,
+    accepted_by_fcm INT NOT NULL DEFAULT 0,
+    device_failed INT NOT NULL DEFAULT 0,
+    device_pruned INT NOT NULL DEFAULT 0,
+    opened_count INT NOT NULL DEFAULT 0,
+    failure_reason TEXT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+    sent_at TIMESTAMP WITH TIME ZONE NULL
+);
+CREATE INDEX IF NOT EXISTS ix_notification_campaigns_status ON notification_campaigns(status);
+CREATE INDEX IF NOT EXISTS ix_notification_campaigns_created_at ON notification_campaigns(created_at DESC);
+CREATE TABLE IF NOT EXISTS stay_rooms (
+    id BIGSERIAL PRIMARY KEY,
+    owner_id BIGINT NOT NULL REFERENCES users(id),
+    hotel_name VARCHAR(120) NOT NULL DEFAULT '',
+    room_name VARCHAR(80) NOT NULL DEFAULT '',
+    address VARCHAR(250) NOT NULL DEFAULT '',
+    city VARCHAR(80) NOT NULL DEFAULT '',
+    capacity INT NOT NULL DEFAULT 1,
+    inventory INT NOT NULL DEFAULT 0,
+    nightly_rate DECIMAL(10,2) NOT NULL DEFAULT 0,
+    active BOOLEAN NOT NULL DEFAULT TRUE
+);
+CREATE INDEX IF NOT EXISTS ix_stay_rooms_owner_id ON stay_rooms(owner_id);
+CREATE TABLE IF NOT EXISTS stay_bookings (
+    id BIGSERIAL PRIMARY KEY,
+    room_id BIGINT NOT NULL REFERENCES stay_rooms(id),
+    user_id BIGINT NOT NULL REFERENCES users(id),
+    request_id UUID NOT NULL,
+    arrival DATE NOT NULL,
+    departure DATE NOT NULL,
+    guests INT NOT NULL DEFAULT 1,
+    guest_name VARCHAR(120) NOT NULL DEFAULT '',
+    total DECIMAL(10,2) NOT NULL DEFAULT 0,
+    status VARCHAR(30) NOT NULL DEFAULT 'CONFIRMED'
+);
+CREATE INDEX IF NOT EXISTS ix_stay_bookings_room_id ON stay_bookings(room_id);
+CREATE INDEX IF NOT EXISTS ix_stay_bookings_user_id ON stay_bookings(user_id);
+CREATE UNIQUE INDEX IF NOT EXISTS ix_stay_bookings_request_id ON stay_bookings(request_id);
 GRANT ALL PRIVILEGES ON TABLE business_requests TO CURRENT_USER;
 -- App DB user must own/read this table (table may have been created earlier as postgres)
 GRANT ALL PRIVILEGES ON TABLE role_applications TO CURRENT_USER;

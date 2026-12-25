@@ -2,6 +2,7 @@ import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, Button, Alert, Linking } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { driverService } from '../../services/driverService';
+import { signalRService } from '../../services/signalr';
 import { useAppTheme } from '../../theme/themeStore';
 type Delivery = {
   id: number;
@@ -52,9 +53,13 @@ export function DeliveryQueue({
     useCallback(() => {
       void refresh();
       const timer = setInterval(refresh, 12000);
+      const stopAvailable = signalRService.onFoodDeliveryAvailable(() => void refresh());
+      const stopAccepted = signalRService.onFoodDeliveryAccepted(() => void refresh());
       return () => {
         version.current++;
         clearInterval(timer);
+        stopAvailable();
+        stopAccepted();
       };
     }, [refresh]),
   );

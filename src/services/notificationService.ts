@@ -548,6 +548,21 @@ export class NotificationService {
         } else navigation.navigate('Notifications');
         break;
 
+      case 'FOOD_DELIVERY_REQUEST': {
+        const openDeliveryQueue = () =>
+          navigation.navigate('MainTabs', { screen: 'DriverHome' });
+        if (role === 'DRIVER') openDeliveryQueue();
+        else
+          void useRoleStore
+            .getState()
+            .switchRole('DRIVER')
+            .then((switched) => {
+              if (switched) requestAnimationFrame(openDeliveryQueue);
+              else navigation.navigate('Notifications');
+            });
+        break;
+      }
+
       case 'RIDE_REQUEST':
         // A driver may have closed the app with the customer role selected.
         const openRide = () =>

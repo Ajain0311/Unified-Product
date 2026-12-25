@@ -35,7 +35,7 @@ public class DeletionRequestsController(AppDbContext db) : ControllerBase
                 RequestType = "ACCOUNT_DELETION",
                 Title = "Account deletion request — identity unverified",
                 Description = "Verify ownership directly with the registered account holder before processing. This ticket alone does not authorize deletion.",
-                BusinessName = "Zupify support",
+                BusinessName = "RJ09 Sewa support",
                 ContactPhone = user.MobileNumber
             });
             await db.SaveChangesAsync(ct);

@@ -255,7 +255,7 @@ export const BarHubScreen: React.FC = () => {
               <View style={styles.meta}>
                 <Ionicons name="star" size={13} color="#D19326" />
                 <Text style={[styles.rating, { color: theme.textPrimary }]}>
-                  {venue.rating.toFixed(1)}
+                  {Number(venue.rating || 0).toFixed(1)}
                 </Text>
                 <Text style={[styles.city, { color: theme.textTertiary }]}>{venue.city || ''}</Text>
               </View>

@@ -906,7 +906,10 @@ public class MarketplaceController : ControllerBase
             await _db.SaveChangesAsync();
             if (_notificationService != null) await _notificationService.SendSavedNotificationAsync(notification);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Marketplace] Offer notification failed for listing {listing.Id}: {ex.Message}");
+        }
 
         var dto = new OfferDto
         {
@@ -1082,7 +1085,10 @@ public class MarketplaceController : ControllerBase
                 await _db.SaveChangesAsync();
                 if (_notificationService != null) await _notificationService.SendSavedNotificationAsync(notification);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[Marketplace] Offer decision notification failed for offer {offer.Id}: {ex.Message}");
+            }
         }
         else if (status == OfferStatus.Cancelled)
         {

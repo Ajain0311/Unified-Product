@@ -51,7 +51,7 @@ public class PushNotificationDispatcherService : INotificationService
             "HOTEL_REQUEST" => ("hotel-bookings-v2", true, true, 3600),
             "FOOD_DELIVERY_REQUEST" => ("kitchen-orders-v2", true, true, 300),
             // High priority wakes closed/Doze Android devices without the urgent siren sound.
-            "MARKETPLACE" or "MARKETPLACE_NEW_LISTING" => ("marketplace-updates-v2", true, false, 86400),
+            "MARKETPLACE" or "MARKETPLACE_NEW_LISTING" or "MARKETPLACE_CHAT" => ("marketplace-updates-v2", true, false, 86400),
             _ => ("default", false, false, 86400)
         };
     }
@@ -300,7 +300,7 @@ public class PushNotificationDispatcherService : INotificationService
                 messages.Add(new
                 {
                     to = token.DeviceToken,
-                    title = GetProperty(payload, "title") ?? "Zupify",
+                    title = GetProperty(payload, "title") ?? "RJ09 Sewa",
                     body = GetProperty(payload, "body") ?? "Tap to view",
                     data = GetProperty(payload, "data"),
                     sound = policy.UrgentSound && token.Platform.Equals("android", StringComparison.OrdinalIgnoreCase)
@@ -464,7 +464,10 @@ public class PushNotificationDispatcherService : INotificationService
                     if (prop.Value.ValueKind != JsonValueKind.Null) stringData[prop.Name] = prop.Value.ToString();
                 }
             }
-            catch {}
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "[PushDispatch] Failed to serialize FCM data payload");
+            }
         }
 
         var unregistered = new System.Collections.Concurrent.ConcurrentBag<UserDeviceToken>();

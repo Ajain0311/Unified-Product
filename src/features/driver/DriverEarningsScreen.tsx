@@ -181,12 +181,12 @@ export const DriverEarningsScreen: React.FC = () => {
                 <View style={styles.settlementValues}>
                   <View>
                     <Text style={styles.sLabel}>Gross Fares</Text>
-                    <Text style={styles.sVal}>₹{s.grossFares.toFixed(0)}</Text>
+                    <Text style={styles.sVal}>₹{Number(s.grossFares || 0).toFixed(0)}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={styles.sLabel}>Net Payout Settled</Text>
                     <Text style={[styles.sVal, { color: '#10B981', fontWeight: '800' }]}>
-                      ₹{s.netPayout.toFixed(0)}
+                      ₹{Number(s.netPayout || 0).toFixed(0)}
                     </Text>
                   </View>
                 </View>

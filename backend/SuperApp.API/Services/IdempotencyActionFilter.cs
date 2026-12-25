@@ -165,7 +165,10 @@ public sealed class IdempotencyActionFilter(
                 db.IdempotencyRecords.RemoveRange(db.IdempotencyRecords.Local);
                 await db.SaveChangesAsync(context.HttpContext.RequestAborted);
             }
-            catch { }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[Idempotency] Failed to clean up local idempotency record: {ex.Message}");
+            }
             throw;
         }
     }

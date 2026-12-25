@@ -384,15 +384,10 @@ class SignalRService {
     }
   }
 
-  async sendMessage(
-    conversationId: string,
-    senderId: number,
-    senderName: string,
-    messageText: string,
-  ): Promise<void> {
+  async sendMessage(conversationId: string, messageText: string): Promise<void> {
     const conn = await this.connectChatHub();
     if (conn.state === signalR.HubConnectionState.Connected) {
-      await conn.invoke('SendMessage', conversationId, senderId, senderName, messageText);
+      await conn.invoke('SendMessage', conversationId, messageText);
     }
   }
 

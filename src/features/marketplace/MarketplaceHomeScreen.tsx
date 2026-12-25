@@ -218,7 +218,7 @@ export const MarketplaceHomeScreen: React.FC = () => {
 
         <View style={styles.cardContent}>
           <Text style={[styles.productPrice, { color: theme.primary }]}>
-            ₹{item.price.toFixed(0)}
+            ₹{Number.isFinite(Number(item.price)) ? Number(item.price).toFixed(0) : '0'}
           </Text>
           <Text numberOfLines={2} style={[styles.productTitle, { color: theme.textPrimary }]}>
             {item.title}

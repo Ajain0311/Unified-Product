@@ -177,7 +177,7 @@ export const BeverageHubScreen: React.FC = () => {
                 <View style={styles.meta}>
                   <Ionicons name="star" size={13} color="#D19326" />
                   <Text style={[styles.rating, { color: theme.textPrimary }]}>
-                    {cafe.rating.toFixed(1)}
+                    {Number(cafe.rating || 0).toFixed(1)}
                   </Text>
                   <Text style={[styles.open, { color: theme.textTertiary }]}>
                     {cafe.city || ''}

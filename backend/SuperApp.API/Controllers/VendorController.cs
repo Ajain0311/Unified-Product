@@ -435,7 +435,52 @@ public class VendorController : ControllerBase
             updatedAt = DateTime.UtcNow
         });
 
-        // Online captains poll the ready queue. Restaurants can deliver unclaimed orders.
+        // Broadcast ready COD/paid orders to online captains immediately and wake closed captain apps.
+        if (string.Equals(targetStatus, OrderStatus.Ready, StringComparison.OrdinalIgnoreCase)
+            && order.DriverId == null
+            && (string.Equals(order.PaymentMethod, "COD", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(order.PaymentStatus, "PAID", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (_rideHub != null)
+            {
+                try
+                {
+                    await _rideHub.Clients.Group("drivers-pool").SendAsync("FoodDeliveryAvailable", new
+                    {
+                        orderId = order.Id,
+                        orderNumber = order.OrderNumber,
+                        restaurantName = order.Restaurant?.Name ?? "Restaurant",
+                        grandTotal = order.GrandTotal,
+                        paymentMethod = order.PaymentMethod,
+                        status = targetStatus,
+                        updatedAt = DateTime.UtcNow
+                    });
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"[Vendor] FoodDeliveryAvailable broadcast failed for order {order.Id}: {ex.Message}");
+                }
+            }
+
+            if (_notifications != null)
+            {
+                try
+                {
+                    await _notifications.SendBroadcastNotificationAsync(
+                        "New food delivery ready!",
+                        $"Order #{order.OrderNumber} from {order.Restaurant?.Name ?? "Restaurant"} (₹{order.GrandTotal:F0}) is ready for pickup.",
+                        "FOOD_DELIVERY_REQUEST",
+                        persistInApp: true,
+                        referenceId: order.Id.ToString(),
+                        excludeUserId: order.UserId,
+                        targetRole: RoleNames.Driver);
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"[Vendor] FOOD_DELIVERY_REQUEST push failed for order {order.Id}: {ex.Message}");
+                }
+            }
+        }
 
         if (string.Equals(targetStatus, OrderStatus.Delivered, StringComparison.OrdinalIgnoreCase))
         {
@@ -443,9 +488,10 @@ public class VendorController : ControllerBase
             {
                 await HotelCommissionLedgerService.RecordDeliveryCommissionAsync(_db, order.Id);
             }
-            catch
+            catch (Exception ex)
             {
                 // Commission must not block delivery confirmation for the kitchen.
+                Console.Error.WriteLine($"[Vendor] Commission recording failed for order {order.Id}: {ex.Message}");
             }
         }
 
@@ -484,7 +530,10 @@ public class VendorController : ControllerBase
             await _db.SaveChangesAsync();
             if (_notifications != null) await _notifications.SendSavedNotificationAsync(notification);
         }
-        catch { }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[Vendor] Status notification failed for order {order.Id}: {ex.Message}");
+        }
 
         return Ok(ApiResponse.Ok($"Order status updated to {targetStatus}"));
     }

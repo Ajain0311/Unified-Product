@@ -61,6 +61,7 @@ public class PaymentsController : ControllerBase
     {
         var (configured, active, key, hasCredentials, mode) = ResolveKit();
         var isProd = string.Equals(Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT"), "Production", StringComparison.OrdinalIgnoreCase);
+        var hideTestInfo = isProd || string.Equals(active, "Razorpay", StringComparison.OrdinalIgnoreCase);
         return Ok(ApiResponse<PaymentKitInfo>.Ok(new PaymentKitInfo
         {
             ConfiguredProvider = configured,
@@ -68,8 +69,8 @@ public class PaymentsController : ControllerBase
             CheckoutMode = mode,
             KeyId = key,
             HasCredentials = hasCredentials,
-            CheckoutUrl = isProd ? "" : "/pay-test/",
-            TestCards = isProd ? [] :
+            CheckoutUrl = hideTestInfo ? "" : "/pay-test/",
+            TestCards = hideTestInfo ? [] :
             [
                 "Cards, Netbanking, UPI, Wallets",
                 "UPI: success@razorpay (test)"
@@ -98,7 +99,7 @@ public class PaymentsController : ControllerBase
             {
                 return NotFound(ApiResponse<PaymentOrderResult>.Fail("Food order not found"));
             }
-            if (foodOrder.UserId != userId && !User.IsInRole(RoleNames.Admin))
+            if (foodOrder.UserId != userId)
             {
                 return Forbid();
             }
@@ -110,7 +111,6 @@ public class PaymentsController : ControllerBase
             {
                 return Conflict(ApiResponse<PaymentOrderResult>.Fail("Food order is already paid"));
             }
-            if (foodOrder.UserId != userId) return Forbid();
             var payable = await FoodPaymentSync.GetPayableAmountAsync(_db, foodOrder);
             if (payable.Error != null) return BadRequest(ApiResponse<PaymentOrderResult>.Fail(payable.Error));
             authoritativeAmount = payable.Amount;
@@ -139,6 +139,9 @@ public class PaymentsController : ControllerBase
         else if (string.Equals(request.Module, "TEST", StringComparison.OrdinalIgnoreCase) ||
                  string.Equals(request.Module, "MARKETPLACE", StringComparison.OrdinalIgnoreCase))
         {
+            var (_, activeProvider, _, _, _) = ResolveKit();
+            if (string.Equals(activeProvider, "Razorpay", StringComparison.OrdinalIgnoreCase))
+                return BadRequest(ApiResponse<PaymentOrderResult>.Fail("Unverified client-supplied amounts are disabled on the live gateway."));
             if (authoritativeAmount < 1.00m) authoritativeAmount = 1.00m;
         }
         else
